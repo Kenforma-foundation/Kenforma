@@ -247,7 +247,7 @@ def _task_124_kernel_driver_tnp_store_tangent_sliver() -> BenchV25TaskResult:
         "124_kernel_driver_tnp_store_tangent_sliver",
         "kernel_v5_part1",
         ok,
-        f"Driver ok, TNP store round-trip ok, fillet=90 deg, sliver audit caught micro-edge+sliver",
+        "Driver ok, TNP store round-trip ok, fillet=90 deg, sliver audit caught micro-edge+sliver",
         {
             "driver_order": list(drv.execution_order),
             "tnp_sha256": store.sha256[:16],
