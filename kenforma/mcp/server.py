@@ -224,6 +224,12 @@ TOOL_NAMES = (
     'kenforma_constraint_graph_decomp',
     'kenforma_delta_state_patch',
     'kenforma_req_to_cad_synthesize',
+    'kenforma_nurbs_g2_patch_network',
+    'kenforma_fourbar_linkage_synth',
+    'kenforma_pipe_spool_isometric',
+    'kenforma_unit_dimensional_audit',
+    'kenforma_vdi2230_bolted_joint',
+    'kenforma_morton_radix_sort',
 )
 
 
@@ -592,6 +598,7 @@ class KenformaMCPServer:
         from kenforma.mcp.tools_v30 import tools_v30_dispatch
         from kenforma.mcp.tools_v31 import tools_v31_dispatch
         from kenforma.mcp.tools_v32 import tools_v32_dispatch
+        from kenforma.mcp.tools_v33 import tools_v33_dispatch
 
         self._dispatch.update(tools_v8_dispatch())
         self._dispatch.update(tools_v9_dispatch())
@@ -618,6 +625,7 @@ class KenformaMCPServer:
         self._dispatch.update(tools_v30_dispatch())
         self._dispatch.update(tools_v31_dispatch())
         self._dispatch.update(tools_v32_dispatch())
+        self._dispatch.update(tools_v33_dispatch())
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -1436,6 +1444,7 @@ class KenformaMCPServer:
             from kenforma.mcp.tools_v30 import tools_v30_definitions
             from kenforma.mcp.tools_v31 import tools_v31_definitions
             from kenforma.mcp.tools_v32 import tools_v32_definitions
+            from kenforma.mcp.tools_v33 import tools_v33_definitions
 
             return {
                 'jsonrpc': '2.0',
@@ -1474,6 +1483,7 @@ class KenformaMCPServer:
                         + tools_v30_definitions()
                         + tools_v31_definitions()
                         + tools_v32_definitions()
+                        + tools_v33_definitions()
                     ),
                 },
             }

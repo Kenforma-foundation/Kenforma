@@ -27,7 +27,7 @@ def test_stdio_tools_list_includes_all_62_tools(tmp_path):
     replies = _rpc(tmp_path, [{'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}}])
     tools = replies[0]['result']['tools']
     names = {t['name'] for t in tools}
-    assert len(tools) == 194
+    assert len(tools) == 200
     assert set(TOOL_NAMES) == names
     for name in TOOLS_V10_NAMES:
         assert name in names
@@ -247,7 +247,7 @@ def test_zero_occ_qt_llm_import_probe():
         'import sys\n'
         'from kenforma.mcp import KenformaMCPServer, TOOL_NAMES\n'
         'from kenforma.mcp.tools_v10 import TOOLS_V10_NAMES\n'
-        'assert len(TOOL_NAMES) == 194\n'
+        'assert len(TOOL_NAMES) == 200\n'
         'for n in TOOLS_V10_NAMES:\n'
         '    assert n in TOOL_NAMES\n'
         'bad = [m for m in sys.modules if m == "OCC" or m.startswith(("OCC.", "PyQt6", "OpenGL", "openai", "anthropic", "httpx"))]\n'

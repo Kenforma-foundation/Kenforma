@@ -27,8 +27,8 @@ def test_tools_list_includes_all_122_tools(tmp_path: Path) -> None:
     srv = KenformaMCPServer(tmp_path)
     resp = srv.handle_request({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'})
     tools = resp['result']['tools']
-    assert len(tools) == 194
-    assert len(TOOL_NAMES) == 194
+    assert len(tools) == 200
+    assert len(TOOL_NAMES) == 200
     names = {t['name'] for t in tools}
     assert names == set(TOOL_NAMES)
     for n in TOOLS_V20_NAMES:
@@ -178,7 +178,7 @@ def test_mcp_v20_zero_occ_import_probe() -> None:
         'import sys\n'
         'from kenforma.mcp.server import TOOL_NAMES\n'
         'from kenforma.mcp.tools_v20 import TOOLS_V20_NAMES\n'
-        'assert len(TOOL_NAMES) == 194\n'
+        'assert len(TOOL_NAMES) == 200\n'
         'assert len(TOOLS_V20_NAMES) == 6\n'
         'bad = [m for m in sys.modules if m.startswith(("OCC", "PyQt6", "OpenGL"))]\n'
         'assert not bad, bad\n'
