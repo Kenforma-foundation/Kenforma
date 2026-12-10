@@ -31,7 +31,7 @@ def test_stdio_tools_list_includes_all_23_tools(tmp_path):
     ])
     tools = replies[0]['result']['tools']
     names = {t['name'] for t in tools}
-    assert len(tools) == 194
+    assert len(tools) == 200
     assert set(TOOL_NAMES) == names
     for name in ENGINEERING_TOOL_NAMES:
         assert name in names
@@ -235,7 +235,7 @@ def test_zero_occ_qt_llm_import_probe():
         'import sys\n'
         'from kenforma.mcp import KenformaMCPServer, TOOL_NAMES\n'
         'from kenforma.mcp.engineering_tools import ENGINEERING_TOOL_NAMES\n'
-        'assert len(TOOL_NAMES) == 194\n'
+        'assert len(TOOL_NAMES) == 200\n'
         'for n in ENGINEERING_TOOL_NAMES:\n'
         '    assert n in TOOL_NAMES\n'
         'bad = [m for m in sys.modules if m == "OCC" or m.startswith(("OCC.", "PyQt6", "OpenGL", "openai", "anthropic", "httpx"))]\n'
