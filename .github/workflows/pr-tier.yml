@@ -94,7 +94,7 @@ jobs:
 
   select:
     name: select (merge onto main, affected, neighbours, smoke)
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    if: (github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, cpu]
     timeout-minutes: 10  # includes the blobless clone and the trial merge
     permissions:
@@ -490,7 +490,7 @@ jobs:
   report:
     name: report (sticky comment and check run)
     needs: [select, occ, noocc]
-    if: always() && needs.select.outputs.pr != '' && needs.select.outputs.head != ''
+    if: (always() && needs.select.outputs.pr != '' && needs.select.outputs.head != '') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, cpu]
     timeout-minutes: 5
     permissions:

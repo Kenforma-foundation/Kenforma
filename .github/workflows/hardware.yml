@@ -242,7 +242,7 @@ jobs:
   # ── Pull requests: the pure-Python tier only ────────────────────────
   quick:
     name: quick (pytest -n 8, pure-Python)
-    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: (github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # `kf-hw-quick` is on the cloud pool: kf-runner-cpu-1, gate-3,
     # gate-4, cpu-2, l4-1, gpu2, gpu-1 (RUNNING L4) and quick-5. Not on
     # the laptop aduggleby (gpu, kf-laptop) and not on
@@ -1577,7 +1577,7 @@ jobs:
   # ── Pull requests: StudyMesh + MOOSE (kf-fem) ─────────────
   fem:
     name: fem (StudyMesh + MOOSE)
-    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    if: (github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # kf-fem = MOOSE+gmsh installed. cpu-1 only (2026-11-01).
     # tests/test_runner_labels.py pins who matches.
     runs-on: [self-hosted, linux, kf-fem]
