@@ -1,0 +1,90 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        hole_plate.kendraw
+# Author:         Andrew Duggleby
+# Description:    Top view of the hole-wizard plate — the first
+#                 shipped sheet whose hole callouts read Part.hole
+#                 type / size / thread metadata (#645).
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/hole_plate.kendraw
+# Produces drawings/hole_plate.svg.
+#
+# WHY THIS SHEET EXISTS
+# ---------------------
+# Part.hole (#645) stamps hole_kind / hole_size / thread_spec on the
+# feature and stops. DiametralDimension can print a radius it
+# measured; it cannot print THRU, a thread spec, or a counterbore
+# stack, because those are facts about the wizard feature, not
+# about the cylinder HLR sees.
+#
+# Putting a HoleCallout on the aluminium bracket would be a false
+# instruction — those holes are cut_extrude, not Part.hole. The
+# weldment sheet taught that lesson. This plate is the part that
+# actually carries the stamps, and this is the sheet that prints
+# them.
+#
+# WHAT THE CALLOUTS SAY
+# ---------------------
+#   Clearance  →  ⌀9 THRU       ISO 273 medium for M8
+#   Tap        →  M8 THRU       ISO metric coarse
+#
+# The clearance callout is the drilled size, not "M8". The tapped
+# callout is the thread spec, not the tap-drill diameter. Both
+# facts live on feature.params; the annotation does not re-derive
+# them from the projected circle.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView,
+)
+from kenforma.drawing.annotation import HoleCallout
+
+# ── Drawing setup ───────────────────────────────────────────
+d = Drawing(
+    sheet = Sheet.B(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Plate — Hole Callouts',
+        drawing_number = 'VAS-0006-01',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 15),
+        notes          = 'Aluminum 8 mm plate. '
+                         'Clearance ISO 273 medium. '
+                         'Tap ISO metric coarse.',
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+part = d.load_part(
+    __file__,
+    '../examples/hole_plate.kenforma',
+)
+
+# ── Top view ────────────────────────────────────────────────
+# Plate is 80 × 40 mm, holes at (20, 20) and (60, 20).
+# B-size sheet is 431.8 × 279.4 mm. Origin of a top view is the
+# part origin; at 1:1 the plate occupies 80 × 40 mm of sheet.
+# pos places that origin so the plate sits above the title block
+# with room for a leader on each side.
+top = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = (160, 160),
+))
+
+# ── Hole callouts ───────────────────────────────────────────
+# Each label sits on its own hole's side. Clearance is the left hole
+# (part x = 20) and Tap the right (part x = 60). The 180° turn had
+# left the M8 leader crossing the ⌀9.0 leader and the plate outline;
+# swapping the two positions puts each leader on its own side.
+#
+# A cylindrical .wall IS bindable in a top HLR view — the axis is
+# parallel to the look direction, so ViewCircle sees a true circle
+# (tests/test_drawing_annotation_radial_occ.py). The first OCC
+# render of this sheet skipped both callouts because HLR's invert
+# kept Clearance.bore / Tap.bore (identifier sort) and dropped
+# .wall. face_to_occ_face now records both names.
+d.annotate(HoleCallout.of(top, 'Clearance', pos=(60, 120)))
+d.annotate(HoleCallout.of(top, 'Tap',       pos=(200, 120)))

@@ -1,0 +1,250 @@
+%% kenforma — the Y14.5 symbol library for the LaTeX/TikZ backend
+%% =============================================================
+%% Phase D5.6. Shipped as package data
+%% (kenforma/drawing/backend/_tikz_y14_5.tex) and written next to a
+%% generated document, which \inputs it — so a regenerated drawing
+%% carries a one-line \input rather than three hundred lines of
+%% preamble it would then have to be diffed against.
+%%
+%% The Python side that names these macros is
+%% kenforma/drawing/backend/_tikz_symbols.py, and
+%% tests/test_drawing_tikz_library.py asserts the two agree in both
+%% directions. Rename a macro here and that test tells you where else
+%% to look.
+%%
+%% Why at-position macros
+%% ----------------------
+%% Every macro takes an (x, y) and draws into the CURRENT TikZ scope,
+%% centred there. None of them opens a tikzpicture. That is not a
+%% stylistic preference: the D5 spike
+%% (spikes/drawings/tikz_y14_5_spike.tex) found that a nested
+%% tikzpicture inside a feature control frame cell fails on the TeX
+%% font stack, and so does a `matrix of nodes` holding macros that
+%% expand to tikzpictures. Flat at-position drawing is what works.
+%%
+%% It is also how the pipeline already thinks. kenforma's layout pass
+%% computes positions in sheet millimetres and then asks a backend to
+%% draw there; the SVG and PDF emitters make no placement decisions,
+%% and neither do these.
+%%
+%% Why the symbols are constructed rather than set in a font
+%% --------------------------------------------------------
+%% Design decision D5-8. Nine of the fourteen characteristics and both
+%% material modifiers have no glyph in DejaVu Sans, which is the best
+%% font the PDF backend can find, and none at all in Helvetica, which
+%% is what it falls back to. That is measured, not assumed — see
+%% tests/test_drawing_gdt_pdf.py::TestTheFontCannotDrawTheGlyphs.
+%% Drawing them from primitives also removes any question of licensing
+%% or deploying a Y14.5 symbol font with a released drawing.
+%%
+%% The two material modifiers are the exception, and deliberately: a
+%% circled M and a circled L are a drawn circle around an ordinary
+%% Latin letter, which every font has. The spike drew them that way
+%% and it is more faithful than a hand-built M would be. What D5-8
+%% rules out is depending on a font for the fourteen shapes that are
+%% not letters.
+%%
+%% The sizing invariant
+%% --------------------
+%% Every symbol fits inside a square of side \kfsymh centred on its
+%% (x, y) — nothing reaches past +/- 0.5\kfsymh in either axis.
+%%
+%% That is what lets Python size a frame's head compartment without
+%% asking TeX anything. A feature control frame's characteristic
+%% compartment holds one symbol, and compute_frame_geometry() sizes it
+%% by the same rule it uses for a one-character cell, which lands on
+%% FCF_MIN_CELL_WIDTH_MM. The symbol drawn here is exactly \kfsymh
+%% wide, so it clears the cell's padding and the three backends agree
+%% on where the dividers go. Widen a symbol past the square and that
+%% agreement quietly stops holding.
+%%
+%% Requires: tikz, and the calc and arrows.meta libraries. Loaded by
+%% the document, not here, so a caller keeps control of its preamble.
+
+% ── Sizing ────────────────────────────────────────────────────────────
+
+%% Nominal symbol height. The backend sets it once, to the frame's text
+%% height, so a symbol prints at the same size as the value beside it.
+\newlength{\kfsymh}
+\setlength{\kfsymh}{3.5mm}
+
+%% Runout arrowheads. These exist because the arrows.meta `length` and
+%% `width` keys will not accept a length register spelled as a
+%% multiplier (`length=0.3\kfsymh` fails with "Missing \endcsname"),
+%% but will accept one expanded with \the. Keeping them as registers
+%% updated by \kfSetSymbolHeight is what makes the arrowheads scale
+%% with everything else.
+\newlength{\kfarrowl}
+\newlength{\kfarroww}
+\setlength{\kfarrowl}{1.05mm}
+\setlength{\kfarroww}{0.84mm}
+
+%% Line weight of a symbol's strokes. Y14.2 draws GD&T furniture at
+%% the same thin weight as a dimension line.
+\newcommand{\kfstroke}{0.25mm}
+
+%% Type size of the letter inside a circled modifier, as a scale factor
+%% on the document's font. Chosen so an M clears the circle's inner
+%% edge at every symbol height rather than being clamped at one.
+\newcommand{\kfsymscale}{0.62}
+
+%% Set the nominal symbol height, and the arrowhead dimensions with it.
+%% Call once before drawing; every macro below reads \kfsymh at use
+%% time, so a later call restyles everything drawn after it.
+\newcommand{\kfSetSymbolHeight}[1]{%
+  \setlength{\kfsymh}{#1}%
+  \setlength{\kfarrowl}{0.30\kfsymh}%
+  \setlength{\kfarroww}{0.24\kfsymh}}
+
+% ── The fourteen geometric characteristics ────────────────────────────
+%
+% Ordered as ASME Y14.5 groups them: form, profile, orientation,
+% location, runout. Each draws centred on (#1,#2).
+
+%% Form: a straight line.
+\newcommand{\kfSymStraightnessAt}[2]{%
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.50\kfsymh,0)$) -- ($(#1,#2)+(0.50\kfsymh,0)$);}
+
+%% Form: a parallelogram leaning right.
+\newcommand{\kfSymFlatnessAt}[2]{%
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.50\kfsymh,-0.28\kfsymh)$) --
+    ($(#1,#2)+( 0.22\kfsymh,-0.28\kfsymh)$) --
+    ($(#1,#2)+( 0.50\kfsymh, 0.28\kfsymh)$) --
+    ($(#1,#2)+(-0.22\kfsymh, 0.28\kfsymh)$) -- cycle;}
+
+%% Form: a circle.
+\newcommand{\kfSymCircularityAt}[2]{%
+  \draw[line width=\kfstroke] (#1,#2) circle (0.40\kfsymh);}
+
+%% Form: a circle between two tangent slanted lines.
+\newcommand{\kfSymCylindricityAt}[2]{%
+  \draw[line width=\kfstroke] (#1,#2) circle (0.28\kfsymh);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.50\kfsymh,-0.30\kfsymh)$) --
+    ($(#1,#2)+(-0.32\kfsymh, 0.30\kfsymh)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+( 0.32\kfsymh,-0.30\kfsymh)$) --
+    ($(#1,#2)+( 0.50\kfsymh, 0.30\kfsymh)$);}
+
+%% Profile: an open arc.
+\newcommand{\kfSymProfileLineAt}[2]{%
+  \draw[line width=\kfstroke] ($(#1,#2)+(-0.45\kfsymh,-0.20\kfsymh)$)
+    arc[start angle=180, end angle=0, radius=0.45\kfsymh];}
+
+%% Profile: the same arc, closed along the bottom. The one stroke of
+%% difference between "of a line" and "of a surface", which is why they
+%% share their geometry here rather than being written out twice.
+\newcommand{\kfSymProfileSurfaceAt}[2]{%
+  \draw[line width=\kfstroke] ($(#1,#2)+(-0.45\kfsymh,-0.20\kfsymh)$)
+    arc[start angle=180, end angle=0, radius=0.45\kfsymh] -- cycle;}
+
+%% Orientation: an acute angle on a horizontal base.
+\newcommand{\kfSymAngularityAt}[2]{%
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.45\kfsymh,-0.35\kfsymh)$) --
+    ($(#1,#2)+( 0.45\kfsymh,-0.35\kfsymh)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.45\kfsymh,-0.35\kfsymh)$) --
+    ($(#1,#2)+( 0.25\kfsymh, 0.40\kfsymh)$);}
+
+%% Orientation: a vertical standing on a horizontal.
+\newcommand{\kfSymPerpendicularityAt}[2]{%
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.42\kfsymh,-0.40\kfsymh)$) --
+    ($(#1,#2)+( 0.42\kfsymh,-0.40\kfsymh)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(0,-0.40\kfsymh)$) -- ($(#1,#2)+(0,0.40\kfsymh)$);}
+
+%% Orientation: two parallel slanted lines.
+\newcommand{\kfSymParallelismAt}[2]{%
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.40\kfsymh,-0.35\kfsymh)$) --
+    ($(#1,#2)+(-0.05\kfsymh, 0.35\kfsymh)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+( 0.05\kfsymh,-0.35\kfsymh)$) --
+    ($(#1,#2)+( 0.40\kfsymh, 0.35\kfsymh)$);}
+
+%% Location: a circle crossed by a horizontal and a vertical that
+%% extend past it.
+\newcommand{\kfSymPositionAt}[2]{%
+  \draw[line width=\kfstroke] (#1,#2) circle (0.34\kfsymh);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.50\kfsymh,0)$) -- ($(#1,#2)+(0.50\kfsymh,0)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(0,-0.50\kfsymh)$) -- ($(#1,#2)+(0,0.50\kfsymh)$);}
+
+%% Location: two concentric circles.
+\newcommand{\kfSymConcentricityAt}[2]{%
+  \draw[line width=\kfstroke] (#1,#2) circle (0.45\kfsymh);
+  \draw[line width=\kfstroke] (#1,#2) circle (0.22\kfsymh);}
+
+%% Location: a vertical crossed by two horizontals.
+\newcommand{\kfSymSymmetryAt}[2]{%
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(0,-0.45\kfsymh)$) -- ($(#1,#2)+(0,0.45\kfsymh)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.42\kfsymh, 0.22\kfsymh)$) --
+    ($(#1,#2)+( 0.42\kfsymh, 0.22\kfsymh)$);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.42\kfsymh,-0.22\kfsymh)$) --
+    ($(#1,#2)+( 0.42\kfsymh,-0.22\kfsymh)$);}
+
+%% Runout: one slanted arrow.
+\newcommand{\kfSymCircularRunoutAt}[2]{%
+  \draw[line width=\kfstroke,
+        -{Latex[length=\the\kfarrowl,width=\the\kfarroww]}]
+    ($(#1,#2)+(-0.20\kfsymh,-0.42\kfsymh)$) --
+    ($(#1,#2)+( 0.22\kfsymh, 0.42\kfsymh)$);}
+
+%% Runout: two slanted arrows.
+\newcommand{\kfSymTotalRunoutAt}[2]{%
+  \draw[line width=\kfstroke,
+        -{Latex[length=\the\kfarrowl,width=\the\kfarroww]}]
+    ($(#1,#2)+(-0.42\kfsymh,-0.42\kfsymh)$) --
+    ($(#1,#2)+( 0.00\kfsymh, 0.42\kfsymh)$);
+  \draw[line width=\kfstroke,
+        -{Latex[length=\the\kfarrowl,width=\the\kfarroww]}]
+    ($(#1,#2)+(-0.02\kfsymh,-0.42\kfsymh)$) --
+    ($(#1,#2)+( 0.40\kfsymh, 0.42\kfsymh)$);}
+
+% ── Material modifiers and the diameter prefix ────────────────────────
+
+%% A letter inside a drawn circle. The circle is constructed; the
+%% letter is set in the document's sans font, because M and L are in
+%% every Latin font and a hand-built letterform would be worse, not
+%% more portable. See the header note on D5-8.
+\newcommand{\kfCircledLetterAt}[3]{%
+  \draw[line width=\kfstroke] (#1,#2) circle (0.50\kfsymh);
+  \node[inner sep=0pt, outer sep=0pt, font=\sffamily,
+        scale=\kfsymscale] at (#1,#2) {#3};}
+
+%% Maximum material condition.
+\newcommand{\kfSymMMCAt}[2]{\kfCircledLetterAt{#1}{#2}{M}}
+
+%% Least material condition.
+\newcommand{\kfSymLMCAt}[2]{\kfCircledLetterAt{#1}{#2}{L}}
+
+%% Y14.5 tangent plane — circled T in the FCF zone cell
+%% (Wave 186 leftover). Same constructed circle MMC / LMC
+%% already use; the letter is T.
+\newcommand{\kfSymTangentPlaneAt}[2]{\kfCircledLetterAt{#1}{#2}{T}}
+
+%% Y14.5 derived feature — circled D in the FCF zone cell
+%% (Wave 187 leftover). Same constructed circle MMC / LMC /
+%% tangent plane already use; the letter is D.
+\newcommand{\kfSymDerivedAt}[2]{\kfCircledLetterAt{#1}{#2}{D}}
+
+%% The diameter prefix inside a tolerance compartment. Not a
+%% characteristic — it qualifies the zone, not the control — but it is
+%% drawn by the same rules and sits in the same square.
+\newcommand{\kfSymDiameterAt}[2]{%
+  \draw[line width=\kfstroke] (#1,#2) circle (0.34\kfsymh);
+  \draw[line width=\kfstroke]
+    ($(#1,#2)+(-0.44\kfsymh,-0.44\kfsymh)$) --
+    ($(#1,#2)+( 0.44\kfsymh, 0.44\kfsymh)$);}
+
+%% Regardless of feature size is the default and draws nothing, which
+%% is why there is no \kfSymRFSAt. Y14.5 expresses RFS by the absence
+%% of a modifier, and so does kenforma's Modifier.RFS.

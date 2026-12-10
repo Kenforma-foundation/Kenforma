@@ -1,0 +1,12 @@
+changelog:
+- id: '001'
+  at: '2026-11-26'
+  text: Initial water-cooling loop (PROPOSED). All sizes ASSUMED, TBD, or ENGINEERING
+    ESTIMATE.
+- id: '002'
+  at: '2026-11-26'
+  text: Added high-temperature trip I-1001 (TSHH-1001 trips P-1001).
+- id: '003'
+  at: '2026-11-27'
+  text: Retired FI-1001 (number never reused for prefix FI) and added TI-1002 on the
+    exchanger inlet.

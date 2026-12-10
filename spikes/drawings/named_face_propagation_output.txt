@@ -1,0 +1,252 @@
+======================================================================
+Step 1: rectangular plate via extrude_0 (quad profile, 4 sides)
+======================================================================
+  Active faces (6 of 6 total):
+    extrude_0.top
+    extrude_0.bottom
+    extrude_0.side_0
+    extrude_0.side_1
+    extrude_0.side_2
+    extrude_0.side_3
+
+======================================================================
+Step 2: cut_extrude_1 — through-hole at center
+        Splits top and bottom; n_sides=1 (cylindrical wall)
+======================================================================
+  Active faces (10 of 12 total):
+    extrude_0.side_0
+    extrude_0.side_1
+    extrude_0.side_2
+    extrude_0.side_3
+    cut_extrude_1.wall_0
+    cut_extrude_1.bottom
+    extrude_0.top.split_0
+    extrude_0.top.split_1
+    extrude_0.bottom.split_0
+    extrude_0.bottom.split_1
+
+======================================================================
+Step 3: small cut_extrude_2 — single bolt hole (source for pattern)
+======================================================================
+  Active faces (14 of 18 total):
+    extrude_0.side_0
+    extrude_0.side_1
+    extrude_0.side_2
+    extrude_0.side_3
+    cut_extrude_1.wall_0
+    cut_extrude_1.bottom
+    extrude_0.top.split_1
+    extrude_0.bottom.split_1
+    cut_extrude_2.wall_0
+    cut_extrude_2.bottom
+    extrude_0.top.split_0.split_0
+    extrude_0.top.split_0.split_1
+    extrude_0.bottom.split_0.split_0
+    extrude_0.bottom.split_0.split_1
+
+======================================================================
+Step 4: pattern_circular_3 — 4-instance pattern of cut_extrude_2
+======================================================================
+  Active faces (20 of 24 total):
+    extrude_0.side_0
+    extrude_0.side_1
+    extrude_0.side_2
+    extrude_0.side_3
+    cut_extrude_1.wall_0
+    cut_extrude_1.bottom
+    extrude_0.top.split_1
+    extrude_0.bottom.split_1
+    cut_extrude_2.wall_0
+    cut_extrude_2.bottom
+    extrude_0.top.split_0.split_0
+    extrude_0.top.split_0.split_1
+    extrude_0.bottom.split_0.split_0
+    extrude_0.bottom.split_0.split_1
+    pattern_circular_3.instance_1.wall_0
+    pattern_circular_3.instance_1.bottom
+    pattern_circular_3.instance_2.wall_0
+    pattern_circular_3.instance_2.bottom
+    pattern_circular_3.instance_3.wall_0
+    pattern_circular_3.instance_3.bottom
+
+======================================================================
+Step 5: extrude_4 — separate cylindrical boss for the union
+======================================================================
+  Active faces (23 of 27 total):
+    extrude_0.side_0
+    extrude_0.side_1
+    extrude_0.side_2
+    extrude_0.side_3
+    cut_extrude_1.wall_0
+    cut_extrude_1.bottom
+    extrude_0.top.split_1
+    extrude_0.bottom.split_1
+    cut_extrude_2.wall_0
+    cut_extrude_2.bottom
+    extrude_0.top.split_0.split_0
+    extrude_0.top.split_0.split_1
+    extrude_0.bottom.split_0.split_0
+    extrude_0.bottom.split_0.split_1
+    pattern_circular_3.instance_1.wall_0
+    pattern_circular_3.instance_1.bottom
+    pattern_circular_3.instance_2.wall_0
+    pattern_circular_3.instance_2.bottom
+    pattern_circular_3.instance_3.wall_0
+    pattern_circular_3.instance_3.bottom
+    extrude_4.top
+    extrude_4.bottom
+    extrude_4.side_0
+
+======================================================================
+Step 6: boolean_union_5 — weld boss onto plate
+        extrude_4.bottom merges with a piece of extrude_0.top
+======================================================================
+  Active faces (22 of 28 total):
+    extrude_0.side_0
+    extrude_0.side_1
+    extrude_0.side_2
+    extrude_0.side_3
+    cut_extrude_1.wall_0
+    cut_extrude_1.bottom
+    extrude_0.bottom.split_1
+    cut_extrude_2.wall_0
+    cut_extrude_2.bottom
+    extrude_0.top.split_0.split_0
+    extrude_0.top.split_0.split_1
+    extrude_0.bottom.split_0.split_0
+    extrude_0.bottom.split_0.split_1
+    pattern_circular_3.instance_1.wall_0
+    pattern_circular_3.instance_1.bottom
+    pattern_circular_3.instance_2.wall_0
+    pattern_circular_3.instance_2.bottom
+    pattern_circular_3.instance_3.wall_0
+    pattern_circular_3.instance_3.bottom
+    extrude_4.top
+    extrude_4.side_0
+    boolean_union_5.merged(extrude_4.bottom,extrude_0.top.split_1)
+
+======================================================================
+Step 7: user aliases — name the functional faces
+======================================================================
+  Aliased active faces (2):
+    extrude_0.bottom.split_1 ← 'mounting_face'
+    extrude_4.top ← 'top_of_boss'
+
+======================================================================
+Evaluation: identifier complexity
+======================================================================
+  Active faces: 22
+  Total faces (including non-active): 28
+
+  Identifier depth (dot-segment count):
+    min:  2
+    max:  5
+    mean: 2.8
+
+  Identifier length (characters):
+    min:  13
+    max:  62
+    mean: 27.1
+
+  Longest active identifier:
+    'boolean_union_5.merged(extrude_4.bottom,extrude_0.top.split_1)'
+    (62 chars, 5 segments)
+
+  ⚠️  Some identifiers exceed usability threshold (50 chars, 5 segments).
+     • boolean_union_5.merged(extrude_4.bottom,extrude_0.top.split_1)
+
+======================================================================
+Evaluation: addressability
+======================================================================
+  by_alias('mounting_face') →
+    <NamedFace extrude_0.bottom.split_1 active alias='mounting_face'>
+    (resolves to raw identifier 'extrude_0.bottom.split_1')
+
+  by_alias('top_of_boss') →
+    <NamedFace extrude_4.top active alias='top_of_boss'>
+
+  get('cut_extrude_1.wall_0') →
+    <NamedFace cut_extrude_1.wall_0 active>
+
+  get('extrude_0.top') → (a face that got split)
+    <NamedFace extrude_0.top split>
+    its pieces: ['extrude_0.top.split_0', 'extrude_0.top.split_1', 'extrude_0.top.split_0.split_0', 'extrude_0.top.split_0.split_1']
+
+  get('extrude_4.bottom') → (a face that got merged into the boolean)
+    <NamedFace extrude_4.bottom merged>
+    provenance: ['extrude_4', 'boolean_union_5']
+
+======================================================================
+Stress test: 20-feature part
+======================================================================
+  After 20 features:
+    Active faces: 163
+    Total tracked: 177
+    Max identifier depth: 3
+    Max identifier length: 28 chars
+    Longest identifier:
+      'pattern_12.instance_1.bottom'
+
+======================================================================
+Spike 3 verdict
+======================================================================
+
+The propagation rules are computable and produce stable, addressable face
+identifiers. The 20-feature stress test stayed under all usability thresholds
+(max depth 3 segments, max length 28 chars). The propagation does NOT
+combinatorially explode.
+
+Four findings to incorporate into the Phase D1 design:
+
+1. THREE-LEVEL NAMING IS CORRECT. Users get human-friendly aliases
+   ('mounting_face') as the primary API; feature-relative identifiers
+   ('extrude_0.bottom.split_1') are the underlying truth; aliases are a
+   thin lookup layer.
+
+2. FACE STATUS MUST BE TRACKED, not just identifier existence. A face
+   that got split, removed, merged, or interior-ed is gone from the
+   B-rep but the identifier stays in the registry. Resolving a stale
+   reference produces a precise diagnostic (FaceWasSplitError with the
+   piece identifiers; FaceWasRemovedError with the feature that ate it)
+   rather than a vague 'not found'.
+
+3. SPLIT FACES INHERIT THEIR ORIGINAL CREATOR, not the splitting
+   feature. This was a real bug caught by writing this spike: if
+   'created_by' is overwritten on split, then patterning a cut feature
+   accidentally patterns all the unrelated faces the cut happened to
+   split. The fix is conceptual: 'created_by' means 'originated by'
+   and is set once at face birth, never changed. Split pieces are
+   pieces of the original face's identity, so they carry the parent's
+   creator forward.
+
+4. PATTERN INSTANCES NEED THEIR OWN NAMESPACE. The original-feature
+   asymmetry (instance 0 keeps original names; instances 1..N-1 are
+   namespaced) is livable IF the user-facing API papers over it
+   (part.pattern(5).instance(0).face('top') resolves to the original
+   identifier).
+
+Three open issues for Phase D1 production work:
+
+A. SPLIT COUNTS COME FROM GEOMETRY. The spike defaults to 'a cut splits
+   a face into 2 pieces' because that's the common case. Production
+   needs OCC to report the actual piece count (which can be 1 for
+   annular cuts, 3+ for cuts that loop back). This is the only place
+   where the propagation logic is genuinely OCC-dependent.
+
+B. MERGED FACES ARE EXEMPT FROM THE USABILITY THRESHOLD. The raw
+   merged identifier 'boolean_union_5.merged(extrude_4.bottom,
+   extrude_0.top.split_1)' came out at 62 chars / 5 segments —
+   intentionally ugly. The threshold check correctly flagged it, but
+   the right response is for the GUI to encourage renaming, not for
+   the propagation to produce shorter names. Phase D1 should mark
+   MERGED-status identifiers as 'needs alias' in the GUI surface.
+
+C. CHILD-VS-DESCENDANT LOOKUP NEEDS DISTINCT APIS. The spike's
+   demonstration of 'pieces of extrude_0.top' returned both direct
+   children (split_0, split_1) AND grandchildren (split_0.split_0,
+   split_0.split_1). Production needs:
+     part.face('X').children()    → direct children only
+     part.face('X').descendants() → all transitive pieces
+   The internal data structure already supports this; it's an API
+   surface concern.
+

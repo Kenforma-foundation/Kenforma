@@ -1,0 +1,114 @@
+# Classification: ITAR CONTROLLED  (DEMO TAG — see note below)
+# ═══════════════════════════════════════════════════════════
+# PART:           nozzle.kenforma
+# Author:         Kenforma
+# Description:    Parabolic de Laval nozzle — hollow revolved body
+#
+#                 Demonstrates:
+#                   1. part.revolve()      — outer wall
+#                   2. part.cut_revolve()  — hollow bore (subtract inner)
+#                   3. Revolve around Z axis (XZ plane profile)
+#                   4. ITAR classification tagging workflow
+#
+#                 Geometry:
+#                   Throat radius:    1.0 in
+#                   Exit radius:      2.83 in  (area ratio 8:1)
+#                   Convergent half:  3.0 in long
+#                   Divergent half:   8.0 in long
+#                   Wall thickness:   0.25 in
+#
+# ─── NOTE ON CLASSIFICATION ──────────────────────────────────────────
+# The tag at the top of this file demonstrates how ITAR-controlled
+# parts SHOULD be tagged in Kenforma, NOT actual ITAR-controlled
+# technical data.  The geometry below is a textbook parabolic nozzle
+# suitable for any compressible flow course.
+#
+# Real ITAR-controlled parts must be:
+#   1. Tagged with the ITAR-CONTROLLED line at the top of the file
+#   2. Listed in .gitignore so they are never committed to public git
+#   3. Stored only on US-controlled infrastructure
+#
+# The Kenforma runner reads the tag at the top of every .kenforma
+# file and enforces rendering, export, and sharing rules at runtime.
+# ──────────────────────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ────────────────────────────────────────────
+# Strict-units mode: every dimensional parameter is an explicit
+# Quantity. The helper functions below build polyline points
+# arithmetically, and pint propagates units through the math.
+R_THROAT  = 1.0 * inch        # throat radius
+AR        = 8                 # area ratio exit/throat (dimensionless)
+WALL      = 0.25 * inch       # wall thickness
+L_CON     = 3.0 * inch        # convergent section length
+L_DIV     = 8.0 * inch        # divergent section length
+N         = 32                # profile resolution (count)
+
+R_EXIT    = math.sqrt(AR) * R_THROAT   # exit radius = sqrt(8) ≈ 2.828 in
+R_INLET   = R_THROAT * 3              # inlet radius (3× throat)
+L_TOTAL   = L_CON + L_DIV
+
+# ── Profile generation ──────────────────────────────────────
+def convergent_inner(n):
+    """Convergent section: parabolic from inlet to throat."""
+    pts = []
+    for i in range(n + 1):
+        t  = i / n
+        z  = -L_CON * (1 - t)
+        r  = R_THROAT + (R_INLET - R_THROAT) * (1 - t)**2
+        pts.append((r, z))
+    return pts
+
+def divergent_inner(n):
+    """Divergent section: parabolic from throat to exit."""
+    pts = []
+    for i in range(n + 1):
+        t  = i / n
+        z  = L_DIV * t
+        r  = R_THROAT + (R_EXIT - R_THROAT) * t**2
+        pts.append((r, z))
+    return pts
+
+inner_pts = convergent_inner(N) + divergent_inner(N)[1:]
+outer_pts = [(r + WALL, z) for r, z in inner_pts]
+
+inlet_outer_r, inlet_z    = outer_pts[0]
+inlet_inner_r, _          = inner_pts[0]
+exit_outer_r,  exit_z     = outer_pts[-1]
+exit_inner_r,  _          = inner_pts[-1]
+
+full_profile = (
+    outer_pts +
+    [(exit_inner_r, exit_z)] +
+    list(reversed(inner_pts)) +
+    [(inlet_outer_r, inlet_z)]
+)
+
+# ── Part ────────────────────────────────────────────────────
+part = Part(
+    name      = 'nozzle',
+    units     = units,
+    material  = Material.inconel(),
+    registry  = reg,
+    color_hue = 42,
+)
+
+@part.sketch(part.XZ_plane)
+def nozzle_profile(sk):
+    sk.polyline(full_profile, name='nozzle_wall')
+    return sk
+
+NozzleBody = part.revolve(
+    nozzle_profile,
+    axis  = part.axis.Z,
+    angle = 360 * degree,
+    name  = 'NozzleBody',
+)

@@ -1,0 +1,7 @@
+OK
+sheet 1: C17=0 C24=0 L1=0 L2=0 L3=0 L4=0 L5=0 L6=0 L7=0 L8=0 L9=0 min_text=8.0
+sheet 2: C17=0 C24=0 L1=0 L2=0 L3=0 L4=0 L5=0 L6=0 L7=0 L8=0 L9=0 min_text=8.0
+sheet 3: C17=0 C24=0 L1=0 L2=0 L3=0 L4=0 L5=0 L6=0 L7=0 L8=0 L9=0 min_text=8.0
+sheet OV: C17=0 C24=0 L1=0 L2=0 L3=0 L4=0 L5=0 L6=0 L7=0 L8=0 L9=0 min_text=4.8
+flags: A B C D
+completeness: ok

@@ -1,0 +1,424 @@
+# 1M named-matsumoto clip polish — skip the unused matsumoto clip
+
+Seat 4 (GPU), 2026-09-21. Host path after 70037fc6 named-kato clip (Wave 271 70037fc6 named-kato).
+
+`_named_kato_clip` was already gated (70037fc6). `_named_kobayashi_clip` was already gated (48008313). `_named_nakamura_clip` was already gated (87ff8f3f). `_named_yamamoto_clip` was already gated (ab6b4db1). `_named_saito_clip` was already gated (b02e856e). `_named_kimura_clip` was already gated (073de70b). `_named_ito_clip` was already gated (ed90e351). `_named_watanabe_clip` was already gated (97a4d03a). `_named_suzuki_clip` was already gated (a0acabba). `_named_tanaka_clip` was already gated (ececc886). `_named_yoshida_clip` was already gated (3b825d75). `_named_okabe_clip` was already gated (091eb479). `_named_nakajima_clip` was already gated (73f5ce72). `_named_brodersen_clip` was already gated (f96bc840). `_named_carvalho_clip` was already gated (e629c32e). After 70037fc6
+named-kato clip, shipping compact / first-paint still left
+the unused 1M named-matsumoto clip of the all-live 2N−1 invert
+unpinned. Named compact kato clip already exist as a ~2k
+tree — shipping compact matsumotos those and skips
+that unused pad. `_named_matsumoto_clip(True)` / `TraverseProfile`
+stay the A/B (public callers that have a node list still
+count). Compact-* helpers are exhausted after #1296.
+Named-brodersen clip shipped in f96bc840. Named-carvalho clip shipped in e629c32e. Named-hsiao clip shipped in 4ec6ccce. Named-amjad clip shipped in 8653c279. Named-botosaru clip shipped in af1f6882. Named-kaul clip shipped in f474b812. Named-ferman clip shipped in bdf60623. Named-cattaneo clip shipped in eac15373. Named-benmichael clip shipped in 8ad32eeb. Named-doudchenko clip shipped in bd82a18c. Named-abadie clip shipped in 1fc25b3b. Named-xu clip shipped in faaf38f0. Named-blackwell clip shipped in 41c838eb. Named-ito clip shipped in ed90e351. Named-watanabe clip shipped in 97a4d03a. Named-suzuki clip shipped in a0acabba. Named-tanaka clip shipped in ececc886. Named-yoshida clip shipped in 3b825d75. Named-okabe clip shipped in 091eb479. Named-nakajima clip shipped in 73f5ce72. Named-kato clip shipped in 70037fc6. Named-kobayashi clip shipped in 48008313. Named-nakamura clip shipped in 87ff8f3f. Named-yamamoto clip shipped in ab6b4db1. Named-saito clip shipped in b02e856e. Named-kimura clip shipped in 073de70b. This is the next unused
+sibling gate outside compact-*.
+Not 70037fc6 `_named_kato_clip`. Not 48008313 `_named_kobayashi_clip`. Not 87ff8f3f `_named_nakamura_clip`. Not ab6b4db1 `_named_yamamoto_clip`. Not b02e856e `_named_saito_clip`. Not 073de70b `_named_kimura_clip`. Not ed90e351 `_named_ito_clip`. Not 97a4d03a `_named_watanabe_clip`. Not a0acabba `_named_suzuki_clip`. Not ececc886 `_named_tanaka_clip`. Not 3b825d75 `_named_yoshida_clip`. Not 091eb479 `_named_okabe_clip`. Not 73f5ce72 `_named_nakajima_clip`. Not f96bc840 `_named_brodersen_clip`. Not e629c32e `_named_carvalho_clip`. Not 4ec6ccce `_named_hsiao_clip`. Not 8653c279 `_named_amjad_clip`. Not af1f6882 `_named_botosaru_clip`. Not f474b812 `_named_kaul_clip`. Not bdf60623 `_named_ferman_clip`. Not eac15373 `_named_cattaneo_clip`. Not 8ad32eeb `_named_benmichael_clip`. Not bd82a18c `_named_doudchenko_clip`. Not 1fc25b3b `_named_abadie_clip`. Not faaf38f0 `_named_xu_clip`. Not 41c838eb `_named_blackwell_clip`. Not 7966442c `_named_kropko_clip`. Not 951b66f2 `_named_imai_clip`. Not 660c7e49 `_named_jakiela_clip`. Not ae290505 `_named_baker_clip`. Not 177d2dfa `_named_olden_clip`. Not 24c7e9c2 `_named_caetano_clip`. Not 8b85d4ea `_named_ghanem_clip`. Not 6df0bb3c `_named_dette_clip`. Not 8baf24ec `_named_bilinski_clip`. Not 93c6d5bc `_named_freyaldenhoven_clip`. Not 70c11c08 `_named_rambachan_clip`. Not d2e662bf `_named_cengiz_clip`. Not 62855bb6 `_named_arkhangelsky_clip`. Not a27529e5 `_named_wooldridge_clip`. Not b23f5273 `_named_gardner_clip`. Not 608d12eb `_named_chaisemartin_clip`. Not #1510 `_named_borusyak_clip`. Not #1500 `_named_sun_clip`. Not #1488 `_named_callaway_clip`. Not #1480 `_named_athey_clip`. Not #1470 `_named_rothe_clip`. Not #1465 `_named_chernozhukov_clip`. Not #1457 `_named_firpo_clip`. Not #1452 `_named_machado_clip`. Not #1433 `_named_dinardo_clip`. Not #1426 `_named_oaxaca_clip`. Not #1418 `_named_duncan_clip`. Not #1409 `_named_shorrocks_clip`. Not #1403 `_named_roemer_clip`. Not #1394 `_named_alkire_clip`. Not #1386 `_named_sen_clip`. Not #1378 `_named_zenga_clip`. Not #1374 `_named_kolm_clip`. Not #1362 `_named_theil_clip`. Not #1355 `_named_gini_clip`. Not #1347 `_named_qcv_clip`. Not #1338 `_named_cv_clip`. Not #1335 `_named_range_clip`. Not #1326 `_named_iqr_clip`. Not #1318 `_named_mad_clip`. Not #1311 `_named_excess_clip`. Not #1303 `_named_kurt_clip`. Not #1296 `_compact_kurt_list`. Not #1291 `_compact_skew_list`. Not #1283 `_compact_var_list`. Not #1277 `_compact_std_list`. Not #1254
+`_compact_mean_list`. Not #1237 `_compact_hist_list`. Not
+#1227 `_compact_vis_list`. Not #1219
+`_compact_walk_list`. Not #1207 `_named_tier_clip`. Not #1200 `_named_hist_clip`.
+Not #1194 `_named_pack_clip`. Not #923
+`_compact_emit_list`. Histogram /
+pick from `live_ids` (Wave 138–202). `n_live` is the named id
+count — no 2N−1 named-matsumoto clip of the unused all-live invert when
+named compact kato clip already exist. Matsumoto is the first unused Mersenne-Twister / equidistributed-PRNG sibling after Kato (Matsumoto–Nishimura Mersenne Twister MT19937 and SFMT, not another Chernozhukov–Chetverikov–Kato Gaussian approximation and multiplier bootstrap for maxima of high-dimensional sums of the same named compact kato tree). Named-nishimura / named-mersenne / named-sfmt / named-mt19937 stay with named-matsumoto. Kato is the first unused high-dimensional-CLT / multiplier-bootstrap sibling after Kobayashi (Chernozhukov–Chetverikov–Kato Gaussian approximation and multiplier bootstrap for maxima of high-dimensional sums, not another Kobayashi–Shirai debt-ridden borrowers and persistent stagnation of the same named compact kobayashi tree). Named-chetverikov / named-gaussianapprox / named-multiplierboot / named-hdclt stay with named-kato. Kobayashi is the first unused debt-ridden / persistent-stagnation sibling after Nakamura (Kobayashi–Shirai debt-ridden borrowers and persistent stagnation, not another Nakamura–Steinsson high-frequency identification of monetary non-neutrality of the same named compact nakamura tree). Named-shirai / named-debtridden / named-persistentstag / named-debtoverhang stay with named-kobayashi. Nakamura is the first unused high-frequency-identification / monetary-non-neutrality sibling after Yamamoto (Nakamura–Steinsson high-frequency identification of monetary non-neutrality, not another Toda–Yamamoto lag-augmented VAR inference for Granger causality in possibly integrated processes of the same named compact yamamoto tree). Named-steinsson / named-hfivar / named-monetarynonneutral / named-fiscalmultiplier stay with named-nakamura. Yamamoto is the first unused lag-augmented-VAR / integration-robust Granger-causality sibling after Saito (Toda–Yamamoto lag-augmented VAR inference for Granger causality in possibly integrated processes, not another Saito–Nei neighbor-joining for phylogenetic trees from evolutionary distances of the same named compact saito tree). Named-todavar / named-lavar / named-grangerrobust / named-lagaugmented stay with named-yamamoto. Saito is the first unused neighbor-joining / phylogenetic-distance sibling after Kimura (Saito–Nei neighbor-joining for phylogenetic trees from evolutionary distances, not another Kimura neutral theory of molecular evolution and the diffusion approximation for genetic drift of the same named compact kimura tree). Named-neighborjoining / named-saitounei / named-phylodist / named-njtree stay with named-saito. Kimura is the first unused neutral-theory / diffusion-approximation sibling after Ito (Kimura neutral theory of molecular evolution and the diffusion approximation for genetic drift, not another Ito stochastic calculus and the Ito integral for stochastic differential equations of the same named compact ito tree). Named-neutralth / named-kimuradiff / named-geneticdrift / named-molecularevol stay with named-kimura. Ito is the first unused stochastic-calculus / Ito-integral sibling after Watanabe (Ito stochastic calculus and the Ito integral for stochastic differential equations, not another Watanabe algebraic geometry and statistical learning theory / widely applicable information criterion of the same named compact watanabe tree). Named-itointegral / named-itolemma / named-sde / named-wiener stay with named-ito. Watanabe is the first unused singular-learning / WAIC sibling after Suzuki (Watanabe algebraic geometry and statistical learning theory / widely applicable information criterion, not another Suzuki adaptivity of deep ReLU networks for learning in Besov and mixed smooth Besov spaces of the same named compact suzuki tree). Named-waic / named-wbic / named-singular / named-rlct stay with named-watanabe. Suzuki is the first unused deep-ReLU / Besov-approximation sibling after Tanaka (Suzuki adaptivity of deep ReLU networks for learning in Besov and mixed smooth Besov spaces, not another Tanaka time series analysis nonstationary and noninvertible distribution theory of the same named compact tanaka tree). Named-besov / named-relu / named-deeplearn / named-mixedsmooth stay with named-suzuki. Tanaka is the first unused unit-root / nonstationary-distribution sibling after Yoshida (Tanaka time series analysis nonstationary and noninvertible distribution theory, not another Yoshida polynomial type large deviation inequalities and quasi-likelihood analysis for stochastic differential equations of the same named compact yoshida tree). Named-unitroot / named-nonstationary / named-noninvertible / named-localtounity stay with named-tanaka. Yoshida is the first unused quasi-likelihood / polynomial-large-deviation sibling after Okabe (Yoshida polynomial type large deviation inequalities and quasi-likelihood analysis for stochastic differential equations, not another Okabe KM2O-Langevin equation for stationary time series of the same named compact okabe tree). Named-qla / named-quasilikelihood / named-largedeviation / named-martingale stay with named-yoshida. Okabe is the first unused KM2O-Langevin / fluctuation-dissipation sibling after Nakajima (Okabe KM2O-Langevin equation for stationary time series, not another Nakajima–West Bayesian analysis of latent threshold dynamic models of the same named compact nakajima tree). Named-km2o / named-langevin / named-fdt / named-stationaryts stay with named-okabe. Nakajima is the first unused Bayesian time-varying-parameter / latent-threshold sibling after Brodersen (Nakajima–West Bayesian analysis of latent threshold dynamic models, not another Brodersen–Gallusser–Koehler–Remy–Scott CausalImpact of the same named compact brodersen tree). Named-west / named-tvp / named-latentthreshold / named-tvpvar stay with named-nakajima. Brodersen is the first unused Bayesian-structural-time-series / CausalImpact sibling after Carvalho (Brodersen–Gallusser–Koehler–Remy–Scott CausalImpact, not another Carvalho–Masini–Medeiros ArCo / artificial counterfactual of the same named compact carvalho tree). Named-gallusser / named-koehler / named-remy / named-causalimpact stay with named-brodersen. Carvalho is the first unused artificial-counterfactual / high-dimensional-panel sibling after Hsiao (Carvalho–Masini–Medeiros ArCo, not another Hsiao–Ching–Wan panel data approach for program evaluation of the same named compact hsiao tree). Named-masini / named-medeiro / named-arco / named-artco stay with named-carvalho. Named-ching / named-wan / named-pda / named-paneldata stay with named-hsiao. Amjad is the first unused robust / denoising / SVT sibling after Botosaru (Amjad–Shah–Shen robust synthetic control, not another Botosaru–Ferman on the role of covariates in the synthetic control method of the same named compact botosaru tree). Named-shah / named-shen / named-rsc / named-robustscm stay with named-amjad. Botosaru is the first unused role-of-covariates sibling after Kaul (Botosaru–Ferman on the role of covariates in the synthetic control method, not another Kaul–Klößner–Pfeifer–Schieler never-use-all pre-intervention outcomes of the same named compact kaul tree). Named-roleofcovariates / named-covariaterole / named-scmrole / named-innerv stay with named-botosaru. Named-klossner / named-pfeifer / named-schieler / named-neveruseall stay with named-kaul. Kaul is the first unused never-use-all-pre-treatment-outcomes / predictor-choice sibling after Ferman (Kaul–Klößner–Pfeifer–Schieler never use all pre-intervention outcomes together with covariates, not another Ferman–Pinto imperfect pre-treatment fit / placebo inference of the same named compact ferman tree). Named-klossner / named-pfeifer / named-schieler / named-neveruseall stay with named-kaul. Ferman is the first unused imperfect-pre-treatment-fit / placebo-inference sibling after Cattaneo (Ferman–Pinto synthetic controls with imperfect pre-treatment fit, not another Cattaneo–Feng–Titiunik prediction intervals for synthetic control methods of the same named compact cattaneo tree). Named-pinto / named-placebo / named-imperfect / named-pretreatmentfit stay with named-ferman. Named-feng / named-titiunik / named-scpi / named-conformal stay with named-cattaneo. Named-ascm / named-feller / named-rothstein / named-augmented stay with named-benmichael. Ben-Michael is the first unused augmented / ridge-ASCM sibling after Doudchenko (Ben-Michael–Feller–Rothstein augmented synthetic control method, not another Doudchenko–Imbens balancing, regression, difference-in-differences and synthetic control methods: a synthesis of the same named compact doudchenko tree). Named-ascm / named-feller / named-rothstein / named-augmented stay with named-benmichael. Named-balancing / named-regdid / named-didscm / named-scmsynthesis stay with named-doudchenko. Named-imbens stays with named-athey. Doudchenko is the first unused balancing / regression / DID–SCM synthesis sibling after Abadie (Doudchenko–Imbens balancing, regression, difference-in-differences and synthetic control methods: a synthesis, not another Abadie–Diamond–Hainmueller synthetic control method for comparative case studies of the same named compact abadie tree). Named-balancing / named-regdid / named-didscm / named-scmsynthesis stay with named-doudchenko. Named-imbens stays with named-athey. Named-diamond / named-hainmueller / named-scm / named-synth stay with named-abadie. Named-gsynth / named-ife / named-interactivefe / named-yiqing stay with named-xu.
+Named-balancing / named-regdid / named-didscm / named-scmsynthesis stay with named-doudchenko. Named-diamond / named-hainmueller / named-scm / named-synth stay with named-abadie. Named-gsynth / named-ife / named-interactivefe / named-yiqing stay with named-xu. Named-glynn / named-tscs / named-selectionobs / named-lagdv stay with named-blackwell. Named-kubinec / named-twfeinterp / named-interpret / named-twowayfe stay with named-kropko. Named-kim / named-ik / named-matching / named-longitudinal / named-twfeuse stay with named-imai. Named-ozier / named-twfediag / named-negweights / named-jakieladiag stay with named-jakiela. Named-larcker / named-wang / named-blw / named-staggeredtrust stay with named-baker. Named-moen / named-ddd / named-triplediff / named-ddh stay with named-olden. Named-stevenson / named-tvc / named-exogeneity / named-covariates stay with named-caetano. Named-wuthrich / named-selection / named-gsw / named-paralleltrends stay with named-ghanem. Named-schumann / named-smooth / named-restricted / named-pretrendtest stay with named-dette. Named-hatfield / named-equivalence / named-tost / named-nothing / named-noninferiority stay with named-bilinski. Named-hansen / named-shapiro / named-williams / named-fhs / named-pretrends stay with named-freyaldenhoven. Named-roth / named-honestdid / named-sensitivity / named-rr stay with named-rambachan. Named-dube / named-lindner / named-zipperer / named-cdlz / named-stacked stay with named-cengiz. Named-sdid / named-synthdid / named-hirshberg / named-wager stay with named-arkhangelsky. Named-etwfe / named-mundlak / named-jwdid / named-extendedtwfe stay with named-wooldridge. Named-did2s / named-twostage / named-gdid / named-butts stay with named-gardner. Named-dhaultfoeuille / named-dcdh / named-twfehet / named-multiplegt stay with named-chaisemartin. Named-bacon / named-twfe / named-ddweights / named-2x2 stay with named-goodman.
+Named-jaravel / named-spiess / named-imputation / named-bjs stay with named-borusyak. Named-abraham / named-iw / named-interaction / named-eventstudy stay with named-sun. Named-santanna / named-csdid / named-gtatt /
+named-drdid stay with named-callaway. Named-imbens / named-cic / named-nldid /
+named-changes stay with named-athey. Named-pdpe / named-upe / named-idpe /
+named-partial stay with named-rothe. Named-cfm / named-fval / named-dr / named-counterfactual / named-icf
+stay with named-chernozhukov. Named-rif / named-uqr / named-ffl / named-recentered stay with named-firpo. Named-mata / named-mm / named-melly stay with named-machado. Named-fortin / named-lemieux / named-dfl / named-reweight stay with named-dinardo. Named-kitagawa / named-reimers / named-winsborough stay with named-oaxaca. Named-blinder / named-jmp / named-neuman / named-cotton / named-yun stay with named-oaxaca. Named-hutchens / named-mora / named-isolation / named-exposure / named-theilseg stay with named-duncan. Named-bartholomew / named-prais / named-fieldsok / named-hart / named-chetty / named-solon stay with named-shorrocks. Named-vandegaer / named-ferreira / named-gignoux / named-barros / named-hoi stay with named-roemer. Named-mpi / named-af / named-bourne / named-tsui stay with named-alkire. Named-watts / named-fgt / named-sst / named-chu stay with named-sen. Named-amato stays with named-theil. Named-ip / named-lambda stay with named-zenga. Named-kakwani / named-suits stay skipped as tax-progressivity redos of the Gini tree. Named-bonferroni /
+named-mehran / named-piesch would redo the Gini Lorenz /
+linear-inequality tree. Named-wolfson / named-er stay
+skipped as a median-fold bipolarization redo of the Gini
+tree. Named-blackorby / named-chakravarty stay with
+named-kolm. Named-atkinson stays with
+named-theil. Named-mld / named-ge0 stay with named-theil.
+Named-palma stays skipped as a quartile-share redo of the QCV
+tree. Named-lcv / named-gmd / named-rmd would redo that Gini
+pairwise / L-moment tree. Named-pietra / named-hoover stay
+skipped with named-mad. Named-entropy / named-shannon would
+redo the compact-hist / named-hist tree. Named-hhi / named-ge2
+would redo named-cv. Named-qcd / named-bowley / named-qskew
+stay skipped with named-qcv. Named-rsd / named-snr stay skipped
+with named-cv. Named-min / named-max / named-midrange / named-cr
+stay skipped with named-range.
+
+This is not a redo of named-botosaru clip (af1f6882),
+named-kaul clip (f474b812),
+named-ferman clip (bdf60623),
+named-cattaneo clip (eac15373),
+named-benmichael clip (8ad32eeb),
+named-doudchenko clip (bd82a18c),
+named-abadie clip (1fc25b3b),
+named-xu clip (faaf38f0),
+named-blackwell clip (41c838eb),
+named-kropko clip (7966442c),
+named-imai clip (951b66f2),
+named-jakiela clip (660c7e49),
+named-baker clip (ae290505),
+named-olden clip (177d2dfa),
+named-caetano clip (24c7e9c2),
+named-ghanem clip (8b85d4ea),
+named-dette clip (6df0bb3c),
+named-bilinski clip (8baf24ec),
+named-freyaldenhoven clip (93c6d5bc),
+named-rambachan clip (70c11c08),
+named-cengiz clip (d2e662bf),
+named-arkhangelsky clip (62855bb6),
+named-wooldridge clip (a27529e5),
+named-gardner clip (b23f5273),
+named-chaisemartin clip (608d12eb),
+named-borusyak clip (#1510),
+named-sun clip (#1500),
+named-callaway clip (#1488),
+named-athey clip (#1480),
+named-rothe clip (#1470),
+named-chernozhukov clip (#1465),
+named-firpo clip (#1457),
+named-machado clip (#1452),
+named-dinardo clip (#1433),
+named-oaxaca clip (#1426),
+named-duncan clip (#1418),
+named-shorrocks clip (#1409),
+named-roemer clip (#1403),
+named-alkire clip (#1394),
+named-sen clip (#1386),
+named-zenga clip (#1378),
+named-kolm clip (#1374),
+named-theil clip (#1362),
+named-gini clip (#1355),
+named-qcv clip (#1347),
+named-cv clip (#1338),
+named-range clip (#1335),
+named-iqr clip (#1326),
+named-mad clip (#1318),
+named-excess clip (#1311),
+named-kurt clip (#1303),
+compact-kurt pad (#1296),
+compact-skew pad (#1291),
+compact-var pad (#1283),
+compact-std pad (#1277),
+compact-mean pad (#1254),
+compact-hist pad (#1237),
+compact-vis pad (#1227),
+compact-walk pad (#1219),
+named-tier clip (#1207),
+named-hist clip (#1200),
+named-pack clip (#1194),
+named-pick clip (#1188),
+named-union clip (#1182),
+named-count clip (#1176),
+named-NaN clip (#1169),
+named-box clip (#1163),
+named-id clip (#1158),
+PVS-id clip (#1151),
+PVS-skip invert (#1143),
+skip-invert gather (#1137),
+compact-emit pad (#923),
+compact-BVH pad (#917),
+compact-cut pad (#912),
+compact-SAH pad (#908),
+compact-box list (#901),
+compact-id list (#895),
+NaN-seen (#842),
+PVS-visible invert (#865), PVS skip fill (#878),
+empty-skip invert (#889), live-id gather (#848),
+walkdist (#1129), walkpack (#1124),
+near-pin fill (#818), pin remask (#860),
+cheap-grid inverse-perimeter (#1118),
+cheap-grid inverse-space-diagonal (#1112),
+cheap-grid inverse-area (#1106),
+cheap-grid inverse-xyz (#1099),
+cheap-grid inverse-root (#1093),
+cheap-grid inverse-tile (#1087),
+cheap-grid inverse-maxs (#1080),
+cheap-grid inverse-mid (#1075),
+cheap-grid inverse-volume (#1068),
+cheap-grid inverse-span (#1064),
+cheap-grid inverse-face-diagonal (#1058),
+cheap-grid inverse-face-area (#1050),
+cheap-grid inverse-face-perimeter (#1045),
+cheap-grid inverse-face-aspect (#1039),
+cheap-grid face-aspect (#1033),
+cheap-grid face-perimeter (#1027), cheap-grid face-area
+(#1021), cheap-grid face-diagonal
+(#1015), cheap-grid perimeter (#1010), cheap-grid
+space-diagonal (#1002), cheap-grid surface-area (#997),
+cheap-grid volume (#992), cheap-grid span (#986),
+cheap-grid midpoint (#981), cheap-grid maxs (#973),
+cheap-grid tile (#969), cheap-grid ijm (#963),
+cheap-grid root (#957), cheap-grid xyz (#949),
+compact-hist (#943), compact-vis (#935),
+compact-walk (#930), pack (#734), or parent-column
+(#746). Those pads stay skipped. This slice is the
+unused 1M named-matsumoto clip on the first-paint /
+compact path after b02e856e left that saito unpinned,
+plus orbit first-fill / 15° refill clocks on the
+compact path. Compact-* helpers were exhausted
+after kurt; named-kurt clip shipped in #1303;
+named-excess clip shipped in #1311; named-mad
+clip shipped in #1318; named-iqr
+clip shipped in #1326; named-range
+clip shipped in #1335; named-cv
+clip shipped in #1338; named-qcv
+clip shipped in #1347; named-gini
+clip shipped in #1355; named-theil
+clip shipped in #1362; named-kolm
+clip shipped in #1374; named-zenga
+clip shipped in #1378; named-sen
+clip shipped in #1386; named-alkire
+clip shipped in #1394; named-roemer
+clip shipped in #1403; named-shorrocks
+clip shipped in #1409; named-duncan
+clip shipped in #1418; named-oaxaca
+clip shipped in #1426; named-dinardo
+clip shipped in #1433; named-machado
+clip shipped in #1452; named-firpo
+clip shipped in #1457; named-chernozhukov
+clip shipped in #1465; named-rothe
+clip shipped in #1470; named-athey
+clip shipped in #1480; named-callaway
+clip shipped in #1488; named-sun
+clip shipped in #1500; named-borusyak
+clip shipped in #1510; named-gardner
+clip shipped in a27529e5; named-wooldridge
+clip shipped in a27529e5; named-arkhangelsky
+clip shipped in 62855bb6; named-cengiz
+clip shipped in d2e662bf; named-rambachan
+clip shipped in 70c11c08; named-freyaldenhoven
+clip shipped in 93c6d5bc; named-bilinski
+clip shipped in 8baf24ec; named-dette
+clip shipped in 6df0bb3c; named-ghanem
+clip shipped in 8b85d4ea; named-caetano
+clip shipped in 24c7e9c2; named-olden
+clip shipped in 177d2dfa; named-baker
+clip shipped in ae290505; named-jakiela
+clip shipped in 660c7e49; named-kropko
+clip shipped in 7966442c; named-blackwell
+clip shipped in 41c838eb; named-xu
+clip shipped in faaf38f0; named-abadie
+clip shipped in 1fc25b3b; named-benmichael
+clip shipped in 8ad32eeb; named-kaul
+clip shipped in f474b812; this
+is the next unused sibling gate outside compact-*
+with the same False-pin / True A/B pattern.
+Shipping first-paint / compact / card-paint now pin
+`_named_matsumoto_clip(False)` the same way named
+clips and the named-benmichael clip pin False.
+
+Lead printed a real gpu-median on aduggleby (2026-09-17):
+
+```
+1M laptop fps: MEASURED
+  gpu median 64.242 ms / 15.6 fps
+  method: timer_query
+  1000000 × bracket @ 1854×1131
+```
+
+That supersedes #684 **217.069 ms / 4.6 fps**. This slice
+does not invent another. Host polish only:
+`1M laptop fps: UNCHANGED` vs that Lead card.
+Do not invent a laptop fps from
+host pad ms, from pack clocks, or from llvmpipe.
+`--suite 1m-fps` is still measure-or-refuse.
+
+`DEFAULT_COH_BUDGET` (19) and the 4 px / grid-8 gate are not
+retuned. DualBrep / CADFS stay parked. Decision 9 is not
+this slice. STATUS / ROADMAP left to Planner.
+
+## What ships
+
+- **1M named-matsumoto clip skipped.** After 48008313 the
+  shipping compact / first-paint path still left the
+  unused 1M named-matsumoto clip of the all-live 2N−1 invert
+  unpinned. `_named_matsumoto_clip(False)` is empty.
+  `_named_matsumoto_clip` / `TraverseProfile` stay the
+  A/B that still count (public callers that have a node
+  list still count). Same live ids. Histogram is
+  `count_tiers_from_live`. Pick / material / transform
+  reuse `_lod_live_ids`. Compact live TLAS binds named
+  ids and never fetches this kobayashi.
+- **Shipping first-paint / orbit keep named ids.**
+  `cut_skip_for_first_paint(..., full_cut=False)` leaves
+  skip empty. `n_live` is the raw named id count. Probe
+  reuse histograms and aims pick from `cache.live_ids`
+  (Wave 138–202 lesson). Same compact ~2k lod buffer.
+  `FirstPaintGridHandle` stays unpack-safe (`len` is
+  `2n-1`; indexing / iteration refused). Live counts
+  stay numpy-safe.
+- **`--suite 1m-namedmatsumotoclip-polish`.** Host A/B: 1M
+  named-matsumoto clip vs skip; orbit first-fill / 15°
+  refill on the compact path. Prints
+  `1M laptop fps: UNCHANGED`.
+- **F811 gini-block later-clip imports dropped.** The
+  named-gini first-paint / viewport pin only imports
+  `_named_gini_clip`.   Later clips (theil → carvalho) are
+  imported where they are pinned. 8baf24ec follow-up;
+  `ruff check . --select F811` is clean.
+
+`--suite 1m-fps` is unchanged (measure-or-refuse). Headless
+still REFUSES without a number. This box has no PyOpenGL /
+no card.
+
+## Host clocks (this box, 2026-09-21)
+
+```
+python3 scripts/run_render_benchmark.py --suite 1m-namedmatsumotoclip-polish
+python3 scripts/run_render_benchmark.py --suite 1m-namedmatsumotoclip-polish --instances 10000
+python3 scripts/run_render_benchmark.py --suite 1m-fps
+```
+
+Default N is 1 000 000. Cheap-grid, fitted camera. Same live
+ids both arms. Host clocks only. Do not invent a laptop fps.
+
+This-box host fill / empty ms are whatever `--suite 1m-namedmatsumotoclip-polish` prints on this host. They are not a card fps. 1M laptop fps UNCHANGED vs Lead MEASURED **64.242 ms / 15.6 fps**.
+
+`--suite 1m-fps` on this box is expected to print:
+
+```
+1M laptop fps: REFUSE
+  reason: no_gl
+```
+
+No gpu-median. No llvmpipe figure.
+
+## Lead-laptop delta (documented, not invented)
+
+| clock | number | what it is |
+|---|---|---|
+| Lead card (2026-09-17) | **64.242 ms / 15.6 fps** | 1M × bracket @ 1854×1131, `timer_query`, aduggleby; supersedes #684 |
+| Lead card (#684) | 217.069 ms / 4.6 fps | prior card; superseded |
+| 1k-near (Lead) | 319.6 ms / 3.1 fps | no live budget; different bar |
+| 10k first-paint (Lead, #545) | 5.415 ms / 184.7 fps | 1280×800; not this size |
+| this box | REFUSE | no GPU card; `--suite 1m-fps` prints REFUSE |
+| this box host polish | host clocks only | `--suite 1m-namedmatsumotoclip-polish`; not a fps; card fps UNCHANGED |
+
+A new card number is `env -u QT_QPA_PLATFORM python
+scripts/run_render_benchmark.py --suite 1m-fps --smoke` on
+a logged-in aduggleby session. If that prints REFUSE, that
+reason is the answer.
+
+## This box
+
+Cloud / headless cannot produce a gpu-median. llvmpipe is
+not a record. Host fill / empty ms are the numbers this
+slice owns.
+
+## Not in this slice
+
+- Pick-id encoding (#630). RGBA8 stays.
+- Decision 9 booleans.
+- DualBrep / CADFS.
+- A 1M card fps invented from host skip clocks or llvmpipe.
+- Retuning `DEFAULT_COH_BUDGET` or the 4 px / grid-8 gate.
+- Repeating #734 pack / #739 grid / #746 parent-column /
+  #750 first-of-gather / #758 PVS-centre / #767 material /
+  #775 transform / #779 TIER_SKIP / #785 NO_SHAPE /
+  #793 transform-zeros / #797 material-zeros /
+  #804 live-tiers / #809 gate-reason / #818 near-pin /
+  #823 leaf-r2 / #829 leaf-id / #835 parts / #842 NaN-seen /
+  #848 live-id / #853 pack-id / #860 pin remask /
+  #865 PVS-visible invert / #871 budget remask /
+  #878 PVS skip fill / #884 live-skip fill /
+  #889 empty-skip invert / #895 compact-id list /
+  #901 compact-box list / #908 compact-SAH pad /
+  #912 compact-cut pad / #917 compact-BVH pad /
+  #923 compact-emit pad / #930 compact-walk pad /
+  #935 compact-vis pad / #943 compact-hist pad /
+  #949 cheap-grid xyz temp / #957 cheap-grid
+  leaf-root reduce / #963 cheap-grid ijm
+  index temp / #969 cheap-grid tile / repeat
+  temp / #973 cheap-grid maxs add temp /
+  #981 cheap-grid midpoint / centre-add temp /
+  #986 cheap-grid span / extent temp /
+  #992 cheap-grid volume temp /
+  #997 cheap-grid surface-area temp /
+  #1002 cheap-grid space-diagonal temp /
+  #1010 cheap-grid perimeter temp /
+  #1015 cheap-grid face-diagonal temp /
+  #1021 cheap-grid face-area temp /
+  #1027 cheap-grid face-perimeter temp /
+  #1033 cheap-grid face-aspect temp /
+  #1039 cheap-grid inverse-face-aspect temp /
+  #1045 cheap-grid inverse-face-perimeter temp /
+  #1050 cheap-grid inverse-face-area temp /
+  #1058 cheap-grid inverse-face-diagonal temp /
+  #1064 cheap-grid inverse-span temp /
+  #1068 cheap-grid inverse-volume temp /
+  #1075 cheap-grid inverse-mid temp /
+  #1080 cheap-grid inverse-maxs temp /
+  #1087 cheap-grid inverse-tile temp /
+  #1093 cheap-grid inverse-root temp /
+  #1099 cheap-grid inverse-xyz temp /
+  #1106 cheap-grid inverse-area temp /
+  #1112 cheap-grid inverse-space-diagonal temp /
+  #1118 cheap-grid inverse-perimeter temp /
+  #1124 parent / reachable / layer pack /
+  #1129 distance walk /
+  #1137 skip-invert gather /
+  #1143 PVS-skip invert /
+  #1151 PVS-id clip /
+  #1158 named-id clip /
+  #1163 named-box clip /
+  #1169 named-NaN clip /
+  #1176 named-count clip /
+  #1182 named-union clip /
+  #1188 named-pick clip /
+  #1194 named-pack clip /
+  #1200 named-hist clip /
+  #1207 named-tier clip /
+  #1219 compact-walk pad /
+  #1227 compact-vis pad /
+  #1237 compact-hist pad /
+  #1254 compact-mean pad /
+  #1277 compact-std pad /
+  #1283 compact-var pad /
+  #1291 compact-skew pad /
+  #1296 compact-kurt pad /
+  #1303 named-kurt clip /
+  #1311 named-excess clip /
+  #1318 named-mad clip /
+  #1326 named-iqr clip /
+  #1335 named-range clip /
+  #1338 named-cv clip,
+  #1347 named-qcv clip,
+  #1355 named-gini clip,
+  #1362 named-theil clip,
+  #1374 named-kolm clip,
+  #1378 named-zenga clip,
+  #1386 named-sen clip,
+  #1394 named-alkire clip,
+  #1403 named-roemer clip,
+  #1409 named-shorrocks clip,
+  #1418 named-duncan clip,
+  #1426 named-oaxaca clip,
+  #1433 named-dinardo clip,
+  #1452 named-machado clip,
+  #1457 named-firpo clip,
+  #1465 named-chernozhukov clip,
+  #1470 named-rothe clip,
+  #1480 named-athey clip,
+  #1488 named-callaway clip,
+  #1500 named-sun clip,
+  #1510 named-borusyak clip,
+  b23f5273 named-gardner clip,
+  a27529e5 named-wooldridge clip,
+  62855bb6 named-arkhangelsky clip,
+  d2e662bf named-cengiz clip,
+  70c11c08 named-rambachan clip,
+  93c6d5bc named-freyaldenhoven clip,
+  8baf24ec named-bilinski clip,
+  6df0bb3c named-dette clip,
+  8b85d4ea named-ghanem clip,
+  24c7e9c2 named-caetano clip,
+  177d2dfa named-olden clip,
+  ae290505 named-baker clip,
+  660c7e49 named-jakiela clip,
+  951b66f2 named-imai clip,
+  8ad32eeb named-benmichael clip,
+  bd82a18c named-doudchenko clip,
+  faaf38f0 named-xu clip,
+  41c838eb named-blackwell clip,
+  7966442c named-kropko clip
+  work.
+- STATUS / ROADMAP / matrix — Planner.

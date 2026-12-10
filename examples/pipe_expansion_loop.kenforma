@@ -1,0 +1,206 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           pipe_expansion_loop.kenforma
+# Description:    NPS 2" Sch 40 in-plane rectangular expansion
+#                 loop — one solid for two later FEM teaching
+#                 paths. Not a lone 180° U-bend.
+#
+#                 Process path (classic lyre / rectangular loop
+#                 between two anchors on the same run axis):
+#                   inlet stub → 90° LR elbow → outbound leg
+#                   → 90° → cross leg → 90° → return leg
+#                   → 90° → outlet stub
+#
+#                 ASME B36.10M NPS 2 Sch 40 (documented here
+#                 because pipe_size() returns plain inch floats):
+#                   OD    = 2.375 in
+#                   wall  = 0.154 in
+#                   ID    = 2.067 in
+#                 ASME B16.9 long-radius 90° (1.5D):
+#                   BEND_R = 1.5 × NPS = 3.000 in
+#                 Teachable legs — one loop, not a full spool:
+#                   STUB  = 4.000 in   (each flange stub)
+#                   OUT   = 8.000 in   (outbound / return)
+#                   CROSS = 12.000 in  (cross leg)
+#
+#                 Path A — 2D shell linear stress:
+#                   mid-surface at MID_R = (OD + ID) / 2 on
+#                   the same centerline. Thickness = WALL.
+#                   Anchors are the two end circles.
+#                   Shell tube radius = MID_R / 2 = (OD+ID)/4.
+#
+#                 Path B — 3D wall conduction + pressure +
+#                   outer convection. Same names, now the
+#                   annular end faces, the ID, and the OD.
+#
+#                 SolidWorks / NX-style feature tree:
+#                   1. sketch   rectangular-loop centerline
+#                               on XY. Named path entities:
+#                               inlet_stub, elbow_1,
+#                               outbound_leg, elbow_2,
+#                               cross_leg, elbow_3,
+#                               return_leg, elbow_4,
+#                               outlet_stub
+#                   2. sketch   constant OD circle
+#                   3. sweep    Loop (the whole rectangular
+#                               loop OD) along that centerline
+#                   4. sketch   constant ID at each end
+#                   5. cut      Bore along the same spine
+#
+#                 One clear rectangular loop, not a full spool
+#                 and not a 180° U-bend. Constant wall so Path A
+#                 is a derived mid-surface, not a second solid.
+#
+#                 Honest names. Path entities are the stubs,
+#                 elbows, and legs. Faces a study binds:
+#                   anchor_inlet   Loop.bottom   — inlet flange
+#                   anchor_outlet  Loop.top      — outlet flange
+#                   inner_bore     Bore.lateral  — ID / pressure
+#                   outer_od       Loop.lateral  — OD / convection
+#                 One sweep owns the OD and one cut owns the
+#                 bore, so laterals are not split per stub /
+#                 elbow / leg. Generated ids stay valid.
+#
+#                 Pedagogy only (ASME B36.10M sizes + B16.9
+#                 long-radius 1.5D 90° elbows). Not a copy of
+#                 any vendor catalog part.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+from kenforma.pipe  import pipe_size
+import math
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+PIPE   = pipe_size(2, 40)
+# pipe_size() returns plain floats keyed to inches. Wrap once.
+OD     = PIPE.OD   * inch
+ID     = PIPE.ID   * inch
+WALL   = PIPE.wall * inch
+# Long-radius 90° elbow: centerline radius = 1.5 × NPS.
+BEND_R = 1.5 * PIPE.nominal * inch
+# Teachable rectangular loop. Inlet and outlet sit on y = 0
+# (the same run axis) and leave in the same +X direction.
+STUB   = 4.0 * inch
+OUT    = 8.0 * inch
+CROSS  = 12.0 * inch
+# Mid-surface tube diameter. Same centerline, halfway through
+# the wall — the 2D shell idealization of this solid.
+MID_R  = (OD + ID) / 2
+# cut_sweep still wants a length Quantity; the B-rep follows
+# the spine. Four 90° elbows + five straight legs.
+ELBOW_LEN = 0.5 * math.pi * BEND_R
+PATH_LEN  = 2 * STUB + 2 * OUT + CROSS + 4 * ELBOW_LEN
+ZERO   = 0.0 * inch
+RIGHT  = 90.0 * degree
+LEFT   = -90.0 * degree
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'pipe_expansion_loop',
+    units       = units,
+    material    = Material.steel(),
+    registry    = reg,
+    color_hue   = 210.0,
+    part_number = 'KF-PEL-0001',
+    description = 'RECTANGULAR EXPANSION LOOP, NPS 2 SCH 40, FEM HOST',
+)
+
+# ── Step 1 — centerline: rectangular loop on XY ────────────
+# Run along +X. Loop offset in +Y. Entity names are the
+# process pieces: stubs, 90° elbows, legs.
+#
+#   inlet_start --inlet_stub--> elbow_1
+#                               | outbound_leg
+#                               elbow_2 --cross_leg-- elbow_3
+#                                                     | return_leg
+#   (y = 0)                                           elbow_4 --outlet_stub--> outlet_end
+#
+@part.sketch(part.XY_plane)
+def centerline(sk):
+    R = BEND_R
+    inlet_start = sk.point(-STUB, ZERO, name='inlet_start')
+    inlet_end = sk.point(ZERO, ZERO, name='inlet_end')
+    outbound_start = sk.point(R, R, name='outbound_start')
+    outbound_end = sk.point(R, R + OUT, name='outbound_end')
+    cross_start = sk.point(2 * R, 2 * R + OUT, name='cross_start')
+    cross_end = sk.point(2 * R + CROSS, 2 * R + OUT, name='cross_end')
+    return_start = sk.point(3 * R + CROSS, R + OUT, name='return_start')
+    return_end = sk.point(3 * R + CROSS, R, name='return_end')
+    outlet_start = sk.point(4 * R + CROSS, ZERO, name='outlet_start')
+    outlet_end = sk.point(4 * R + CROSS + STUB, ZERO, name='outlet_end')
+    elbow_1_c = sk.point(ZERO, R, name='elbow_1_center')
+    elbow_2_c = sk.point(2 * R, R + OUT, name='elbow_2_center')
+    elbow_3_c = sk.point(2 * R + CROSS, R + OUT, name='elbow_3_center')
+    elbow_4_c = sk.point(4 * R + CROSS, R, name='elbow_4_center')
+    sk.line(inlet_start, inlet_end, name='inlet_stub')
+    sk.arc(elbow_1_c, radius=R, start_angle=LEFT, sweep_angle=RIGHT,
+           name='elbow_1')
+    sk.line(outbound_start, outbound_end, name='outbound_leg')
+    sk.arc(elbow_2_c, radius=R, start_angle=180.0 * degree, sweep_angle=LEFT,
+           name='elbow_2')
+    sk.line(cross_start, cross_end, name='cross_leg')
+    sk.arc(elbow_3_c, radius=R, start_angle=RIGHT, sweep_angle=LEFT,
+           name='elbow_3')
+    sk.line(return_start, return_end, name='return_leg')
+    sk.arc(elbow_4_c, radius=R, start_angle=180.0 * degree, sweep_angle=RIGHT,
+           name='elbow_4')
+    sk.line(outlet_start, outlet_end, name='outlet_stub')
+    sk.constrain(sk.fixed_point(elbow_1_c))
+    return sk
+
+# Register once; both Loop and Bore quote this name. Passing the
+# callable into two features would re-register it and raise.
+centerline()
+
+# ── Step 2 — constant-OD section at the spine start ────────
+# Inlet tangent is +X. YZ is the flange / anchor plane.
+# MakePipeShell places the circle on the spine; the sketch
+# origin is enough.
+@part.sketch(part.YZ_plane)
+def od_profile(sk):
+    O = sk.point(ZERO, ZERO, name='O')
+    sk.circle(O, radius=OD / 2, name='od')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+Loop = part.sweep(od_profile, spine='centerline', name='Loop')
+
+# ── Step 3 — constant-ID bore along the same centerline ────
+# Two sketches, same radius: the wall thickness is constant,
+# so the mid-surface (centerline + MID_R) stays a clean tube.
+@part.sketch(part.YZ_plane)
+def id_inlet(sk):
+    O = sk.point(ZERO, ZERO, name='O')
+    sk.circle(O, radius=ID / 2, name='id')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+@part.sketch(part.YZ_plane)
+def id_outlet(sk):
+    O = sk.point(ZERO, ZERO, name='O')
+    sk.circle(O, radius=ID / 2, name='id')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+Bore = part.cut_sweep(
+    id_inlet, id_outlet,
+    length = PATH_LEN,
+    spine  = 'centerline',
+    name   = 'Bore',
+)
+
+# ── FEM bind points — aliases a study can quote by name ────
+# Generated ids stay valid. These four names are the BC
+# contract for Path A (shell mid-surface) and Path B (3D
+# wall). No solver lives in this file.
+part.rename_face('Loop.bottom',  'anchor_inlet')
+part.rename_face('Loop.top',     'anchor_outlet')
+part.rename_face('Bore.lateral', 'inner_bore')
+part.rename_face('Loop.lateral', 'outer_od')

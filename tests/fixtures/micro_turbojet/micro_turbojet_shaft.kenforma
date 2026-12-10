@@ -1,0 +1,117 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_shaft.kenforma
+# Author:         Kenforma examples
+# Description:    Rotor shaft. SHAFT_DIA sizes every journal,
+#                 seat, shoulder and the nose and tail the
+#                 nuts run on. CASING_LENGTH, the same number
+#                 the casing file uses, sets the turbine
+#                 shoulder so the wheel stays aft of the NGV
+#                 when the casing grows.
+#
+#                 Local frame: +Z aft. Nose tip at z = 0.
+#                 ShoulderF, the front bearing face, is at
+#                 z = 56 mm. The turbine shoulder is at
+#                 z = CASING_LENGTH + 48 mm, which the
+#                 assembly places at world z = CASING_LENGTH
+#                 + 2 mm.
+#
+#                 Demonstrates: extrude, cut_extrude.
+#
+#                 Specification: threads are plain cylinders.
+#                 There is no helix. The index hole clocks
+#                 the compressor; it is not a keyway.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+# ── Parameters ─────────────────────────────────────────────
+# Duplicated, same spelling, in every part whose bore follows
+# the shaft. A part file cannot import another part file, and
+# the parameter test replaces this assignment.
+SHAFT_DIA = 8.0 * mm
+CASING_LENGTH = 62.0 * mm
+
+SHOULDER = SHAFT_DIA + 6.0 * mm
+MID_DIA  = SHAFT_DIA + 3.0 * mm
+# World placement puts local z = 56 at world z = 10, so this
+# shoulder lands on the tunnel seat. The turbine shoulder
+# is 1 mm aft of the NGV hub face, inside the r = 13 relief.
+Z_TS = CASING_LENGTH + 48.0 * mm
+
+part = Part(
+    name='micro_turbojet_shaft',
+    units=units,
+    material=Material.steel(),
+    registry=ColorRegistry(),
+    color_hue=220.0,
+    part_number='KF-MTJ-0100',
+    description='SHAFT, ROTOR, MICRO-TURBOJET',
+)
+
+
+def _disk(name, z0, length, dia):
+    plane = (part.XY_plane if abs(float(z0.to('mm').magnitude)) < 1e-9
+             else part.offset_plane(part.XY_plane, offset=z0))
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        od = sk.circle(centre, radius=dia / 2.0, name='od')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(od) == dia / 2.0,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+# Nose (nut), compressor seat (sleeve and wheel), shoulder,
+# neck through the diffuser, front bearing shoulder and
+# journal, mid span, aft journal and shoulder, turbine seat,
+# tail (sleeve and nut). Stations in the header.
+_disk('Nose',      0.0 * mm, 10.0 * mm, SHAFT_DIA)
+_disk('CompSeat', 10.0 * mm, 16.0 * mm, SHAFT_DIA)
+_disk('CompSh',   26.0 * mm,  2.0 * mm, SHOULDER)
+_disk('Neck',     28.0 * mm, 26.0 * mm, MID_DIA)
+_disk('BrgSh',    54.0 * mm,  2.0 * mm, SHOULDER)
+_disk('JournalF', 56.0 * mm,  7.0 * mm, SHAFT_DIA)
+_disk('Mid',      63.0 * mm, Z_TS - 72.0 * mm, MID_DIA)
+_disk('JournalA', Z_TS - 9.0 * mm, 7.0 * mm, SHAFT_DIA)
+_disk('AftSh',    Z_TS - 2.0 * mm, 2.0 * mm, SHOULDER)
+_disk('TurbSeat', Z_TS, 10.0 * mm, SHAFT_DIA)
+_disk('Tail',     Z_TS + 10.0 * mm, 12.0 * mm, SHAFT_DIA)
+
+# Roll index. Centre radius 6.2 mm stays inside the shoulder
+# and outside the wheel bore at SHAFT_DIA 8 and at 10.
+index_plane = part.offset_plane(part.XY_plane, offset=26.0 * mm)
+
+@part.sketch(index_plane, name='sk_index')
+def index(sk):
+    centre = sk.point(6.2 * mm, 0.0 * mm, name='c')
+    h = sk.circle(centre, radius=0.5 * mm, name='h')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(h) == 0.5 * mm,
+    )
+    return sk
+
+part.cut_extrude(index, depth=2.0 * mm, direction='+Z', name='Index')
+
+part.rename_face('Nose.lateral',     'NoseThread')
+part.rename_face('CompSeat.lateral', 'CompressorSeat')
+part.rename_face('CompSh.bottom',    'CompressorShoulder')
+part.rename_face('Index.wall',       'Index')
+part.rename_face('BrgSh.top',        'ShoulderF')
+part.rename_face('JournalF.lateral', 'Journal_F')
+part.rename_face('JournalA.lateral', 'Journal_A')
+part.rename_face('AftSh.bottom',     'ShoulderA')
+part.rename_face('AftSh.top',        'TurbineShoulder')
+part.rename_face('TurbSeat.lateral', 'TurbineSeat')
+part.rename_face('Tail.lateral',     'TailThread')

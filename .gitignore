@@ -1,0 +1,54 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.eggs/
+dist/
+build/
+.pytest_cache/
+.coverage
+coverage-*.json
+htmlcov/
+
+# ITAR — keep off GitHub
+# (no examples currently are real ITAR — nozzle.kenforma demonstrates the
+#  tagging workflow but contains only textbook parabolic nozzle geometry)
+
+# Generated STEP exports — scripts/generate_step_round1.py rebuilds these
+# from the examples on demand, and they are megabytes of B-rep text that
+# change on every geometry fix.
+step_round1_output/
+
+# FEM laptop solve products — Exodus / MOOSE leftovers from
+# the lifting-eye and pipe-expansion-loop decks. The study
+# meshes (.msh) and decks (.i) are committed; *.e under fem/
+# is not. tests/test_fem_pipe_expansion_loop_smoke.py asserts
+# git is not tracking these, not that the working tree is empty.
+fem/**/*.e
+fem/**/*.exo
+fem/**/*.csv
+fem/**/*.out
+
+# Third-party drawing sheets. Decision 2 (DIY, locked 2026-09-20)
+# keeps the manifest and the opt-in fetch, and keeps this cache
+# gitignored. scripts/fetch_drawing_references.py downloads them
+# here and checks the SHA-256 in measurements.yaml.
+.cache/drawing-references/
+
+# Optional next-to-file B-rep cache (KENFORMA_LOCAL_CACHE=1).
+# The default store is ${XDG_CACHE_HOME:-~/.cache}/kenforma/brep.
+.kenforma-cache/
+
+# IDE
+.vscode/
+.idea/
+
+# QA public-export report (file:line findings; do not commit)
+public-export-report.md
+
+# OS
+.DS_Store
+visitlog.py

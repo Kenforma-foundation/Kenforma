@@ -1,0 +1,120 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_tunnel.kenforma
+# Author:         Kenforma examples
+# Description:    Bearing tunnel, the ground body. A forward
+#                 spigot, a flange, one front bearing seat
+#                 and the land the inner liner centres on.
+#                 It stops before the NGV. The aft bearing
+#                 lives in the rear housing, not here.
+#
+#                 Local frame: +Z aft. FrontFlange, the face
+#                 the diffuser sits on, is z = 0. The seat
+#                 floor SeatShoulder_F is the counterbore
+#                 floor at z = 10, not an outside step.
+#
+#                 Demonstrates: extrude, cut_extrude,
+#                               pattern_circular.
+#
+#                 Specification: the bolt circle is a
+#                 clearance hole, not a tap.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+# Shared with micro_turbojet_diffuser.kenforma.
+BCD_IF04 = 40.0 * mm
+HOLE     = 4.5 * mm
+# Bearing OD is 22. The counterbore clears it.
+SEAT_DIA = 22.8 * mm
+
+part = Part(
+    name='micro_turbojet_tunnel',
+    units=units,
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+    color_hue=190.0,
+    part_number='KF-MTJ-0200',
+    description='TUNNEL, BEARING, FRONT',
+)
+
+
+def _disk(name, z0, length, dia):
+    plane = (part.XY_plane if abs(float(z0.to('mm').magnitude)) < 1e-9
+             else part.offset_plane(part.XY_plane, offset=z0))
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        od = sk.circle(centre, radius=dia / 2.0, name='od')
+        # Centre pin plus radius residual: fixed_point alone leaves
+        # the radius column free (same pair as cut_plate / bracket).
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(od) == dia / 2.0,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+# Spigot sticks forward of the flange and into the diffuser.
+# The body is the land the inner liner centres on. The liner
+# bore is Ø34, so Ø33.2 leaves 0.4 mm radial clearance.
+_disk('Spigot', -4.0 * mm,  4.0 * mm, 28.0 * mm)
+_disk('Flange',  0.0 * mm,  6.0 * mm, 58.0 * mm)
+_disk('Body',    6.0 * mm, 42.0 * mm, 33.2 * mm)
+
+aft = part.offset_plane(part.XY_plane, offset=48.0 * mm)
+
+@part.sketch(aft, name='sk_bore')
+def bore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    bore_id = sk.circle(centre, radius=9.0 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(bore_id) == 9.0 * mm,
+    )
+    return sk
+
+part.cut_extrude(bore, depth=54.0 * mm, name='Bore')
+
+# Counterbore from the aft side of the seat, floor at z = 10.
+seat = part.offset_plane(part.XY_plane, offset=17.0 * mm)
+
+@part.sketch(seat, name='sk_seat')
+def seat_sk(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    seat_id = sk.circle(centre, radius=SEAT_DIA / 2.0, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(seat_id) == SEAT_DIA / 2.0,
+    )
+    return sk
+
+part.cut_extrude(seat_sk, depth=7.0 * mm, name='Seat')
+
+@part.sketch(part.XY_plane, name='sk_bolt')
+def bolt(sk):
+    centre = sk.point(BCD_IF04 / 2.0, 0.0 * mm, name='c')
+    hole = sk.circle(centre, radius=HOLE / 2.0, name='h')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(hole) == HOLE / 2.0,
+    )
+    return sk
+
+bolt_cut = part.cut_extrude(bolt, depth=6.0 * mm, direction='+Z', name='Clearance')
+part.pattern_circular(bolt_cut, count=4, name='Clearances')
+
+part.rename_face('Flange.bottom',   'FrontFlange')
+part.rename_face('Spigot.lateral',  'FrontPilot')
+part.rename_face('Clearance.wall',  'BoltHole_0')
+part.rename_face('Seat.wall',       'BearingSeat_F')
+part.rename_face('Seat.bottom',     'SeatShoulder_F')
+part.rename_face('Body.lateral',    'LinerLand')

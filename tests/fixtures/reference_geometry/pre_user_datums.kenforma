@@ -1,0 +1,28 @@
+# Classification: UNCONTROLLED
+# Pre-user-datum part. Pinned so a dump without reference_geometry
+# stays byte-identical after this API.
+
+from kenforma.color import ColorRegistry
+from kenforma.part import Material, Part
+from kenforma.units import UnitSystem, mm
+
+part = Part(
+    name='pre_user_datums',
+    units=UnitSystem('mm', 'degree'),
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+)
+side = 10.0 * mm
+zero = 0.0 * mm
+
+
+@part.sketch(part.XY_plane, name='pad_profile')
+def pad_profile(sk):
+    sk.polyline(
+        [(zero, zero), (side, zero), (side, side), (zero, side)],
+        name='outline',
+    )
+    return sk
+
+
+part.extrude(pad_profile, depth=4.0 * mm, name='Pad')

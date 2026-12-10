@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+# Pinned off-sheet flag letters (optional). A letter, once issued, is never reused.
+flags:
+- line: 2"-FW-1111
+  letter: A
+- line: 1-1/2"-CWS-3105
+  letter: B
+- line: 1-1/2"-CWR-3106
+  letter: C
+- line: 1/2"-IA-3110
+  letter: D

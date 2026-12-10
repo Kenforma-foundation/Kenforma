@@ -1,0 +1,98 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_turbine.kenforma
+# Author:         Kenforma examples
+# Description:    Turbine wheel. A revolved hub and eight
+#                 blades. The bore follows SHAFT_DIA. The
+#                 tip is at WHEEL_DIA / 2, which is inside
+#                 the exhaust cone (the cone bore is r = 36,
+#                 so the tip stays at or under r = 35).
+#                 The assembly seats HubFront on the shaft
+#                 shoulder, directly aft of the NGV.
+#
+#                 Local frame: +Z aft. HubFront is z = 0.
+#                 NutFace is the aft face.
+#
+#                 Demonstrates: revolve, polyline,
+#                               pattern_circular.
+#
+#                 Specification: eight two-guide lofted
+#                 airfoils. Hub and tip NACA sections
+#                 (r = 15.6, 33.0 mm) sit on
+#                 offset_plane(YZ, r). Each section is a
+#                 closed polyline. guides=['le', 'te']
+#                 run along the radial span so the blade
+#                 follows the axial flowpath, not an r–θ
+#                 plate fanned out like a spoke. Stagger
+#                 is 40–55° from the axis, more at the tip.
+#                 Camber is the rotor sign and turns the
+#                 flow, opposite the NGV. The tip section
+#                 plane is at WHEEL_DIA / 2.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import sys
+from pathlib import Path
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+_AIRFOILS = str(Path(__file__).with_name('airfoils.py').resolve())
+_KEY = 'mtj_airfoils:' + _AIRFOILS
+_A = sys.modules.get(_KEY)
+if _A is None:
+    import importlib.util
+    _SPEC = importlib.util.spec_from_file_location(_KEY, _AIRFOILS)
+    _A = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_KEY] = _A
+    _SPEC.loader.exec_module(_A)
+
+units = UnitSystem('mm', 'degree')
+
+SHAFT_DIA = 8.0 * mm
+WHEEL_DIA = 66.0 * mm
+BORE      = SHAFT_DIA + 0.4 * mm
+N_BLADES  = 8
+assert float((WHEEL_DIA / 2.0).to('mm').magnitude) == _A.TURBINE['stations_mm'][-1]
+
+part = Part(
+    name='micro_turbojet_turbine',
+    units=units,
+    material=Material.inconel(),
+    registry=ColorRegistry(),
+    color_hue=12.0,
+    part_number='KF-MTJ-0410',
+    description='WHEEL, TURBINE, 8 BLADE',
+)
+
+@part.sketch(part.XZ_plane, name='sk_hub')
+def hub(sk):
+    bore_r = BORE / 2.0
+    # The rim stays at r = 16 from z = 1 to z = 9 so the
+    # blade root, 0.4 mm inside that wall, is in metal
+    # for the whole chord.
+    sk.polyline([
+        (bore_r,    0.0 * mm),
+        (12.0 * mm, 0.0 * mm),
+        (16.0 * mm, 1.0 * mm),
+        (16.0 * mm, 9.0 * mm),
+        (12.0 * mm, 10.0 * mm),
+        (bore_r,    10.0 * mm),
+    ], name='meridian')
+    return sk
+
+part.revolve(hub, name='Hub', axis=part.axis.Z)
+
+# YZ at hub / tip. Root 0.4 mm inside the hub wall
+# (r = 16). Tip at WHEEL_DIA / 2. LE/TE rails run
+# radially along the flowpath span. Planes, hub/tip
+# sketches, LE/TE rails and the guided loft are
+# written in micro_turbojet_compressor.kenforma.
+blade = _A.add_two_guide_row(part, 'turbine', 'Blade')
+part.pattern_circular(
+    blade, axis=part.axis.Z, count=N_BLADES, name='Blades')
+
+part.rename_face('Hub.lateral_0', 'HubFront')
+part.rename_face('Hub.lateral_4', 'NutFace')
+part.rename_face('Hub.lateral_5', 'HubBore')

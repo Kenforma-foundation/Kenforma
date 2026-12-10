@@ -1,0 +1,94 @@
+{
+  "id": "shelled_enclosure_cadena",
+  "task": "An 80x50x35 mm rectangular enclosure shelled to 3 mm wall thickness with the top face open and a 2 mm bottom-edge fillet. CADENA gym: keep a step only when executed inspect coverage improves.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "body_sk",
+        "kind": "polyline",
+        "name": "outer_box",
+        "unit": "mm",
+        "points": [[0, 0], [80, 0], [80, 50], [0, 50]]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "body_sk",
+        "depth": 35,
+        "name": "Enclosure",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "shell",
+      "arguments": {
+        "thickness": 3,
+        "openings": "Missing.top",
+        "name": "Wall",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_volume",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "shell",
+      "arguments": {
+        "thickness": 3,
+        "openings": "Enclosure.top",
+        "name": "Wall",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "Enclosure.bottom",
+        "radius": 2,
+        "name": "BaseFillet",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [[0, 0], [1, 0], [1, 1], [0, 1]]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": ["sketch", "extrude", "shell", "fillet"],
+    "feature_names": ["body_sk", "Enclosure", "Wall", "BaseFillet"],
+    "min_n_features": 4,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": ["Wall.inner", "Wall.outer", "Enclosure.bottom"]
+  }
+}

@@ -1,0 +1,62 @@
+# ═══════════════════════════════════════════════════════════
+# ASSEMBLY:       engine_mount.kenforma
+# Author:         Kenforma
+# Description:    Engine mounting assembly — bracket bolted to mount plate
+#
+#                 Demonstrates:
+#                   - Assembly with two parts
+#                   - Fixed + offset placement
+#                   - Coincident, offset, and concentric mates
+#                   - Classification propagation (both parts UNCONTROLLED)
+#
+# Parts:          bracket.kenforma      (L-bracket, 6×4 in Al 6061)
+#                 mount_plate.kenforma  (bolt plate, 6×4 in Al 6061)
+#
+# Coordinate system (assembly origin at bracket bottom-left corner):
+#   +X  along bracket width
+#   +Y  along bracket height
+#   +Z  up (thickness direction)
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.assembly import Assembly
+from kenforma.units import UnitSystem, degree, inch
+
+units    = UnitSystem('inch', 'degree')
+assembly = Assembly(name='engine_mount', units=units, base_path=__file__)
+
+# ── Insert parts ─────────────────────────────────────────────────────────────
+bracket = assembly.insert('bracket.kenforma',     name='bracket_1')
+plate   = assembly.insert('mount_plate.kenforma', name='plate_1')
+
+# ── Placement ────────────────────────────────────────────────────────────────
+# Bracket is the fixed reference — anchored at assembly origin
+bracket.fixed()
+
+# Mount plate sits directly below bracket in -Z by the bracket wall thickness
+# bracket THICK = 0.25 in
+plate.translate(0.0 * inch, 0.0 * inch, -0.375 * inch)   # 0.375 in = mount plate thickness
+
+# ── Mates ────────────────────────────────────────────────────────────────────
+# Bottom face of bracket is flush with top face of plate
+assembly.mate_coincident(
+    bracket.face('-Z'),
+    plate.face('+Z'),
+    name='flange_to_plate',
+)
+
+# Bracket and plate share the same X axis (aligned in width direction)
+assembly.mate_aligned(
+    bracket.axis('X'),
+    plate.axis('X'),
+    name='x_alignment',
+)
+
+# Bolt holes are concentric — bracket bolt axis = plate bolt axis
+# (Round 2: solver will drive exact positions from hole geometry)
+assembly.mate_concentric(
+    bracket.axis('Z'),
+    plate.axis('Z'),
+    name='bolt_concentric',
+)

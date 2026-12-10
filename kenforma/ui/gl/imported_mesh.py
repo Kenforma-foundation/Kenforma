@@ -1,0 +1,324 @@
+"""
+kenforma.ui.gl.imported_mesh
+============================
+View-only triangle overlay for imported STEP bodies.
+
+The SDF compiler stays a sphere tracer. This module tessellates the
+foreign body and, when a GL context exists, draws the triangles with
+the same camera the ray-marcher uses. No DualBrep, no mesh SDF.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from kenforma.geometry.step_tessellate import (
+    ImportedMeshSet,
+    tessellate_imported_bodies,
+)
+
+
+from kenforma.ui.theme import default_face_albedo as _theme_face_albedo
+
+
+def default_face_albedo(theme=None):
+    """Imported-mesh face colour: live theme ``faces`` role."""
+    return _theme_face_albedo(theme)
+
+
+# Back-compat alias; the live function is :func:`default_face_albedo`.
+_DEFAULT_ALBEDO = default_face_albedo()
+
+_VERT_SRC = """
+#version 330
+uniform mat4 uMVP;
+in vec3 aPos;
+in vec3 aNormal;
+out vec3 vNormal;
+out vec3 vPos;
+void main() {
+    vPos = aPos;
+    vNormal = aNormal;
+    gl_Position = uMVP * vec4(aPos, 1.0);
+}
+"""
+
+_FRAG_SRC = """
+#version 330
+in vec3 vNormal;
+in vec3 vPos;
+uniform vec3 uCamPos;
+uniform vec3 uAlbedo;
+uniform int uClipEnabled;
+uniform vec4 uClipPlane;
+uniform int uFlatColor;
+out vec4 FragColor;
+void main() {
+    if (uClipEnabled != 0
+        && dot(vPos, uClipPlane.xyz) - uClipPlane.w > 0.0) {
+        discard;
+    }
+    if (uFlatColor != 0) {
+        FragColor = vec4(uAlbedo, 1.0);
+        return;
+    }
+    vec3 n = normalize(vNormal);
+    vec3 l = normalize(uCamPos - vPos);
+    float ndotl = max(abs(dot(n, l)), 0.18);
+    FragColor = vec4(uAlbedo * ndotl, 1.0);
+}
+"""
+
+_pack_calls = 0
+
+
+def pack_call_count() -> int:
+    return _pack_calls
+
+
+def reset_pack_calls() -> None:
+    global _pack_calls
+    _pack_calls = 0
+
+
+def collect_imported_meshes(part) -> ImportedMeshSet:
+    """Tessellate active imported bodies. Empty if OCC is absent.
+
+    A pairing mismatch (``zip(..., strict=True)``) or any other
+    tessellate failure is recorded on ``ImportedMeshSet.errors`` so
+    the overlay can show a message instead of going blank.
+    """
+    try:
+        return tessellate_imported_bodies(part)
+    except ValueError as exc:
+        return ImportedMeshSet(errors=[_overlay_failure(exc)])
+    except Exception as exc:
+        return ImportedMeshSet(errors=[_overlay_failure(exc)])
+
+
+def _overlay_failure(exc: BaseException) -> str:
+    return f'Imported overlay could not be drawn: {exc}'
+
+
+def look_at_mvp(camera, width: int, height: int) -> np.ndarray:
+    """Column-major 4×4 matching the ray-marcher's camera basis.
+
+    ``fwd = normalize(target - pos)``, world Y up, then
+    ``right = normalize(cross(fwd, Y))``, ``up = cross(right, fwd)``.
+    """
+    eye = np.asarray(camera.position(), dtype=np.float64)
+    target = np.asarray(camera.target, dtype=np.float64)
+    fwd = target - eye
+    norm = float(np.linalg.norm(fwd))
+    if norm < 1e-12:
+        fwd = np.array([0.0, 0.0, -1.0])
+    else:
+        fwd = fwd / norm
+    world_up = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+    right = np.cross(fwd, world_up)
+    rnorm = float(np.linalg.norm(right))
+    if rnorm < 1e-12:
+        world_up = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+        right = np.cross(fwd, world_up)
+        rnorm = float(np.linalg.norm(right)) or 1.0
+    right = right / rnorm
+    up = np.cross(right, fwd)
+
+    view = np.eye(4, dtype=np.float64)
+    view[0, 0:3] = right
+    view[1, 0:3] = up
+    view[2, 0:3] = -fwd
+    view[0, 3] = -float(np.dot(right, eye))
+    view[1, 3] = -float(np.dot(up, eye))
+    view[2, 3] = float(np.dot(fwd, eye))
+
+    aspect = float(width) / float(height) if height else 1.0
+    fov = float(getattr(camera, 'fov', 45.0))
+    near = max(0.001, float(getattr(camera, 'distance', 0.35)) * 0.05)
+    far = max(near + 1.0, float(getattr(camera, 'distance', 0.35)) * 20.0)
+    proj = _perspective(fov, aspect, near, far)
+    return (proj @ view).astype(np.float32)
+
+
+def _perspective(fov_deg: float, aspect: float, near: float, far: float
+                 ) -> np.ndarray:
+    f = 1.0 / math.tan(math.radians(fov_deg) * 0.5)
+    m = np.zeros((4, 4), dtype=np.float64)
+    m[0, 0] = f / (aspect if aspect else 1.0)
+    m[1, 1] = f
+    m[2, 2] = (far + near) / (near - far)
+    m[2, 3] = (2.0 * far * near) / (near - far)
+    m[3, 2] = -1.0
+    return m
+
+
+def packed_arrays(meshes: ImportedMeshSet):
+    """Concatenate meshes into GL-uploadable arrays, or ``None``."""
+    if meshes is None or meshes.is_empty():
+        return None
+    positions = []
+    normals = []
+    for mesh in meshes:
+        for (a, b, c), normal in zip(mesh.indices, mesh.normals):
+            for index in (a, b, c):
+                positions.append(mesh.positions[index])
+                normals.append(normal)
+    if not positions:
+        return None
+    return (
+        np.asarray(positions, dtype=np.float32),
+        np.asarray(normals, dtype=np.float32),
+    )
+
+
+def _set_imported_depth(gl, depth_test: bool) -> bool:
+    """Set ``GL_DEPTH_TEST`` explicitly; return the prior enable flag."""
+    cap = getattr(gl, 'GL_DEPTH_TEST', 0x0B71)
+    try:
+        prev = bool(gl.glIsEnabled(cap))
+    except Exception:
+        prev = False
+    if depth_test:
+        gl.glEnable(cap)
+    else:
+        gl.glDisable(cap)
+    return prev
+
+
+def _restore_imported_depth(gl, prev: bool) -> None:
+    """Put ``GL_DEPTH_TEST`` back so a pick draw cannot leak on or off."""
+    cap = getattr(gl, 'GL_DEPTH_TEST', 0x0B71)
+    if prev:
+        gl.glEnable(cap)
+    else:
+        gl.glDisable(cap)
+
+
+class ImportedMeshDrawer:
+    """Owns the overlay program and VBO. Created on first paint."""
+
+    def __init__(self):
+        self._program = None
+        self._vao = None
+        self._pos_vbo = None
+        self._nrm_vbo = None
+        self._n_vertices = 0
+        self._upload_key = None
+        self._gpu_key = None
+        self._packed = None
+        self.pack_count = 0
+
+    def ensure_packed(self, meshes: ImportedMeshSet):
+        """Pack once per upload key. N paints of one load → 1 pack."""
+        global _pack_calls
+        key = (id(meshes), getattr(meshes, 'n_triangles', 0))
+        if key != self._upload_key or self._packed is None:
+            self._packed = packed_arrays(meshes)
+            self._upload_key = key
+            self._gpu_key = None
+            self.pack_count += 1
+            _pack_calls += 1
+        return self._packed
+
+    def draw(self, gl, meshes: ImportedMeshSet, camera, width, height,
+             *, albedo=None, depth_test=False, mvp=None,
+             clip_plane=None, flat_color=False) -> int:
+        """Draw and return the triangle count uploaded, or 0.
+
+        ``depth_test`` is off for the import overlay and on for a
+        refused-loft fallback that must occlude against the SDF hit.
+        """
+        if albedo is None:
+            albedo = default_face_albedo()
+        packed = self.ensure_packed(meshes)
+        if packed is None:
+            return 0
+        positions, normals = packed
+        if self._program is None:
+            if not self._build_program(gl):
+                return 0
+        if self._gpu_key != self._upload_key:
+            self._upload(gl, positions, normals)
+            self._gpu_key = self._upload_key
+        if self._n_vertices == 0:
+            return 0
+
+        if mvp is None:
+            mvp = look_at_mvp(camera, width, height)
+        eye = camera.position()
+        gl.glUseProgram(self._program)
+        loc = gl.glGetUniformLocation(self._program, 'uMVP')
+        gl.glUniformMatrix4fv(loc, 1, gl.GL_TRUE, mvp)
+        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uCamPos'),
+                       float(eye[0]), float(eye[1]), float(eye[2]))
+        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uAlbedo'),
+                       float(albedo[0]), float(albedo[1]), float(albedo[2]))
+        flat_loc = gl.glGetUniformLocation(self._program, 'uFlatColor')
+        if flat_loc != -1:
+            gl.glUniform1i(flat_loc, 1 if flat_color else 0)
+        clip_loc = gl.glGetUniformLocation(self._program, 'uClipEnabled')
+        if clip_loc != -1:
+            gl.glUniform1i(clip_loc, 0 if clip_plane is None else 1)
+        plane_loc = gl.glGetUniformLocation(self._program, 'uClipPlane')
+        if plane_loc != -1:
+            plane = clip_plane or (0.0, 0.0, 1.0, 0.0)
+            gl.glUniform4f(
+                plane_loc, float(plane[0]), float(plane[1]),
+                float(plane[2]), float(plane[3]))
+        prev_depth = _set_imported_depth(gl, depth_test)
+        try:
+            if depth_test:
+                func = getattr(gl, 'GL_LEQUAL', 0x0203)
+                depth_fn = getattr(gl, 'glDepthFunc', None)
+                if depth_fn is not None:
+                    depth_fn(func)
+                gl.glDepthMask(gl.GL_TRUE)
+            gl.glBindVertexArray(self._vao)
+            gl.glDrawArrays(gl.GL_TRIANGLES, 0, self._n_vertices)
+            gl.glBindVertexArray(0)
+            return self._n_vertices // 3
+        finally:
+            _restore_imported_depth(gl, prev_depth)
+
+    def _build_program(self, gl) -> bool:
+        vs = _compile(gl, gl.GL_VERTEX_SHADER, _VERT_SRC)
+        fs = _compile(gl, gl.GL_FRAGMENT_SHADER, _FRAG_SRC)
+        if vs is None or fs is None:
+            return False
+        prog = gl.glCreateProgram()
+        gl.glAttachShader(prog, vs)
+        gl.glAttachShader(prog, fs)
+        gl.glLinkProgram(prog)
+        if not gl.glGetProgramiv(prog, gl.GL_LINK_STATUS):
+            return False
+        self._program = prog
+        return True
+
+    def _upload(self, gl, positions, normals) -> None:
+        if self._vao is None:
+            self._vao = int(gl.glGenVertexArrays(1))
+            self._pos_vbo = int(gl.glGenBuffers(1))
+            self._nrm_vbo = int(gl.glGenBuffers(1))
+        self._n_vertices = int(len(positions))
+        gl.glBindVertexArray(self._vao)
+        _buffer_attrib(gl, self._pos_vbo, 0, positions)
+        _buffer_attrib(gl, self._nrm_vbo, 1, normals)
+        gl.glBindVertexArray(0)
+
+
+def _compile(gl, kind, src):
+    shader = gl.glCreateShader(kind)
+    gl.glShaderSource(shader, src)
+    gl.glCompileShader(shader)
+    if not gl.glGetShaderiv(shader, gl.GL_COMPILE_STATUS):
+        return None
+    return shader
+
+
+def _buffer_attrib(gl, vbo, location, data) -> None:
+    gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbo)
+    gl.glBufferData(gl.GL_ARRAY_BUFFER, data.nbytes, data, gl.GL_STATIC_DRAW)
+    gl.glEnableVertexAttribArray(location)
+    gl.glVertexAttribPointer(location, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, None)

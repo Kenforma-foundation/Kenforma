@@ -1,0 +1,257 @@
+% tikz_y14_5_spike.tex
+%
+% Tier D5 prototype spike — TikZ viability for Y14.5 engineering drawings.
+%
+% Goal: validate that TikZ can render the six hard parts of an ASME Y14.5
+% drawing before committing 3-4 weeks of TikZ-library work in Phase D5.
+%
+%   1. Feature control frame with constructed GD&T symbols
+%   2. Y14.2-styled dimension lines with extension lines + arrowheads
+%   3. View with hidden lines (visible solid, hidden dashed)
+%   4. GD&T symbols constructed from TikZ primitives (not font-dependent)
+%   5. Datum target symbol
+%   6. Title block fragment with typeset text
+%
+% This is a hand-written .tex file. The production system will generate
+% TikZ from the kenforma Drawing object; this file is what that output
+% should look like for a minimal but representative drawing.
+
+\documentclass[border=10pt]{standalone}
+\usepackage{ifthen}
+\usepackage{tikz}
+\usetikzlibrary{calc, positioning, arrows.meta, decorations.markings}
+
+% ── Y14.5 line conventions per Y14.2 ──────────────────────────────────────
+% Visible-edge lines:  thick (0.7 mm equivalent), solid
+% Hidden-edge lines:   thin (0.35 mm), short dashes (~3 mm dash, ~1.5 mm gap)
+% Centerline:          thin, long-short-long pattern
+% Dimension/extension: thin (0.35 mm), solid
+% Cutting plane:       thick, long-dash phantom
+%
+% TikZ analogs:
+\tikzset{
+  visible edge/.style = {line width=0.5mm, line cap=round},
+  hidden edge/.style  = {line width=0.25mm, dash pattern=on 3mm off 1.5mm},
+  center line/.style  = {line width=0.18mm, dash pattern=on 6mm off 1mm on 1mm off 1mm},
+  dim line/.style     = {line width=0.18mm, -{Latex[length=2.5mm,width=1.8mm]}},
+  dim line both/.style= {line width=0.18mm,
+                         {Latex[length=2.5mm,width=1.8mm]}-{Latex[length=2.5mm,width=1.8mm]}},
+  ext line/.style     = {line width=0.18mm},
+  fcf box/.style      = {line width=0.25mm, draw=black},
+  fcf text/.style     = {font=\sffamily, inner sep=2pt},
+}
+
+% ── Constructed GD&T symbols ──────────────────────────────────────────────
+% Y14.5 has 14 geometric tolerance symbols. Some are Unicode (⌀ ⌖ ⌭ ⌯ etc.)
+% but most aren't reliably rendered across platforms — they need to be drawn.
+% This is the test of whether TikZ can express them.
+
+% Position symbol as a tikz-set savebox: render once into a tikz scope, but
+% drawn via low-level pgf so it composes anywhere. We use \pgfbox to wrap.
+% Simplest approach: define each symbol as a macro that draws into the
+% CURRENT tikzpicture at the current path position, controlled by an anchor.
+% These take an (x,y) and draw the symbol centered there.
+\newcommand{\symPositionAt}[2]{%
+  \draw[line width=0.2mm] (#1,#2) circle (1.2mm);
+  \draw[line width=0.2mm] (#1-1.8mm,#2) -- (#1+1.8mm,#2);
+  \draw[line width=0.2mm] (#1,#2-1.8mm) -- (#1,#2+1.8mm);
+}
+\newcommand{\symDiameterAt}[2]{%
+  \draw[line width=0.2mm] (#1,#2) circle (1.4mm);
+  \draw[line width=0.2mm] (#1-1.6mm,#2-1.4mm) -- (#1+1.6mm,#2+1.4mm);
+}
+\newcommand{\symMMCAt}[2]{%
+  \draw[line width=0.2mm] (#1,#2) circle (1.8mm);
+  \node[font=\sffamily\footnotesize] at (#1,#2) {M};
+}
+\newcommand{\symLMCAt}[2]{%
+  \draw[line width=0.2mm] (#1,#2) circle (1.8mm);
+  \node[font=\sffamily\footnotesize] at (#1,#2) {L};
+}
+
+% FCF drawn as explicit rectangles at a given anchor position (x,y) which
+% is the *left edge midpoint* of the frame. Width is hard-coded by segment.
+% Args: #1 = x_anchor, #2 = y_anchor, #3 = tolerance type ('position', 'flatness', ...),
+%       #4 = tolerance value text, #5 = modifier ('mmc', 'lmc', or ''),
+%       #6 = datum A, #7 = datum B, #8 = datum C
+\newcommand{\fcfAt}[8]{%
+  \begin{scope}[shift={(#1,#2)}, line width=0.25mm]
+    % Segment widths
+    \def\segSym{7mm}%
+    \def\segVal{16mm}%
+    \def\segDat{7mm}%
+    \def\segH{5mm}%
+    % Segment outlines
+    \draw (0,-2.5mm) rectangle (7mm,2.5mm);                              % symbol
+    \draw (7mm,-2.5mm) rectangle (23mm,2.5mm);                           % value
+    \draw (23mm,-2.5mm) rectangle (30mm,2.5mm);                          % datum A
+    \draw (30mm,-2.5mm) rectangle (37mm,2.5mm);                          % datum B
+    \draw (37mm,-2.5mm) rectangle (44mm,2.5mm);                          % datum C
+    % Tolerance symbol (centered in first segment)
+    \ifthenelse{\equal{#3}{position}}{\symPositionAt{3.5mm}{0}}{}%
+    % Tolerance value with optional diameter prefix + modifier suffix
+    \symDiameterAt{10mm}{0}%
+    \node[font=\sffamily, anchor=west] at (12mm,0) {#4};
+    \ifthenelse{\equal{#5}{mmc}}{\symMMCAt{20mm}{0}}{}%
+    \ifthenelse{\equal{#5}{lmc}}{\symLMCAt{20mm}{0}}{}%
+    % Datum letters
+    \node[font=\sffamily] at (26.5mm,0) {#6};
+    \node[font=\sffamily] at (33.5mm,0) {#7};
+    \node[font=\sffamily] at (40.5mm,0) {#8};
+  \end{scope}
+}
+
+% Datum feature symbol drawn at-position (avoids the nested-tikzpicture issue).
+% Args: (x, y) = bottom-center of the box, #3 = datum letter.
+\newcommand{\datumAt}[3]{%
+  \begin{scope}[shift={(#1,#2)}, line width=0.25mm]
+    \draw (0,0) rectangle (6mm,6mm);
+    \node[font=\sffamily] at (3mm,3mm) {#3};
+    \draw[fill=black]
+      (3mm,0) -- (1.5mm,-2.5mm) -- (4.5mm,-2.5mm) -- cycle;
+  \end{scope}
+}
+
+% ── Dimension macros ──────────────────────────────────────────────────────
+% Linear horizontal dimension. Args: (x1, x2, y_dim, value)
+% Draws extension lines from (x1, y_ext_start) and (x2, y_ext_start)
+% up to y_dim + small overshoot, plus a dimension line between them at y_dim
+% with the value broken into the middle.
+\newcommand{\lineardim}[5]{%
+  % #1 = x1, #2 = x2, #3 = y_part_top (top of feature), #4 = y_dim, #5 = value
+  \draw[ext line] (#1, #3) -- (#1, #4 + 1mm);
+  \draw[ext line] (#2, #3) -- (#2, #4 + 1mm);
+  \draw[dim line both] (#1, #4) -- (#2, #4);
+  \node[fill=white, inner sep=1pt, font=\sffamily\small]
+    at ($(#1, #4)!0.5!(#2, #4)$) {#5};
+}
+
+% ── The drawing ───────────────────────────────────────────────────────────
+
+\begin{document}
+\begin{tikzpicture}[x=1mm, y=1mm]
+
+  % ──────────────────────────────────────────────────────────────────────
+  % VIEW 1 — Front view of a hypothetical bracket with a counterbored hole.
+  % This is a stand-in for what kenforma's HLRBRep_Algo output would
+  % feed into the drawing module. Hand-drawn here.
+  % ──────────────────────────────────────────────────────────────────────
+
+  % Bracket outline — visible edges
+  \draw[visible edge]
+    (0,0) -- (60,0) -- (60,30) -- (0,30) -- cycle;
+
+  % Counterbored hole — visible silhouette (outer circle of counterbore)
+  \draw[visible edge] (30,15) circle (5);
+  % Tap-drill circle (smaller, inside) — visible
+  \draw[visible edge] (30,15) circle (3);
+  % Hidden edge: the inner cylinder continues behind the counterbore
+  % (this would be derived by HLRBRep from the 3D geometry; hand-drawn here
+  % to demonstrate the line style).
+  \draw[hidden edge] (27,15) -- (27,5);
+  \draw[hidden edge] (33,15) -- (33,5);
+
+  % Centerline through the hole — both axes, longer than the feature
+  \draw[center line] (30,-3) -- (30,33);
+  \draw[center line] (15,15) -- (45,15);
+
+  % ──────────────────────────────────────────────────────────────────────
+  % DIMENSIONS — overall + hole feature
+  % ──────────────────────────────────────────────────────────────────────
+
+  % Overall length (linear horizontal)
+  \lineardim{0}{60}{0}{-12}{60.0 $\pm$ 0.1}
+
+  % Overall height (linear vertical) — drawn manually since lineardim is horizontal
+  \draw[ext line] (60,0)  -- (75,0);
+  \draw[ext line] (60,30) -- (75,30);
+  \draw[dim line both] (72,0) -- (72,30);
+  \node[fill=white, inner sep=1pt, font=\sffamily\small,
+        rotate=90] at (72,15) {30.0 $\pm$ 0.1};
+
+  % Hole diameter callout — leader from the hole to off-part
+  \draw[dim line] (32.5,18) -- (50,32);
+  \symDiameterAt{52}{32}
+  \node[font=\sffamily\small, anchor=west] at (54,32) {6.0 $\pm$ 0.05};
+
+  % ──────────────────────────────────────────────────────────────────────
+  % GD&T — datum features + feature control frame
+  % ──────────────────────────────────────────────────────────────────────
+
+  % Datum A — bottom face of the bracket
+  \draw[ext line] (10,0) -- (10,-5);
+  \datumAt{7}{-11}{A}
+
+  % Datum B — left face of the bracket
+  \draw[ext line] (0,20) -- (-5,20);
+  \datumAt{-14}{17}{B}
+
+  % Feature control frame attached to the hole — placed below the diameter
+  % callout. The FCF reads: ⌖ ⌀0.1 Ⓜ A B (position tolerance, diameter 0.1
+  % at MMC, referenced to datums A then B).
+  \fcfAt{50}{26}{position}{0.1}{mmc}{A}{B}{}
+
+  % ──────────────────────────────────────────────────────────────────────
+  % TITLE BLOCK FRAGMENT — bottom-right corner of the sheet
+  % ──────────────────────────────────────────────────────────────────────
+
+  \begin{scope}[shift={(95,-15)}]
+    \draw[line width=0.3mm] (0,0) rectangle (60,30);
+    % Horizontal divider
+    \draw[line width=0.25mm] (0,20) -- (60,20);
+    \draw[line width=0.25mm] (0,10) -- (60,10);
+    % Vertical dividers
+    \draw[line width=0.25mm] (40,10) -- (40,20);
+    \draw[line width=0.25mm] (40,0)  -- (40,10);
+
+    % Title
+    \node[font=\sffamily\bfseries, anchor=north west]
+      at (1,29.5) {BRACKET, MOUNTING};
+
+    % Part number / revision
+    \node[font=\sffamily\footnotesize, anchor=north west]
+      at (1,19) {PART NO};
+    \node[font=\sffamily, anchor=south west]
+      at (1,11) {KF-001-A};
+
+    % Scale + projection convention
+    \node[font=\sffamily\footnotesize, anchor=north west]
+      at (41,19) {SCALE};
+    \node[font=\sffamily, anchor=south west]
+      at (41,11) {1:2};
+
+    \node[font=\sffamily\footnotesize, anchor=north west]
+      at (1,9) {DRAWN BY};
+    \node[font=\sffamily, anchor=south west]
+      at (1,1) {A. Duggleby};
+
+    \node[font=\sffamily\footnotesize, anchor=north west]
+      at (41,9) {REV};
+    \node[font=\sffamily\bfseries, anchor=south west]
+      at (41,1) {A};
+  \end{scope}
+
+  % ──────────────────────────────────────────────────────────────────────
+  % PROJECTION CONVENTION SYMBOL — third-angle indicator
+  % Two circles (representing the cone seen from front vs side) with
+  % offset spacing. Placed near the title block per Y14.3.
+  % ──────────────────────────────────────────────────────────────────────
+
+  \begin{scope}[shift={(95,20)}, line width=0.25mm]
+    % Front view of cone — circle with cross
+    \draw (0,0) circle (3);
+    \draw (-3.5,0) -- (3.5,0);
+    \draw (0,-3.5) -- (0,3.5);
+    % Side view of cone — trapezoid (third-angle: small end on left)
+    \draw (8,-3) -- (16,-1.5) -- (16,1.5) -- (8,3) -- cycle;
+  \end{scope}
+
+  % ──────────────────────────────────────────────────────────────────────
+  % LABEL — identify this as a spike artifact, not a real drawing
+  % ──────────────────────────────────────────────────────────────────────
+
+  \node[font=\sffamily\itshape\footnotesize, anchor=south]
+    at (40, 55) {kenforma TikZ viability spike — not a released drawing};
+
+\end{tikzpicture}
+\end{document}

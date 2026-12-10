@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+interlocks:
+- id: I-1101
+  description: Feed tank low level trips both feed pumps.
+  causes:
+  - LSL-1101
+  effects:
+  - P-1101
+  - P-1102
+- id: I-2101
+  description: Mix tank high level closes the inlet valve.
+  causes:
+  - LSH-2101
+  effects:
+  - XV-2101
+- id: I-3101
+  description: High-high cooling-water supply temperature trips the transfer pump.
+  causes:
+  - TSHH-3101
+  effects:
+  - P-2101
+- id: I-3102
+  description: Low instrument-air pressure closes the mix tank inlet valve (fail closed).
+  causes:
+  - PSL-3101
+  effects:
+  - XV-2101

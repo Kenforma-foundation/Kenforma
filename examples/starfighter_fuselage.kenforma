@@ -1,0 +1,331 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           starfighter_fuselage.kenforma
+# Author:         Kenforma
+# Description:    Hull of a four-wing starfighter — a body revolved to
+#                 a tangent-ogive nose, a canopy shaped in the side view
+#                 with a cockpit recess cut into its crown, an astromech
+#                 socket sunk into the spine, and four wing-root pads
+#                 the wings mount to.
+#
+#                 The ship's long axis is +Z, nose forward, and the
+#                 canopy rides on +Y. Wing pads come off the body at
+#                 0/90/180/270 degrees around Z; starfighter.kenforma
+#                 rolls the whole hull 45 degrees so they land in the X
+#                 the wings fly in.
+#
+#                 Demonstrates:
+#                   - revolve         hull and ogive nose, one profile,
+#                                     the ogive sampled as chords
+#                   - extrude         canopy (from the side view) and
+#                                     root pad, both buried into the hull
+#                                     so the union reads as one piece
+#                   - cut_extrude     the cockpit recess
+#                   - cut_revolve about an arbitrary axis
+#                                     the astromech socket: turned about
+#                                     Y at one station, so it is a dish
+#                                     across the spine and not a ring
+#                                     around the hull
+#                   - pattern_circular  one pad, four wings
+#                   - rename_face     WingRoot_0..3 and the hull datums,
+#                                     the names the assembly and a
+#                                     .kendraw both type
+#
+#                 Additive features are all declared before the cuts.
+#                 The runner warns when a cut is followed by an additive
+#                 feature that would refill it, and it is right to.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.units import UnitSystem, degree, inch, meter
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+# Change one of these and the whole hull follows.
+LENGTH      = 30.00 * inch   # tail (z = 0) to nose tip
+R_BODY      =  2.60 * inch   # radius of the parallel mid-body
+R_TAIL      =  2.20 * inch   # radius at the engine deck
+Z_FLARE     =  3.00 * inch   # where the tail flare reaches full radius
+Z_NOSE      = 19.00 * inch   # end of the parallel body, start of the ogive
+
+CANOPY_LEN   =  7.00 * inch  # fore-aft length of the blister
+CANOPY_HALF  =  1.30 * inch  # half width across the hull
+CANOPY_RISE  =  1.10 * inch  # how far it stands proud of the body
+CANOPY_Z     = 13.50 * inch  # centre station
+
+RECESS_LEN   =  1.90 * inch  # the cockpit opening, inside the crown
+RECESS_HALF  =  0.85 * inch
+RECESS_DEPTH =  0.90 * inch
+
+SOCKET_R     =  1.05 * inch  # astromech socket, sunk into the spine
+SOCKET_DEEP  =  0.85 * inch
+SOCKET_Z     =  8.40 * inch  # station, behind the canopy
+
+PAD_LEN      =  5.00 * inch  # wing-root pad: fore-aft length
+PAD_HALF     =  1.15 * inch  # half height across the pad
+PAD_RISE     =  0.45 * inch  # how far it stands off the body
+PAD_BURY     =  0.60 * inch  # how far it reaches back into the body
+PAD_Z        =  5.40 * inch  # station of the wing hinge line
+N_WINGS      = 4
+
+ZERO = 0.0 * inch
+
+part = Part(
+    name      = 'starfighter_fuselage',
+    units     = units,
+    material  = Material.aluminum(anodize=True),
+    registry  = reg,
+    color_hue = 206.0,
+)
+
+# ── Hull: one revolved profile, tail to nose tip ───────────
+# (r, z) in the XZ plane, every r >= 0, walked tail-first. The two ends
+# sit on the axis, so the solid closes without caps.
+#
+# The nose is a **tangent ogive**, not a cone. It is the difference
+# between a ship and a pencil, and it costs nothing but points on a
+# profile that was already being revolved:
+#
+#     rho = (R^2 + Ln^2) / 2R          the ogive's generating radius
+#     r(z) = sqrt(rho^2 - z^2) + R - rho     z from the body join
+#
+# which leaves the body tangentially at z = Z_NOSE and arrives on the
+# axis at z = LENGTH, so the join needs no fillet — the curvature is
+# continuous by construction, which is the point of choosing a tangent
+# ogive over a secant one.
+#
+# Sampled, because a sketch curve is not a profile the solid modeller
+# can use: kenforma.export.step's _sketch_to_face accepts polylines,
+# circles, annuli, ellipses and closed loops of lines, and the GLSL
+# compiler reads sk._polylines. A curve_points() profile silently
+# produces an empty solid and an empty shader (measured, see the PR).
+# So the ogive is a polyline of NOSE_SEGMENTS chords, and the segment
+# count is the render budget: the compiler inlines one polygon-edge
+# test per segment per fragment.
+
+NOSE_SEGMENTS = 10     # chords approximating the ogive; see the note above
+TAIL_SEGMENTS = 2      # the boat-tail shoulder
+
+
+def _ogive_points():
+    """(r, z) along a tangent ogive, from the body join to the tip.
+
+    Excludes the join itself (the body's last point already sits there)
+    and includes the tip.
+    """
+    r_base = R_BODY.to(inch).magnitude
+    z0     = Z_NOSE.to(inch).magnitude
+    length = LENGTH.to(inch).magnitude - z0
+    rho    = (r_base ** 2 + length ** 2) / (2.0 * r_base)
+
+    points = []
+    for i in range(1, NOSE_SEGMENTS + 1):
+        z_local = length * i / NOSE_SEGMENTS
+        r = math.sqrt(rho ** 2 - z_local ** 2) + r_base - rho
+        points.append((max(r, 0.0) * inch, (z0 + z_local) * inch))
+    # The last one is the tip; force it exactly onto the axis so the
+    # solid closes rather than leaving a needle-thin cylinder.
+    points[-1] = (ZERO, LENGTH)
+    return points
+
+
+def _tail_points():
+    """A boat-tail shoulder rather than one straight chamfer.
+
+    Two chords on a quarter-cosine, which is enough to stop the tail
+    reading as a cut-off cone at the size it appears on screen.
+    """
+    r0 = R_TAIL.to(inch).magnitude
+    r1 = R_BODY.to(inch).magnitude
+    z1 = Z_FLARE.to(inch).magnitude
+
+    # The intermediate chords only. The join itself is appended by the
+    # caller as the exact R_BODY Quantity, because 1 - cos(pi/2) is
+    # 0.9999999999999999 in floating point and a computed join would
+    # miss an `== R_BODY` test — which is how HULL_BARREL_SEGMENT finds
+    # the barrel. Caught by the test that widens R_BODY to 3.40 in:
+    # the search raised StopIteration and the whole ship stopped
+    # building, while R_BODY = 2.60 happened to round exactly.
+    points = []
+    for i in range(1, TAIL_SEGMENTS):
+        t = i / TAIL_SEGMENTS
+        r = r0 + (r1 - r0) * (1.0 - math.cos(t * math.pi / 2.0))
+        points.append((r * inch, (z1 * t) * inch))
+    return points
+
+
+HULL_PROFILE = (
+    [(ZERO, ZERO), (R_TAIL, ZERO)]      # on the axis, then the tail rim
+    + _tail_points()                    # boat-tail shoulder, intermediates
+    + [(R_BODY, Z_FLARE),               # ... and its exact join
+       (R_BODY, Z_NOSE)]                # parallel mid-body
+    + _ogive_points()                   # ogive nose, ending on the axis
+)
+
+# Which revolved segment is the parallel mid-body, for the alias below.
+# Computed rather than counted by hand: change NOSE_SEGMENTS and the
+# name still lands on the barrel.
+HULL_BARREL_SEGMENT = next(
+    i for i in range(len(HULL_PROFILE) - 1)
+    if HULL_PROFILE[i][0] == R_BODY and HULL_PROFILE[i + 1][0] == R_BODY
+)
+
+
+@part.sketch(part.XZ_plane, name='hull_profile')
+def hull_profile(sk):
+    sk.polyline(HULL_PROFILE, name='hull')
+    return sk
+
+Hull = part.revolve(hull_profile, axis=part.axis.Z, angle=360 * degree,
+                    name='Hull')
+
+# ── Canopy: a bubble on the +Y side of the hull ────────────
+# Sketched in the ship's SIDE view — the YZ plane, where the sketch's
+# own x is world Y and its y is world Z — and extruded across the hull
+# in +X. That is the opposite of how this started: a plan-view profile
+# extruded radially gave a canopy that was shaped seen from above and
+# perfectly flat seen from the side, which is the view that decides
+# whether it reads as a canopy or as a brick.
+#
+# Six points of silhouette, and every one of them is doing a job: a
+# raked windscreen at the front, a crown that runs level, and a long
+# spine fairing that sinks back into the hull behind the pilot. The
+# base sits below the hull surface so the union reads as one piece.
+CANOPY_BURY  = 0.55 * inch   # how far the base sits inside the hull
+CANOPY_RAKE  = 0.62         # fraction of the length the windscreen takes
+CANOPY_CROWN = 0.30         # fraction the level crown runs for
+
+_z_aft   = CANOPY_Z - CANOPY_LEN / 2
+_z_fwd   = CANOPY_Z + CANOPY_LEN / 2
+_y_base  = R_BODY - CANOPY_BURY
+_y_crown = R_BODY + CANOPY_RISE
+
+CANOPY_PROFILE = [
+    (_y_base,             _z_aft),
+    (_y_base,             _z_fwd),
+    # windscreen, raked forward-down onto the nose
+    (_y_base + CANOPY_RISE * 0.45,
+     _z_fwd - CANOPY_LEN * (1.0 - CANOPY_RAKE) * 0.5),
+    (_y_crown, _z_fwd - CANOPY_LEN * (1.0 - CANOPY_RAKE)),
+    # level crown over the cockpit
+    (_y_crown, _z_fwd - CANOPY_LEN * (1.0 - CANOPY_RAKE + CANOPY_CROWN)),
+    # spine fairing, tapering away aft
+    (_y_base + CANOPY_RISE * 0.40, _z_aft + CANOPY_LEN * 0.18),
+]
+
+# The level crown, for the alias below — found rather than counted.
+CANOPY_CROWN_SEGMENT = next(
+    i for i in range(len(CANOPY_PROFILE) - 1)
+    if CANOPY_PROFILE[i][0] == _y_crown and CANOPY_PROFILE[i + 1][0] == _y_crown
+)
+
+canopy_side = part.offset_plane(part.YZ_plane, offset=-CANOPY_HALF)
+
+
+@part.sketch(canopy_side, name='canopy_side')
+def canopy_side_profile(sk):
+    sk.polyline(CANOPY_PROFILE, name='canopy')
+    return sk
+
+Canopy = part.extrude(canopy_side_profile, depth=2 * CANOPY_HALF,
+                      name='Canopy')
+
+# ── Wing-root pad, one patterned into four ─────────────────
+# The pad reaches PAD_BURY back into the body and stands PAD_RISE off
+# it. Its outer face is the wing's mounting face.
+pad_base = part.offset_plane(part.XZ_plane, offset=R_BODY - PAD_BURY)
+
+@part.sketch(pad_base, name='pad_plan')
+def pad_plan(sk):
+    sk.polyline(
+        [
+            (-PAD_HALF, PAD_Z - PAD_LEN / 2),
+            ( PAD_HALF, PAD_Z - PAD_LEN / 2),
+            ( PAD_HALF, PAD_Z + PAD_LEN / 2),
+            (-PAD_HALF, PAD_Z + PAD_LEN / 2),
+        ],
+        name = 'pad',
+    )
+    return sk
+
+RootPad = part.extrude(pad_plan, depth=PAD_BURY + PAD_RISE, name='RootPad')
+
+WingPads = part.pattern_circular(RootPad, axis=part.axis.Z, count=N_WINGS,
+                                 angle=360 * degree, name='WingPads')
+
+# ── Cockpit: a recess cut down into the blister ────────────
+# Sketched on the blister's own crown and cut back along -Y into it.
+canopy_crown = part.offset_plane(part.XZ_plane, offset=R_BODY + CANOPY_RISE)
+
+# The opening sits inside the level crown rather than at a station of
+# its own, so a longer windscreen moves the cockpit with it instead of
+# cutting a notch out of the rake.
+_z_crown_fwd = CANOPY_PROFILE[CANOPY_CROWN_SEGMENT][1]
+_z_crown_aft = CANOPY_PROFILE[CANOPY_CROWN_SEGMENT + 1][1]
+_z_recess_c  = (_z_crown_fwd + _z_crown_aft) / 2
+
+
+@part.sketch(canopy_crown, name='cockpit_plan')
+def cockpit_plan(sk):
+    sk.polyline(
+        [
+            (-RECESS_HALF,       _z_recess_c - RECESS_LEN / 2),
+            ( RECESS_HALF,       _z_recess_c - RECESS_LEN / 2),
+            ( RECESS_HALF * 0.6, _z_recess_c + RECESS_LEN / 2),
+            (-RECESS_HALF * 0.6, _z_recess_c + RECESS_LEN / 2),
+        ],
+        name = 'cockpit',
+    )
+    return sk
+
+Cockpit = part.cut_extrude(cockpit_plan, depth=RECESS_DEPTH,
+                           direction='-Y', name='Cockpit')
+
+# ── Astromech socket: a dish sunk into the spine ───────────
+# Turned about Y at one station, not about Z: about Z the same profile
+# would cut a ring right around the hull. The axis is given as
+# (point, direction) in SI metres — the one argument in this file that
+# is not a Quantity, because that is the form the axis parameter takes.
+# The sketch sits on the plane that carries that axis, and its (x, y)
+# are (radius out from the axis, distance along it).
+SOCKET_AXIS = ((0.0, 0.0, SOCKET_Z.to(meter).magnitude), (0.0, 1.0, 0.0))
+
+socket_plane = part.offset_plane(part.XY_plane, offset=SOCKET_Z)
+
+@part.sketch(socket_plane, name='socket_profile')
+def socket_profile(sk):
+    y_floor = R_BODY - SOCKET_DEEP
+    y_top   = R_BODY + 0.30 * inch          # overshoot, so the cut opens
+    sk.polyline(
+        [
+            (ZERO,      y_floor),
+            (SOCKET_R,  y_floor),
+            (SOCKET_R,  y_top),
+            (ZERO,      y_top),
+        ],
+        name = 'socket',
+    )
+    return sk
+
+Socket = part.cut_revolve(socket_profile, axis=SOCKET_AXIS,
+                          angle=360 * degree, name='Socket')
+
+# ── The names the wings and the drawings use ───────────────
+# The pad's outer face is what a wing bolts to. Aliasing it here means
+# the assembly and a .kendraw both say WingRoot_0 rather than
+# 'WingPads.instance_2.RootPad.top', and the alias reaches the named-face
+# panel and the STEP export.
+part.rename_face('RootPad.top', 'WingRoot_0')
+for i in range(1, N_WINGS):
+    part.rename_face(f'WingPads.instance_{i}.RootPad.top', f'WingRoot_{i}')
+
+# The hull's own datums, for the same reason.
+part.rename_face(f'Hull.lateral_{HULL_BARREL_SEGMENT}', 'HullBarrel')
+part.rename_face(f'Canopy.side_{CANOPY_CROWN_SEGMENT}', 'CanopyCrown')
+part.rename_face('Socket.lateral_1', 'AstromechSocket')

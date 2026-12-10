@@ -1,0 +1,59 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           filleted_block.kenforma
+# Description:    40 mm cube with a whole-face fillet on top.
+#                 One-feature tutorial for part.fillet —
+#                 name the face, pick a radius, leave rounding
+#                 last so later features cannot change the
+#                 solid the fillet was applied to.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+SIZE   = 40.0 * mm
+RADIUS =  3.0 * mm
+ZERO   =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'filleted_block',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 32.0,
+    part_number = 'KF-FIL-0001',
+    description = 'BLOCK, WHOLE-FACE FILLET TUTORIAL, 6061-T6',
+)
+
+# ── Host cube ──────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def block_profile(sk):
+    sk.polyline([
+        (ZERO, ZERO),
+        (SIZE, ZERO),
+        (SIZE, SIZE),
+        (ZERO, SIZE),
+    ], name='outline')
+    return sk
+
+Block = part.extrude(block_profile, depth=SIZE, name='Block')
+
+# ── Taught feature: whole-face fillet on Block.top ─────────
+# A face selector means every edge of that face — here the
+# four top outline edges. Named-edge lists are the other
+# form (see open_box); this file teaches the face form.
+# Last in the tree: build_order refuses a feature after a
+# rounding that would change the solid being rounded.
+part.fillet(
+    part.named_face('Block.top'),
+    radius = RADIUS,
+    name   = 'TopRound',
+)

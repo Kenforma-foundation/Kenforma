@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+notes:
+- text: Low level at LSL-1101 trips feed pumps P-1101 and P-1102 (I-1101).
+  tags:
+  - LSL-1101
+  - P-1101
+  - P-1102
+- text: High level at LSH-2101 closes XV-2101 (I-2101).
+  tags:
+  - LSH-2101
+  - XV-2101
+- text: High-high cooling-water temperature at TSHH-3101 trips transfer pump P-2101 (I-3101).
+  tags:
+  - TSHH-3101
+  - P-2101
+- text: Low air pressure at PSL-3101 closes XV-2101; XV-2101 fails closed (I-3102).
+  tags:
+  - PSL-3101
+  - XV-2101
+- text: All sizes, ratings and models are ASSUMED, TBD or ENGINEERING ESTIMATE. No vendor part numbers.
+  tags: []

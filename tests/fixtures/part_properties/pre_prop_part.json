@@ -1,0 +1,8 @@
+{
+  "name": "pre_prop",
+  "material": "Aluminum 6061-T6",
+  "n_features": 0,
+  "features": [],
+  "configurations": ["Default"],
+  "active_configuration": "Default"
+}

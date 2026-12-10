@@ -1,0 +1,73 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_liner_inner.kenforma
+# Author:         Kenforma examples
+# Description:    Inner combustor liner. The bore is Ø34.
+#                 The tunnel it centres on is Ø33.2, a
+#                 0.4 mm radial clearance, so the liner
+#                 does not sit in the tunnel wall.
+#                 FrontOuter is the pilot the head seats.
+#
+#                 Local frame: +Z aft. FrontRim is z = 0.
+#
+#                 Demonstrates: extrude, cut_extrude.
+#
+#                 Specification: a flame tube, open at both
+#                 ends.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+part = Part(
+    name='micro_turbojet_liner_inner',
+    units=units,
+    material=Material.inconel(),
+    registry=ColorRegistry(),
+    color_hue=22.0,
+    part_number='KF-MTJ-0910',
+    description='LINER, COMBUSTOR, INNER',
+)
+
+
+def _disk(name, z0, length, dia):
+    plane = (part.XY_plane if abs(float(z0.to('mm').magnitude)) < 1e-9
+             else part.offset_plane(part.XY_plane, offset=z0))
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        od = sk.circle(centre, radius=dia / 2.0, name='od')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(od) == dia / 2.0,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+_disk('Pilot', 0.0 * mm,  4.0 * mm, 44.0 * mm)
+_disk('Body',  3.0 * mm, 33.0 * mm, 40.0 * mm)
+
+aft = part.offset_plane(part.XY_plane, offset=36.0 * mm)
+
+@part.sketch(aft, name='sk_bore')
+def bore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=17.0 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 17.0 * mm,
+    )
+    return sk
+
+part.cut_extrude(bore, depth=38.0 * mm, name='Bore')
+
+part.rename_face('Pilot.bottom',  'FrontRim')
+part.rename_face('Pilot.lateral', 'FrontOuter')
+part.rename_face('Body.lateral',  'Barrel')

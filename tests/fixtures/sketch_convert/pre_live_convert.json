@@ -1,0 +1,10 @@
+{
+  "name": "converted",
+  "plane": "XY",
+  "entities": [
+    {"type": "point", "name": "P0", "x_si": 0.0, "y_si": 0.0},
+    {"type": "point", "name": "P1", "x_si": 0.02, "y_si": 0.0},
+    {"type": "line", "name": "L0", "start": "P0", "end": "P1"}
+  ],
+  "n_constraints": 2
+}

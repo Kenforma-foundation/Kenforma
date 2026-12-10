@@ -1,0 +1,51 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           b165_rtj_flange.kenforma
+# Description:    ASME B16.5 NPS 4 Class 300 RTJ slip-on flange with
+#                 ring-joint groove per ASME B16.20. Demonstrates
+#                 Part.flange(face_type='RTJ') — the entire flange
+#                 (disc + hub + bore + 8 bolt holes on a 7.88" PCD +
+#                 K-diameter raised portion + R37 ring groove) is
+#                 built in a single call.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+part = Part(
+    name      = 'b165_rtj_flange',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 30.0,
+)
+
+# ── ASME B16.5 NPS 4 Class 300 RTJ flange ─────────────────────────
+# Per ASME B16.5 Mandatory Appendix II + B16.20:
+#   Slip-on bore B:        4.57"   (not pipe OD 4.500")
+#   Flange OD:             10.000"
+#   Bolt circle:           7.875" (8 x 0.875" holes)
+#   Hub Ø / length:        5.75" / 1.88"
+#
+#   Ring number:           R37 (auto-selected from NPS 4 + Class 300)
+#   Pitch diameter (P):    149.23 mm (5.875")
+#   Groove depth (E):      7.92 mm  (0.312")
+#   Groove width (F):      11.91 mm (0.469")
+#   Bottom radius (R):     0.8 mm
+#   Raised portion (K):    175.0 mm (6.890")
+#
+# The groove side walls are vertical in the rendered geometry (the
+# ASME 23° slope is recorded in metadata but not modelled — kenforma's
+# revolve takes a polyline).
+
+part.flange(
+    nps            = 4,
+    pressure_class = 300,
+    face_type      = 'RTJ',
+    name           = 'RTJFlange',
+)

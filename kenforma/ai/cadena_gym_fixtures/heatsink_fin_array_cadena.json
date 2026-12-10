@@ -1,0 +1,168 @@
+{
+  "id": "heatsink_fin_array_cadena",
+  "task": "Extruded aluminum heatsink base with a 6-fin linear pattern.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "base_sk",
+        "kind": "polyline",
+        "name": "base",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            80,
+            0
+          ],
+          [
+            80,
+            60
+          ],
+          [
+            0,
+            60
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "base_sk",
+        "depth": 6,
+        "name": "HeatBase",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "fin_sk",
+        "kind": "polyline",
+        "name": "fin",
+        "unit": "mm",
+        "points": [
+          [
+            4,
+            0
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            7,
+            60
+          ],
+          [
+            4,
+            60
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "fin_sk",
+        "depth": 24,
+        "name": "SeedFin",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "pattern_linear",
+      "arguments": {
+        "feature": "MissingFin",
+        "count": 6,
+        "spacing": 12,
+        "direction": "+X",
+        "name": "FinArray",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "pattern_linear",
+      "arguments": {
+        "feature": "SeedFin",
+        "count": 6,
+        "spacing": 12,
+        "direction": "+X",
+        "name": "FinArray",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "pattern_linear"
+    ],
+    "feature_names": [
+      "base_sk",
+      "HeatBase",
+      "fin_sk",
+      "SeedFin",
+      "FinArray"
+    ],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "HeatBase.top",
+      "SeedFin.top"
+    ]
+  }
+}

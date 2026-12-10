@@ -1,0 +1,165 @@
+{
+  "id": "counterbore_block_cadena",
+  "task": "50x50x20 mm block with a counterbore pocket and central through-bore.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "blk_sk",
+        "kind": "polyline",
+        "name": "sq",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            50,
+            0
+          ],
+          [
+            50,
+            50
+          ],
+          [
+            0,
+            50
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "blk_sk",
+        "depth": 20,
+        "name": "Block",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "plane_from_face",
+      "arguments": {
+        "face": "NoFace.top",
+        "name": "TopPlane"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "cb_sk",
+        "kind": "circle",
+        "name": "cb",
+        "unit": "mm",
+        "cx": 25,
+        "cy": 25,
+        "radius": 8
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "cb_sk",
+        "depth": 6,
+        "name": "Counterbore",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "thru_sk",
+        "kind": "circle",
+        "name": "thru",
+        "unit": "mm",
+        "cx": 25,
+        "cy": 25,
+        "radius": 4
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "thru_sk",
+        "depth": 20,
+        "name": "ThruBore",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "cut_extrude"
+    ],
+    "feature_names": [
+      "blk_sk",
+      "Block",
+      "cb_sk",
+      "Counterbore",
+      "thru_sk",
+      "ThruBore"
+    ],
+    "min_n_features": 6,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Block.top",
+      "Counterbore.wall",
+      "ThruBore.wall"
+    ]
+  }
+}

@@ -1,0 +1,413 @@
+{
+  "schema": 1,
+  "title": "Kenforma third-party licence map",
+  "note": "Kenforma's own AGPL-3.0 / Apache-2.0 split is LICENSE, not this file. This inventory is third-party runtime and build dependencies only. No relicensing.",
+  "policy": {
+    "desktop_as_distributed": "Apache-2.0 desktop sources; the desktop as distributed is subject to GPL-3.0 (PyQt6) and AGPL-3.0 (kernel).",
+    "gpl3_compatibility": "GPL-3.0 is compatible for the combined desktop artefact because it already links the AGPL-3.0 kernel (GPL-3.0/AGPL-3.0 §13).",
+    "closed_commercial": "A closed commercial desktop build would need a PyQt commercial licence or PySide6, and could not include the AGPL kernel beyond code whose rights are held (the project uses DCO, not a CLA)."
+  },
+  "deny_linked_spdx": [
+    "GPL-2.0",
+    "GPL-2.0-only",
+    "SSPL-1.0",
+    "LicenseRef-Proprietary",
+    "LicenseRef-NVIDIA-CUDA"
+  ],
+  "closed_build_blocker_spdx": [
+    "GPL-3.0",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later"
+  ],
+  "allow_linked_spdx": [
+    "0BSD",
+    "Apache-2.0",
+    "BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "ISC",
+    "LGPL-2.0",
+    "LGPL-2.0-only",
+    "LGPL-2.0-or-later",
+    "LGPL-2.1",
+    "LGPL-2.1-only",
+    "LGPL-2.1-or-later",
+    "LGPL-3.0",
+    "LGPL-3.0-only",
+    "LGPL-3.0-or-later",
+    "MIT",
+    "OCCT-exception-1.0",
+    "PSF-2.0",
+    "Zlib"
+  ],
+  "requirements_files": [
+    "setup.py"
+  ],
+  "lockfiles": [
+    "ci/occ-gate/occ-8.0.1.2.lock",
+    "ci/release-libredwg.lock"
+  ],
+  "lockfile_roots": [
+    "pythonocc-core",
+    "occt",
+    "libredwg",
+    "libglvnd",
+    "mesa-llvmpipe",
+    "font-ttf-dejavu-sans-mono"
+  ],
+  "entries": [
+    {
+      "name": "pint",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/Pint/",
+      "usage": "linked",
+      "via": "install_requires",
+      "notes": "Quantity types (mm, inch, degree) in .kenforma files."
+    },
+    {
+      "name": "numpy",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/numpy/",
+      "usage": "linked",
+      "via": "install_requires"
+    },
+    {
+      "name": "sympy",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/sympy/",
+      "usage": "linked",
+      "via": "install_requires"
+    },
+    {
+      "name": "scipy",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/scipy/",
+      "usage": "linked",
+      "via": "install_requires"
+    },
+    {
+      "name": "threadpoolctl",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/threadpoolctl/",
+      "usage": "linked",
+      "via": "install_requires",
+      "notes": "Pins BLAS to one thread during DOF factorisation."
+    },
+    {
+      "name": "reportlab",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/reportlab/",
+      "usage": "linked",
+      "via": "install_requires",
+      "notes": "PDF drawing backend."
+    },
+    {
+      "name": "ezdxf",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/ezdxf/",
+      "usage": "linked",
+      "via": "install_requires",
+      "notes": "DXF R12 / R2013 backends."
+    },
+    {
+      "name": "pythonocc-core",
+      "spdx": "LGPL-3.0-or-later",
+      "source": "https://github.com/tpaviot/pythonocc-core/blob/master/LICENSE",
+      "usage": "linked",
+      "via": "extras_require.export (kenforma/export and the shipped desktop load it)",
+      "lock_names": ["pythonocc-core"],
+      "notes": "CMakeLists.txt: GNU LGPL version 3 or any later version. conda-forge feedstock is LGPL-3.0-or-later. Not the deprecated LGPL-3.0 id. Linked: export and the desktop load it. Not on PyPI. conda-forge only."
+    },
+    {
+      "name": "gmsh",
+      "spdx": "GPL-2.0-or-later",
+      "source": "https://pypi.org/project/gmsh/",
+      "usage": "optional",
+      "via": "extras_require.fem, extras_require.gmsh",
+      "notes": "StudyMesh OCC B-rep → Gmsh 2.2. Optional extra only; not linked into the default desktop."
+    },
+    {
+      "name": "networkx",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/networkx/",
+      "usage": "optional",
+      "via": "extras_require.pid, extras_require.routing",
+      "notes": "P&ID connection-graph checks. Optional extra only; kenforma.pid imports it lazily."
+    },
+    {
+      "name": "shapely",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/shapely/",
+      "usage": "optional",
+      "via": "extras_require.pid",
+      "notes": "Multi-sheet P&ID layout checks and label placement. Optional extra only; imported lazily."
+    },
+    {
+      "name": "fonttools",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/fonttools/",
+      "usage": "optional",
+      "via": "extras_require.pid",
+      "notes": "Glyph ink boxes for P&ID text checks (bundled DejaVu Sans). Optional extra only; imported lazily."
+    },
+    {
+      "name": "cairosvg",
+      "spdx": "LGPL-3.0-or-later",
+      "source": "https://pypi.org/project/CairoSVG/",
+      "usage": "optional",
+      "via": "extras_require.pid",
+      "notes": "P&ID sheet SVG to PDF. Optional extra only; imported lazily. Needs the system cairo library."
+    },
+    {
+      "name": "cairo",
+      "spdx": "LGPL-2.1-only OR MPL-1.1",
+      "source": "https://www.cairographics.org/license/",
+      "usage": "optional",
+      "via": "extras_require.pid (native library under cairosvg)",
+      "notes": "System libcairo pulled in by the [pid] extra (cairosvg/cairocffi). Dual-licensed LGPL-2.1-only OR MPL-1.1. Not in the wheel."
+    },
+    {
+      "name": "pydexpi",
+      "spdx": "AGPL-3.0-only",
+      "source": "https://pypi.org/project/pydexpi/",
+      "usage": "optional",
+      "via": "extras_require.dexpi",
+      "notes": "DEXPI XML export. Optional extra only; kenforma.pid.dexpi imports it lazily and skips when absent."
+    },
+    {
+      "name": "occt",
+      "spdx": "LGPL-2.1-only WITH OCCT-exception-1.0",
+      "source": "https://github.com/conda-forge/occt-feedstock/blob/main/recipe/meta.yaml",
+      "usage": "linked",
+      "via": "conda lock ci/occ-gate/occ-8.0.1.2.lock (native library under pythonocc-core)",
+      "lock_names": ["occt"],
+      "notes": "Linked: the shipped export path loads OCCT through pythonocc-core. conda-forge occt 8.0.1 recipe about.license is LGPL-2.1-only (LICENSE_LGPL_21.txt). SPDX OCCT-exception-1.0 applies to OCCT 6.7.0 and later. pythonocc-core 8.0.1.2 is the current wrapper pin."
+    },
+    {
+      "name": "PyQt6",
+      "spdx": "GPL-3.0-only",
+      "source": "https://pypi.org/pypi/PyQt6/json",
+      "usage": "linked",
+      "via": "extras_require.ui (kenforma/ui ships)",
+      "closed_build_blocker": true,
+      "notes": "PyPI 6.11.0 License-Expression: GPL-3.0-only. Linked. Apache-2.0 desktop sources; the desktop as distributed is subject to GPL-3.0 (PyQt6) and AGPL-3.0 (kernel). GPL-3.0 is compatible for the combined desktop artefact because it already links the AGPL-3.0 kernel (GPL-3.0/AGPL-3.0 §13). Closed-build blocker."
+    },
+    {
+      "name": "PyQt6-QScintilla",
+      "spdx": "GPL-3.0-only",
+      "source": "https://pypi.org/pypi/PyQt6-QScintilla/json",
+      "usage": "linked",
+      "via": "extras_require.ui (kenforma/ui ships)",
+      "closed_build_blocker": true,
+      "notes": "PyPI 2.14.1 license field is 'GPL v3' (no or-later). Riverbank commercial option. Linked with PyQt6. Closed-build blocker."
+    },
+    {
+      "name": "Qt",
+      "spdx": "LGPL-3.0-only",
+      "source": "https://doc.qt.io/qt-6/lgpl.html",
+      "usage": "linked",
+      "via": "native libraries loaded by PyQt6",
+      "notes": "Linked: the shipped desktop loads Qt through PyQt6. Qt's own notice: 'Qt is available under the GNU Lesser General Public License version 3' (https://doc.qt.io/qt-6/lgpl.html). Overview: https://doc.qt.io/qt-6/licensing.html (LGPL version 3 or GPL version 3 or commercial). Distinct from the PyQt6 bindings (GPL-3.0-only)."
+    },
+    {
+      "name": "PyOpenGL",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/PyOpenGL/",
+      "usage": "optional",
+      "via": "extras_require.ui"
+    },
+    {
+      "name": "PyOpenGL_accelerate",
+      "spdx": "BSD-3-Clause",
+      "source": "https://pypi.org/project/PyOpenGL-accelerate/",
+      "usage": "optional",
+      "via": "extras_require.ui"
+    },
+    {
+      "name": "libglvnd",
+      "spdx": "MIT",
+      "source": "https://anaconda.org/conda-forge/libglvnd",
+      "usage": "optional",
+      "via": "OCC conda lock (GLVND dispatch)",
+      "lock_names": ["libglvnd", "libopengl", "libegl", "libopengl-devel"]
+    },
+    {
+      "name": "mesa-llvmpipe",
+      "spdx": "MIT",
+      "source": "https://anaconda.org/conda-forge/mesa-llvmpipe",
+      "usage": "optional",
+      "via": "OCC conda lock / hardware xvfb tests",
+      "lock_names": [
+        "mesa-llvmpipe",
+        "mesa-libgallium",
+        "mesa-lavapipe",
+        "mesalib"
+      ],
+      "notes": "Software GL for headless tests. Not shipped in the wheel."
+    },
+    {
+      "name": "jax",
+      "spdx": "Apache-2.0",
+      "source": "https://pypi.org/project/jax/",
+      "usage": "optional",
+      "via": "extras_require.gpu (jax[cuda12])"
+    },
+    {
+      "name": "cupy-cuda12x",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/cupy-cuda12x/",
+      "usage": "optional",
+      "via": "extras_require.gpu"
+    },
+    {
+      "name": "osqp",
+      "spdx": "Apache-2.0",
+      "source": "https://pypi.org/project/osqp/",
+      "usage": "optional",
+      "via": "extras_require.gpu",
+      "notes": "Optional sparse mate-solver backend. Deferred as a default."
+    },
+    {
+      "name": "nvidia-cuda-runtime",
+      "spdx": "LicenseRef-NVIDIA-CUDA",
+      "source": "NVIDIA CUDA redistributable wheels pulled by jax[cuda12] and cupy-cuda12x",
+      "usage": "optional",
+      "via": "extras_require.gpu (transitive)",
+      "notes": "Proprietary. GPU extra only, not linked into the default desktop. If this were linked it would hit the deny list (not GPLv3-compatible)."
+    },
+    {
+      "name": "pytest",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/pytest/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "PyYAML",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/PyYAML/",
+      "usage": "optional",
+      "via": "extras_require.dev, extras_require.pid"
+    },
+    {
+      "name": "pytest-cov",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/pytest-cov/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "pytest-xdist",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/pytest-xdist/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "pytest-timeout",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/pytest-timeout/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "pytest-qt",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/pytest-qt/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "hypothesis",
+      "spdx": "MPL-2.0",
+      "source": "https://pypi.org/project/hypothesis/",
+      "usage": "optional",
+      "via": "extras_require.dev",
+      "notes": "Weak copyleft, tests only. Not linked into a shipped component."
+    },
+    {
+      "name": "black",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/black/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "ruff",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/ruff/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "mypy",
+      "spdx": "MIT",
+      "source": "https://pypi.org/project/mypy/",
+      "usage": "optional",
+      "via": "extras_require.dev"
+    },
+    {
+      "name": "matplotlib",
+      "spdx": "LicenseRef-Matplotlib",
+      "source": "https://pypi.org/project/matplotlib/",
+      "usage": "optional",
+      "via": "extras_require.dev",
+      "notes": "PSF-based custom licence. Dev plots only."
+    },
+    {
+      "name": "libredwg",
+      "spdx": "GPL-3.0-or-later",
+      "source": "https://www.gnu.org/software/libredwg/",
+      "usage": "optional",
+      "via": "ci/release-libredwg.lock (CLI only)",
+      "lock_names": ["libredwg"],
+      "notes": "dxf2dwg / dwg2dxf / dwgread as a subprocess. Not in the wheel, sdist, or a Docker image. Not linked. User supplies their own converter licence. See docs/sc-u12-dxf.md."
+    },
+    {
+      "name": "font-ttf-dejavu-sans-mono",
+      "spdx": "Bitstream-Vera",
+      "source": "https://dejavu-fonts.github.io/",
+      "usage": "optional",
+      "via": "system / OCC conda lock fonts; PDF backend looks up DejaVu Sans",
+      "lock_names": ["font-ttf-dejavu-sans-mono"],
+      "notes": "TTF is not bundled. PDF backend tries DejaVu Sans then Helvetica. Metrics table is a separate vendored entry."
+    },
+    {
+      "name": "dejavu-sans-advances",
+      "spdx": "Bitstream-Vera",
+      "source": "https://dejavu-fonts.github.io/",
+      "usage": "vendored",
+      "via": "kenforma/drawing/layout/_dejavu_advances.py",
+      "path": "kenforma/drawing/layout/_dejavu_advances.py",
+      "notes": "Generated hmtx advances from DejaVuSans.ttf / DejaVuSans-Bold.ttf. Not the font files."
+    },
+    {
+      "name": "dejavu-sans-ttf",
+      "spdx": "Bitstream-Vera",
+      "source": "https://dejavu-fonts.github.io/",
+      "usage": "vendored",
+      "via": "kenforma/sketch/fonts/DejaVuSans.ttf",
+      "path": "kenforma/sketch/fonts/DejaVuSans.ttf",
+      "notes": "Bundled Regular and DejaVuSans-Bold.ttf for sk.text portable hashes. LICENSE is next to the faces."
+    },
+    {
+      "name": "drawing-references",
+      "spdx": "GPL-3.0-only AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC0-1.0",
+      "source": "docs/drawing-references/measurements.yaml",
+      "usage": "optional",
+      "via": "docs-reference (not packaged)",
+      "path": "docs/drawing-references/measurements.yaml",
+      "notes": "Third-party sheets are not committed. Attribution lives next to the manifest. tests/test_drawing_references_not_packaged.py keeps them out of the sdist."
+    },
+    {
+      "name": "step-foreign-corpus",
+      "spdx": "CC0-1.0",
+      "source": "https://www.nist.gov/open/license",
+      "usage": "optional",
+      "via": "tests/data/step_corpus (NIST MBE PMI, US government work)",
+      "path": "tests/data/step_corpus/manifest.json",
+      "notes": "Public domain / CC0-class US government work. Test corpus only."
+    }
+  ]
+}

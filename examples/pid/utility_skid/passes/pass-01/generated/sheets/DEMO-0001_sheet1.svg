@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2448pt" height="1584pt" viewBox="0 0 2448 1584">
+<title>Demo utility and transfer skid - SHEET 1 OF 4 - Feed and filtration</title>
+<defs>
+ <clipPath id="clip-view-1">
+  <rect x="42" y="42" width="2364" height="1314"/>
+  <rect x="42" y="42" width="1746" height="1500"/>
+ </clipPath>
+</defs>
+<rect data-role="box" x="36" y="36" width="2376" height="1512" fill="none" stroke="#000000" stroke-width="1.6"/>
+<g data-view="1" clip-path="url(#clip-view-1)">
+ <polyline data-role="pipe" data-line='1-1/2"-RW-1105' data-edge="C-0010" data-kind="process" points="1206,516 1320,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1-1/2"-RW-1105' data-edge="C-0011" data-kind="process" points="1344,516 1464,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1-1/2"-RW-1106' data-edge="C-0012" data-kind="process" points="1206,816 1320,816" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1-1/2"-RW-1106' data-edge="C-0013" data-kind="process" points="1344,816 1464,816" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1107' data-edge="C-0014" data-kind="process" points="1488,516 1608,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1107' data-edge="C-0020" data-kind="process" points="1632,516 1746,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-FW-1111' data-edge="C-0021" data-kind="process" points="1782,516 1896,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1107' data-edge="C-0022" data-kind="process" points="1632,972 1746,972" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-FW-1111' data-edge="C-0023" data-kind="process" points="1782,972 1896,972" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-FW-1111' data-edge="C-0026" data-kind="process" points="1920,516 2048,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1101' data-edge="C-0001" data-kind="process" points="438,516 552,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1101' data-edge="C-0002" data-kind="process" points="576,516 684,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1104' data-edge="C-0005" data-kind="process" points="756,516 864,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1104' data-edge="C-0006" data-kind="process" points="888,516 1020,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1104' data-edge="C-0008" data-kind="process" points="1044,516 1170,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1104' data-edge="C-0009" data-kind="process" points="1044,816 1170,816" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1"-DR-1114' data-edge="C-0031" data-kind="process" points="888,972 1002,972" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1107' data-edge="C-0016" data-kind="process" points="1488,816 1584,816 1584,516 1608,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1104' data-edge="C-0007" data-kind="process" points="888,516 912,516 912,816 1020,816" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-RW-1107' data-edge="C-0015" data-kind="process" points="1488,516 1584,516 1584,972 1608,972" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='2"-FW-1111' data-edge="C-0027" data-kind="process" points="1920,972 2028,972 2028,516 2048,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1"-DR-1114' data-edge="C-0030" data-kind="process" points="720,564 720,972 864,972" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1"-VT-1110' data-edge="C-0019" data-kind="vent" points="1524,720 1560,720 1560,684" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="pipe" data-line='1"-RW-1109' data-edge="C-0018" data-kind="relief_inlet" points="1488,816 1512,816 1512,732" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="impulse" data-line='1/2"-RW-1102' data-edge="C-0003" data-kind="tap" points="708,468 708,412" fill="none" stroke="#000000" stroke-width="0.7"/>
+ <polyline data-role="impulse" data-line='1/2"-RW-1103' data-edge="C-0004" data-kind="tap" points="732,468 732,432 756,432 756,412" fill="none" stroke="#000000" stroke-width="0.7"/>
+ <polyline data-role="impulse" data-line='1/2"-RW-1108' data-edge="C-0017" data-kind="tap" points="1488,516 1512,516 1512,412" fill="none" stroke="#000000" stroke-width="0.7"/>
+ <polyline data-role="impulse" data-line='1/2"-RW-1112' data-edge="C-0024" data-kind="tap" points="1746,516 1728,516 1728,432 1788,432 1788,406.58" fill="none" stroke="#000000" stroke-width="0.7"/>
+ <polyline data-role="impulse" data-line='1/2"-FW-1113' data-edge="C-0025" data-kind="tap" points="1896,516 1812,516 1812,406.58" fill="none" stroke="#000000" stroke-width="0.7"/>
+ <polyline data-role="signal" data-line="SIG-FT-1101" data-edge="C-0029" data-kind="signal" points="2052,502 2052,412" fill="none" stroke="#000000" stroke-width="0.7" stroke-dasharray="4 3"/>
+ <polyline data-role="pipe" data-line='2"-FW-1111' data-edge="C-0028" data-kind="process" points="2056,516 2336,516" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polygon data-role="symbol" data-tag="BL-1101" data-kind="off_sheet" points="378,516 388,506 428,506 438,516 428,526 388,526" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1101" data-kind="isolation_valve" points="552,509 564,516 552,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1101" data-kind="isolation_valve" points="576,509 564,516 576,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <rect data-role="box" data-tag="TK-1101" data-kind="tank" x="684" y="468" width="72" height="96" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="symbol" data-tag="LT-1101" data-kind="transmitter" cx="708" cy="396" r="16" fill="none" stroke="#000000" stroke-width="1"/>
+ <text data-role="tag-part" data-owner="LT-1101" x="708" y="394" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">LT</text>
+ <text data-role="tag-part" data-owner="LT-1101" x="708" y="405" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1101</text>
+ <circle data-role="symbol" data-tag="LSL-1101" data-kind="switch" cx="756" cy="396" r="16" fill="none" stroke="#000000" stroke-width="1"/>
+ <text data-role="tag-part" data-owner="LSL-1101" x="756" y="394" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">LSL</text>
+ <text data-role="tag-part" data-owner="LSL-1101" x="756" y="405" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1101</text>
+ <polygon data-role="symbol" data-tag="V-1102" data-kind="isolation_valve" points="864,509 876,516 864,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1102" data-kind="isolation_valve" points="888,509 876,516 888,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1103" data-kind="isolation_valve" points="1020,509 1032,516 1020,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1103" data-kind="isolation_valve" points="1044,509 1032,516 1044,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="symbol" data-tag="P-1101" data-kind="pump" cx="1188" cy="516" r="18" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="P-1101" data-kind="pump" points="1182,506 1198,516 1182,526" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="P-1101" data-kind="pump" points="1174,540 1202,540 1198,532 1178,532" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="CK-1101" data-kind="check_valve" points="1320,509 1332,516 1320,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="CK-1101" data-kind="check_valve" points="1344,509 1332,516 1344,523" fill="#000000" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1104" data-kind="isolation_valve" points="1464,509 1476,516 1464,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1104" data-kind="isolation_valve" points="1488,509 1476,516 1488,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1105" data-kind="isolation_valve" points="1020,809 1032,816 1020,823" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1105" data-kind="isolation_valve" points="1044,809 1032,816 1044,823" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="symbol" data-tag="P-1102" data-kind="pump" cx="1188" cy="816" r="18" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="P-1102" data-kind="pump" points="1182,806 1198,816 1182,826" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="P-1102" data-kind="pump" points="1174,840 1202,840 1198,832 1178,832" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="CK-1102" data-kind="check_valve" points="1320,809 1332,816 1320,823" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="CK-1102" data-kind="check_valve" points="1344,809 1332,816 1344,823" fill="#000000" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1106" data-kind="isolation_valve" points="1464,809 1476,816 1464,823" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1106" data-kind="isolation_valve" points="1488,809 1476,816 1488,823" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="symbol" data-tag="PI-1101" data-kind="pressure_indicator" cx="1512" cy="396" r="16" fill="none" stroke="#000000" stroke-width="1"/>
+ <text data-role="tag-part" data-owner="PI-1101" x="1512" y="394" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">PI</text>
+ <text data-role="tag-part" data-owner="PI-1101" x="1512" y="405" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1101</text>
+ <polygon data-role="symbol" data-tag="PSV-1101" data-kind="relief" points="1505,732 1519,732 1512,720" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="PSV-1101" data-kind="relief" points="1524,713 1524,727 1512,720" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="PSV-1101" data-kind="relief" points="1512,720 1512,716 1508,714 1516,711 1508,708 1516,705 1512,703 1512,700" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="VENT-1101" data-kind="vent" points="1560,684 1560,668" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="VENT-1101" data-kind="vent" points="1551,668 1569,668 1560,659" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1107" data-kind="isolation_valve" points="1608,509 1620,516 1608,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1107" data-kind="isolation_valve" points="1632,509 1620,516 1632,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <rect data-role="box" data-tag="F-1101" data-kind="filter" x="1746" y="480" width="36" height="72" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="F-1101" data-kind="filter" points="1746,552 1782,480" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1108" data-kind="isolation_valve" points="1896,509 1908,516 1896,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1108" data-kind="isolation_valve" points="1920,509 1908,516 1920,523" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1109" data-kind="isolation_valve" points="1608,965 1620,972 1608,979" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1109" data-kind="isolation_valve" points="1632,965 1620,972 1632,979" fill="none" stroke="#000000" stroke-width="1"/>
+ <rect data-role="box" data-tag="F-1102" data-kind="filter" x="1746" y="936" width="36" height="72" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="F-1102" data-kind="filter" points="1746,1008 1782,936" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1110" data-kind="isolation_valve" points="1896,965 1908,972 1896,979" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1110" data-kind="isolation_valve" points="1920,965 1908,972 1920,979" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="symbol" data-tag="PDT-1101" data-kind="differential_pressure_transmitter" cx="1800" cy="396" r="16" fill="none" stroke="#000000" stroke-width="1"/>
+ <text data-role="tag-part" data-owner="PDT-1101" x="1800" y="394" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">PDT</text>
+ <text data-role="tag-part" data-owner="PDT-1101" x="1800" y="405" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1101</text>
+ <rect data-role="symbol" data-tag="FE-1101" data-kind="flow_element" x="2048" y="502" width="8" height="28" fill="none" stroke="#000000" stroke-width="1"/>
+ <polyline data-role="symbol" data-tag="FE-1101" data-kind="flow_element" points="2052,502 2052,530" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="symbol" data-tag="FT-1101" data-kind="flow_transmitter" cx="2052" cy="396" r="16" fill="none" stroke="#000000" stroke-width="1"/>
+ <text data-role="tag-part" data-owner="FT-1101" x="2052" y="394" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">FT</text>
+ <text data-role="tag-part" data-owner="FT-1101" x="2052" y="405" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1101</text>
+ <polygon data-role="symbol" data-tag="V-1111" data-kind="isolation_valve" points="864,965 876,972 864,979" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="V-1111" data-kind="isolation_valve" points="888,965 876,972 888,979" fill="none" stroke="#000000" stroke-width="1"/>
+ <polygon data-role="symbol" data-tag="BL-1102" data-kind="off_sheet" points="1002,972 1012,962 1052,962 1062,972 1052,982 1012,982" fill="none" stroke="#000000" stroke-width="1"/>
+ <circle data-role="junction" data-line='2"-RW-1104' data-edge="C-0006;C-0007" data-kind="process" cx="912" cy="516" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <circle data-role="junction" data-line='2"-RW-1107' data-edge="C-0014;C-0015;C-0017" data-kind="process" cx="1512" cy="516" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <circle data-role="junction" data-line='2"-RW-1107' data-edge="C-0016;C-0018" data-kind="process" cx="1512" cy="816" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <circle data-role="junction" data-line='2"-RW-1107' data-edge="C-0014;C-0015;C-0016" data-kind="process" cx="1584" cy="516" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <circle data-role="junction" data-line='2"-RW-1107' data-edge="C-0020;C-0024" data-kind="process" cx="1728" cy="516" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <circle data-role="junction" data-line='2"-FW-1111' data-edge="C-0021;C-0025" data-kind="process" cx="1812" cy="516" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <circle data-role="junction" data-line='2"-FW-1111' data-edge="C-0026;C-0027" data-kind="process" cx="2028" cy="516" r="2" fill="#000000" stroke="#000000" stroke-width="0.5"/>
+ <polygon data-role="offsheet-flag" data-flag="A" data-end="a" data-mate="2" data-flag-role="src" data-line='2"-FW-1111' data-edge="C-0028" points="2336,528 2380,528 2396,516 2380,504 2336,504" fill="none" stroke="#000000" stroke-width="1"/>
+ <text data-role="offsheet-letter" data-flag="A" x="2358" y="519.6" font-family="DejaVu Sans" font-size="10" font-weight="bold" text-anchor="middle" fill="#000000">A</text>
+ <text data-role="offsheet-caption" data-flag="A" x="2396" y="498.58" font-family="DejaVu Sans" font-size="8" text-anchor="end" fill="#000000">filtered water</text>
+ <text data-role="offsheet-caption" data-flag="A" x="2396" y="537.26" font-family="DejaVu Sans" font-size="8" text-anchor="end" fill="#000000">to sheet 2</text>
+ <text data-role="tag" data-tag="BL-1101" x="408" y="535.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">BL-1101</text>
+ <text data-role="label" data-owner="BL-1101" x="408" y="545.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">Raw water</text>
+ <text data-role="tag" data-tag="V-1101" x="564" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1101</text>
+ <text data-role="tag" data-tag="TK-1101" x="760.5" y="500.08" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">TK-1101</text>
+ <text data-role="label" data-owner="TK-1101" x="760.5" y="510.08" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">Feed tank</text>
+ <text data-role="tag" data-tag="V-1102" x="876" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1102</text>
+ <text data-role="tag" data-tag="V-1103" x="1032" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1103</text>
+ <text data-role="tag" data-tag="P-1101" x="1188" y="549.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">P-1101</text>
+ <text data-role="label" data-owner="P-1101" x="1188" y="559.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">Feed pump A</text>
+ <text data-role="tag" data-tag="CK-1101" x="1332" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">CK-1101</text>
+ <text data-role="tag" data-tag="V-1104" x="1476" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1104</text>
+ <text data-role="tag" data-tag="V-1105" x="1032" y="832.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1105</text>
+ <text data-role="tag" data-tag="P-1102" x="1188" y="849.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">P-1102</text>
+ <text data-role="label" data-owner="P-1102" x="1188" y="859.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">Feed pump B</text>
+ <text data-role="tag" data-tag="CK-1102" x="1332" y="832.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">CK-1102</text>
+ <text data-role="tag" data-tag="V-1106" x="1476" y="832.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1106</text>
+ <text data-role="tag" data-tag="PSV-1101" x="1500.5" y="710.08" font-family="DejaVu Sans" font-size="8" text-anchor="end" fill="#000000">PSV-1101</text>
+ <text data-role="tag" data-tag="VENT-1101" x="1546.5" y="665.58" font-family="DejaVu Sans" font-size="8" text-anchor="end" fill="#000000">VENT-1101</text>
+ <text data-role="tag" data-tag="V-1107" x="1620" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1107</text>
+ <text data-role="tag" data-tag="F-1101" x="1764" y="561.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">F-1101</text>
+ <text data-role="label" data-owner="F-1101" x="1764" y="571.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">Cartridge filter A</text>
+ <text data-role="tag" data-tag="V-1108" x="1908" y="532.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1108</text>
+ <text data-role="tag" data-tag="V-1109" x="1620" y="988.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1109</text>
+ <text data-role="tag" data-tag="F-1102" x="1764" y="1017.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">F-1102</text>
+ <text data-role="label" data-owner="F-1102" x="1764" y="1027.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">Cartridge filter B</text>
+ <text data-role="tag" data-tag="V-1110" x="1908" y="988.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1110</text>
+ <text data-role="tag" data-tag="FE-1101" x="2052" y="539.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">FE-1101</text>
+ <text data-role="tag" data-tag="V-1111" x="876" y="988.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">V-1111</text>
+ <text data-role="tag" data-tag="BL-1102" x="1032" y="991.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">BL-1102</text>
+ <text data-role="label" data-owner="BL-1102" x="1032" y="1001.76" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">Drain to the site drain</text>
+ <text data-role="label" data-owner='2"-RW-1101' x="495" y="510.08" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">2"-RW-1101</text>
+ <text data-role="label" data-owner='2"-RW-1104' x="916" y="668.88" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">2"-RW-1104</text>
+ <text data-role="label" data-owner='1-1/2"-RW-1105' x="1404" y="510.08" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1-1/2"-RW-1105</text>
+ <text data-role="label" data-owner='1-1/2"-RW-1106' x="1404" y="810.08" font-family="DejaVu Sans" font-size="8" text-anchor="middle" fill="#000000">1-1/2"-RW-1106</text>
+ <text data-role="label" data-owner='2"-RW-1107' x="1588" y="746.88" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">2"-RW-1107</text>
+ <text data-role="label" data-owner='1"-RW-1109' x="1516" y="776.88" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">1"-RW-1109</text>
+ <text data-role="label" data-owner='1"-VT-1110' x="1527" y="690" font-family="DejaVu Sans" font-size="8" text-anchor="end" fill="#000000">1"-VT-1110</text>
+ <text data-role="label" data-owner='2"-FW-1111' x="2032" y="746.88" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">2"-FW-1111</text>
+ <text data-role="label" data-owner='1"-DR-1114' x="724" y="770.88" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">1"-DR-1114</text>
+</g>
+<g data-role="title-block">
+ <rect data-role="title-block" x="1836" y="1404" width="576" height="144" fill="none" stroke="#000000" stroke-width="1.2"/>
+ <polyline data-role="title-block" points="1836,1440 2412,1440" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <polyline data-role="title-block" points="1836,1476 2412,1476" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <polyline data-role="title-block" points="1836,1512 2412,1512" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <polyline data-role="title-block" points="2244,1404 2244,1440" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <polyline data-role="title-block" points="2244,1476 2244,1512" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <text data-role="title-block" x="1844" y="1427" font-family="DejaVu Sans" font-size="12" font-weight="bold" text-anchor="start" fill="#000000">Kenforma example</text>
+ <text data-role="title-block" x="2250" y="1415" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">DRAWING</text>
+ <text data-role="title-block" x="2250" y="1432" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">DEMO-0001</text>
+ <text data-role="title-block" x="1842" y="1451" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">PROJECT</text>
+ <text data-role="title-block" x="1842" y="1468" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">Demo utility and transfer skid</text>
+ <text data-role="title-block" x="1842" y="1487" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">SHEET TITLE</text>
+ <text data-role="title-block" x="1842" y="1504" font-family="DejaVu Sans" font-size="11" font-weight="bold" text-anchor="start" fill="#000000">Feed and filtration</text>
+ <text data-role="title-block" x="2250" y="1487" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">REVISION</text>
+ <text data-role="title-block" x="2250" y="1504" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">A (PROPOSED)</text>
+ <text data-role="title-block" x="1842" y="1523" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">DRAWN</text>
+ <text data-role="title-block" x="1842" y="1540" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">TBD</text>
+ <polyline data-role="title-block" points="1932,1512 1932,1548" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <text data-role="title-block" x="1938" y="1523" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">CHECKED</text>
+ <text data-role="title-block" x="1938" y="1540" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">TBD</text>
+ <polyline data-role="title-block" points="2028,1512 2028,1548" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <text data-role="title-block" x="2034" y="1523" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">APPROVED</text>
+ <text data-role="title-block" x="2034" y="1540" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">TBD</text>
+ <polyline data-role="title-block" points="2132,1512 2132,1548" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <text data-role="title-block" x="2138" y="1523" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">DATE</text>
+ <text data-role="title-block" x="2138" y="1540" font-family="DejaVu Sans" font-size="9" text-anchor="start" fill="#000000">TBD</text>
+ <polyline data-role="title-block" points="2228,1512 2228,1548" fill="none" stroke="#000000" stroke-width="0.6"/>
+ <text data-role="title-block" x="2234" y="1523" font-family="DejaVu Sans" font-size="8" text-anchor="start" fill="#000000">SHEET</text>
+ <text data-role="title-block" x="2234" y="1540" font-family="DejaVu Sans" font-size="10" font-weight="bold" text-anchor="start" fill="#000000">SHEET 1 OF 4</text>
+</g>
+</svg>

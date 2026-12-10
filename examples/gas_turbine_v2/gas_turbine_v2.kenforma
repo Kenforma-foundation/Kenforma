@@ -1,0 +1,27 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# ASSEMBLY:       gas_turbine_v2.kenforma
+# Description:    Modern Gas Turbine Engine v2 Showcase (60N nominal class).
+#                 Demonstrates @register_feature plugins (dome, scale,
+#                 fillet_setback, mid_surface), SE(3) cluster mate solver,
+#                 top-down HoleSeries, InContextGraph, and CylinderEnvelope.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════════════
+
+import sys
+from pathlib import Path
+
+_MOD_PATH = str(Path(__file__).with_name('turbine_v2.py').resolve())
+_MOD_KEY = 'kenforma_example_gas_turbine_v2:' + _MOD_PATH
+_MOD = sys.modules.get(_MOD_KEY)
+if _MOD is None:
+    import importlib.util
+
+    _SPEC = importlib.util.spec_from_file_location(_MOD_KEY, _MOD_PATH)
+    _MOD = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_MOD_KEY] = _MOD
+    _SPEC.loader.exec_module(_MOD)
+
+bundle = _MOD.build_gas_turbine_assembly('60N')
+assembly = bundle.assembly
+part = bundle.parts['turbine_rotor']

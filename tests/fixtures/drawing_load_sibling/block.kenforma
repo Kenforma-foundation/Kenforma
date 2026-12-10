@@ -1,0 +1,36 @@
+# Classification: UNCONTROLLED
+"""Tiny part that reads a sibling JSON via ``Path(__file__).parent``.
+
+``kenforma run`` injects ``__file__``. ``Drawing.load_part`` did not,
+so a ``.kendraw`` that loaded this file raised ``NameError``.
+"""
+
+import json
+from pathlib import Path
+
+from kenforma.color import ColorRegistry
+from kenforma.part import Material, Part
+from kenforma.units import UnitSystem, mm
+
+_dims = json.loads((Path(__file__).parent / 'dims.json').read_text())
+side = float(_dims['side']) * mm
+zero = 0.0 * mm
+
+part = Part(
+    name='sibling_block',
+    units=UnitSystem('mm', 'degree'),
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+)
+
+
+@part.sketch(part.XY_plane)
+def outline(sk):
+    sk.polyline(
+        [(zero, zero), (side, zero), (side, side), (zero, side)],
+        name='outline',
+    )
+    return sk
+
+
+part.extrude(outline, depth=side, name='Block')

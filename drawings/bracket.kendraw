@@ -1,0 +1,174 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        bracket.kendraw
+# Author:         Andrew Duggleby
+# Description:    Top view of the bracket with linear hole-spacing
+#                 dimensions + diametral callouts on the four holes.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/bracket.kendraw
+# Produces drawings/bracket.svg.
+#
+# History:
+#   D2 closeout — original 4-linear-dimensions version.
+#   D3 B4       — added DiametralDimension on each hole; the
+#                 linear-distance-on-cylinder-wall-centroid pattern
+#                 retires (semantically odd; the centroid of a
+#                 cylindrical wall is ambiguous). Inter-hole linear
+#                 dimensions remain — they're position dimensions
+#                 anchored on the bracket's top face, not on the
+#                 hole walls.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView,
+    LinearDimension, BilateralTol,
+)
+from kenforma.drawing.annotation import (
+    DiametralDimension,
+    SurfaceFinish,
+    SurfaceKind,
+)
+
+# ── Drawing setup ───────────────────────────────────────────
+d = Drawing(
+    sheet = Sheet.B(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Bracket — Mounting Plate',
+        drawing_number = 'VAS-0001-01',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 5, 16),
+        notes          = 'Aluminum, 0.25 in plate. 4 x ⌀.375 holes.',
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+# load_part computes the SHA-256 of bracket.kenforma and pins it
+# inline below. If the source changes, the first 'kenforma draw'
+# after the change emits a warning and rewrites the pin. Use
+# --no-update-pins to enforce strict release mode.
+part = d.load_part(
+    __file__,
+    '../examples/bracket.kenforma',
+)
+
+# ── Top view ────────────────────────────────────────────────
+# Bracket dimensions (from bracket.kenforma):
+#   width  =   6.0 in = 152.4 mm
+#   height =   4.0 in = 101.6 mm
+#   thick  =  0.25 in =   6.35 mm
+#   holes:    ⌀0.375 in (9.525 mm), 4 holes along the X axis
+# B-size sheet is 431.8 x 279.4 mm. Center the top view in the
+# upper portion so the title block has room in the lower-right.
+top = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = (216, 180),    # sheet mm, lower-left origin
+))
+
+# ── Dimensions ──────────────────────────────────────────────
+# References NamedFaces by their D1-assigned identifiers. Phase D3
+# Thread A1's attribute-based face binding makes these references
+# reliable: NamedFaces correspond to OCC faces geometrically.
+#
+# Hole NamedFaces (cylindrical walls):
+#   Cut1.wall                        at x = 19.05 mm (first hole)
+#   HolePattern.instance_1.Cut1.wall at x = 57.15 mm (second hole)
+#   HolePattern.instance_2.Cut1.wall at x = 95.25 mm (third hole)
+#   HolePattern.instance_3.Cut1.wall at x = 133.35 mm (fourth hole)
+#
+# Tolerance: +/-0.13 mm ~= +/-0.005 in.
+
+# Linear: pattern span (first to last hole). Anchored on the
+# bracket's top face centroid for each hole position — this is the
+# position-dimension pattern that survives the .wall-centroid
+# retirement, because the bracket's top face has a well-defined
+# centroid per-hole-instance via NamedFace's regional binding.
+# Both witnesses are the hole centrelines, extended to the
+# dimension line. The engine draws them; they are not a second
+# centreline annotation and they are not pulled off the hole.
+# The 2026-09-27 turn is 180° about the view centre (216, 180).
+d.annotate(LinearDimension(
+    from_     = top.endpoint(part.named_face('Cut1.wall'),                          at='centroid'),
+    to_       = top.endpoint(part.named_face('HolePattern.instance_3.Cut1.wall'),   at='centroid'),
+    pos       = (216, 98),
+    tolerance = BilateralTol(0.13),
+    centreline_witness = 'both',
+))
+
+# Linear: adjacent-hole spacing. Confirms pattern uniformity.
+# The value sits in the span (the text fits; arrowheads are not
+# reserved). The line is inboard of the pattern span so that value
+# is not on the border or on the longer dimension.
+d.annotate(LinearDimension(
+    from_     = top.endpoint(part.named_face('Cut1.wall'),                          at='centroid'),
+    to_       = top.endpoint(part.named_face('HolePattern.instance_1.Cut1.wall'),   at='centroid'),
+    pos       = (302, 115),
+    tolerance = BilateralTol(0.13),
+    centreline_witness = 'both',
+))
+
+# ── B4: Diametral dimensions on every hole ──────────────────
+# Y14.5 §1.7.5: when the same diameter applies to multiple identical
+# features, the convention is ONE leader pointing at a representative
+# hole, with count-prefixed text covering all instances. The autodim
+# pipeline (D4.2.b's diametral_rule) collapses the 4 identical holes
+# into one CylindricalFeature → one DiametralDimension with count=4
+# and the text rendering as '4× ⌀9.525 ±0.025'.
+#
+# Tolerance: +/-0.025 mm (~+/-0.001 in) — tighter than the position
+# tolerance because the hole-saw bit cuts to a precise size while
+# the bracket location can drift.
+
+# 4× ⌀9.525 mm — one callout for all four holes per Y14.5 §1.7.5.
+d.annotate(DiametralDimension(
+    circle    = top.circle(part.named_face('Cut1.wall')),
+    pos       = (337, 220),
+    tolerance = BilateralTol(0.025),
+    count     = 4,
+))
+
+# ── Previous hand-coded version (before D4.2.b autodim) ─────
+# Kept commented out for A/B comparison. The previous version
+# emitted 4 separate DiametralDimensions, one per hole instance,
+# with text positions staggered at x = 95, 175, 255, 335 (all
+# at y=220). This produced the "asterisk" pattern of crossing
+# leaders shown in the D4.3 review screenshot. The single-leader
+# count-prefix version above replaces it.
+#
+# d.annotate(DiametralDimension(
+#     circle    = top.circle(part.named_face('Cut1.wall')),
+#     pos       = (95, 220),
+#     tolerance = BilateralTol(0.025),
+# ))
+# for i, label_x in [(1, 175), (2, 255), (3, 335)]:
+#     d.annotate(DiametralDimension(
+#         circle    = top.circle(
+#             part.named_face(f'HolePattern.instance_{i}.Cut1.wall')
+#         ),
+#         pos       = (label_x, 220),
+#         tolerance = BilateralTol(0.025),
+#     ))
+
+
+# ── Surface texture ─────────────────────────────────────────
+# Y14.36M. The plate's face is machined, so material removal is
+# required and the symbol carries the bar: SurfaceKind.REMOVE.
+# The kind is the first thing a shop reads and there is no
+# default — NO_REMOVE on a face somebody then machines is scrap.
+#
+# 1.6 Ra is a normal milled finish. It sits in the crook of the
+# vee, which is where a bare roughness callout goes.
+d.annotate(SurfaceFinish(
+    kind       = SurfaceKind.REMOVE,
+    roughness  = '1.6',
+    applies_to = top.face(part.named_face('Boss1.top')),
+))
+
+# No pos: the default puts the symbol a short offset from the face's
+# attach point, so the leader is 14 mm. An explicit pos was tried at
+# (300, 250) and the leader ran diagonally across the whole plate —
+# the same failure the wing's span dimension had, and visible only in
+# a render.

@@ -1,0 +1,196 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        bracket_gdt.kendraw
+# Author:         Andrew Duggleby
+# Description:    The bracket with its Y14.5 reference frame and a
+#                 position tolerance on the four-hole pattern.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/bracket_gdt.kendraw
+# Produces drawings/bracket_gdt.svg.
+#
+# The sibling of bracket.kendraw, which dimensions the same part
+# without geometric tolerancing. Kept separate rather than folded in
+# so the two stay readable side by side: one shows what D2-D4 could
+# say about the bracket, this one shows what D5 adds.
+#
+# What this drawing is for
+# ------------------------
+# It is the worked example of the whole D5 chain, and every link is
+# load-bearing:
+#
+#   * The datums are declared on the PART, in bracket.kenforma, not
+#     here. Two drawings of one bracket must not be able to disagree
+#     about which face is datum A (design doc D5-3), so this file
+#     reads a table it did not write — and a symbol below that named
+#     the wrong face would be refused at render.
+#
+#   * The two flanks need the NamedEdge fallback. B and C go edge-on
+#     in a top view, so neither has projected polylines and neither
+#     would have resolved before D5.3. That is not an awkward choice
+#     of view — it is what two of a reference frame's three datums
+#     look like from above, which is why the fallback exists.
+#
+#   * Datum A is identified on the FRONT view, and that is the
+#     correction of 2026-09-08. It used to be identified on the top
+#     view too, where Boss1.bottom faces away from the camera and has
+#     no edge of its own: the fallback landed its triangle on the
+#     plate outline — the same drawn line datum C's triangle lands
+#     on, since C's flank is edge-on there. Two different datum
+#     features identified on one line, and a reader cannot tell which
+#     is which. Nothing was wrong with the resolver; the surface was
+#     being identified in a view that cannot show it. Y14.5 wants a
+#     planar datum feature on the edge view of its surface, and the
+#     front view is where Boss1.bottom is a line — the underside of
+#     the 6.35 mm plate. STATUS.md §4 item 21 left this open when it
+#     closed the anchor half in PR #195, calling it an authoring
+#     change rather than a resolver problem. It was.
+#
+#   * The position tolerance hangs beneath the diametral callout
+#     rather than carrying its own pos, so it moves when that
+#     dimension moves (Y14.5 form 1, design doc D5-2).
+#
+# History:
+#   D5.8 — first version, alongside D5.1-D5.5.
+#   2026-09-08 — front view added; datum A moved onto it.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView,
+    BilateralTol,
+)
+from kenforma.drawing.annotation import (
+    DatumFeatureSymbol,
+    DiametralDimension,
+    FeatureControlFrame,
+)
+# Characteristic, ToleranceZone, Modifier and DatumReference are gone
+# from this file along with the two frames that used to be built here.
+# The part declares both tolerances now, so this sheet names *which*
+# declaration to draw and where to put it, and no longer restates what
+# it says — which is the whole point of moving them.
+
+# ── Drawing setup ───────────────────────────────────────────
+d = Drawing(
+    sheet = Sheet.B(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Bracket — Mounting Plate, Geometric Tolerances',
+        drawing_number = 'VAS-0001-02',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 7),
+        notes          = 'Aluminum, 0.25 in plate. 4 x ⌀.375 holes. '
+                         'Datums A/B/C per part.',
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+# bracket.kenforma declares A = Boss1.bottom, B = Boss1.side_3,
+# C = Boss1.side_0 as the last thing it does, so the table is in
+# hand the moment the part loads.
+part = d.load_part(
+    __file__,
+    '../examples/bracket.kenforma',
+)
+
+# ── Top view ────────────────────────────────────────────────
+#   width  =   6.0 in = 152.4 mm
+#   height =   4.0 in = 101.6 mm
+#   thick  =  0.25 in =   6.35 mm
+# B-size sheet is 431.8 x 279.4 mm.
+top = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = (216, 175),    # sheet mm, lower-left origin
+))
+
+# ── Front view ──────────────────────────────────────────────
+# Third angle, so the front view sits below the top view, on the
+# same vertical centre — 152.4 wide by the plate's 6.35 thickness.
+# It carries one thing: the edge view of Boss1.bottom, which is the
+# only place on this sheet datum A can be identified without
+# pointing at a line that belongs to another face as well. Its own
+# outline is the two surfaces the plate has, one line each.
+# The view position is the bbox centre, not the part origin. The
+# top view therefore runs sheet y 124.2–225.8, and the title block
+# ends at y = 97. The 6.35 mm strip belongs in that gap: centre
+# y = 113 puts it on sheet y 109.8–116.2, clear of both, with room
+# under it for datum A's box and above it for datum C's leader.
+# At y = 78 the strip and datum A sat under the title block and A
+# was clipped.
+front = d.view(OrthographicView(
+    part       = part,
+    projection = 'front',
+    pos        = (216, 113),
+))
+
+# ── The reference frame ─────────────────────────────────────
+# One boxed letter per datum, each sitting on the face the part
+# declares for it. Placed clear of the view outline so the leaders
+# read; each anchors on its face and the triangle lands on the
+# projected feature wherever that turns out to be.
+#
+# A on the front view, B and C on the top — not a layout preference
+# but which view shows each surface as an edge. See the header.
+d.annotate(DatumFeatureSymbol(
+    datum      = 'A',
+    applies_to = front.face(part.named_face('Boss1.bottom')),
+    # Directly under the strip, on the same centre. The box is 6.5 mm
+    # and its x stays left of the title block (which starts at
+    # x = 246.8), so the letter is off that block. A box at the
+    # right, over the block, had only a millimetre of air.
+    pos        = (216, 99),
+))
+d.annotate(DatumFeatureSymbol(
+    datum      = 'B',
+    applies_to = top.face(part.named_face('Boss1.side_3')),
+    pos        = (102, 105),
+))
+d.annotate(DatumFeatureSymbol(
+    datum      = 'C',
+    applies_to = top.face(part.named_face('Boss1.side_0')),
+    # The front view now fills the centreline under the top view, so a
+    # box at (216, 95) sent its leader straight through that strip.
+    # Off to the left, the leader runs in the gap between the strip
+    # and the top view and still lands on side_0.
+    pos        = (78, 122),
+))
+
+# ── Size of the holes ───────────────────────────────────────
+# One leader for all four per Y14.5, as in bracket.kendraw.
+hole_dia = d.annotate(DiametralDimension(
+    circle    = top.circle(part.named_face('Cut1.wall')),
+    pos       = (322, 240),
+    tolerance = BilateralTol(0.025),
+    count     = 4,
+))
+
+# ── Position of the holes ───────────────────────────────────
+# Beneath the diametral callout it qualifies, with no pos of its
+# own, so the frame follows if that dimension is ever moved.
+#
+# Diametral zone at MMC: as the hole grows from its minimum, the
+# extra material is available as bonus tolerance on position. Datum
+# B also at MMC. This is the frame the design doc uses as its
+# worked example throughout D5:
+#
+#     |⌖|⌀0.100 Ⓜ|A|BⓂ|C|
+#
+# The zone and its datums now live on the part
+# (examples/bracket.kenforma), so this is a *view* of that
+# declaration rather than a second definition of it. Where it is
+# drawn — beneath the callout it qualifies — is still the sheet's.
+d.annotate(FeatureControlFrame.of(
+    part.named_face('Cut1.wall'),
+    applies_to = hole_dia,
+))
+
+# ── Flatness of the seating face ────────────────────────────
+# A form tolerance, so no datums: flatness constrains datum feature
+# A against itself. By leader to the surface (Y14.5 form 2).
+d.annotate(FeatureControlFrame.of(
+    part.named_face('Boss1.top'),
+    applies_to = top.face(part.named_face('Boss1.top')),
+    pos        = (92, 235),
+))

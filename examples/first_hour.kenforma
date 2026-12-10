@@ -1,0 +1,108 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           first_hour.kenforma
+# Description:    Hour-path teaching part (Decision 4′ 0.1).
+#                 Seat 5 bet #1: sample → sketch on a named
+#                 face → extrude → real Union → drawing on
+#                 the same face name.
+#
+#                 Feature tree:
+#                   1. sketch   40 × 40 pad on XY
+#                   2. extrude  Pad  (creates Pad.top)
+#                   3. sketch   20 × 20 boss on Pad.top
+#                              via plane_from_face — no
+#                              plane equation
+#                   4. extrude  Boss (sits on the pad)
+#                   5. union    Pad ∪ Boss  (real solid)
+#
+#                 Named-face continuity:
+#                   Pad.top is the sketch plane and a
+#                   drawing dimension (thickness to
+#                   Pad.bottom). Shop-sheet □ stays on
+#                   Pad.side_0 → Pad.side_2.
+#
+#                 The boss sits on Pad.top and shares no
+#                 volume with the pad. difference(Pad, Boss)
+#                 removes no material: the volume stays the
+#                 pad's (the cut only splits Pad.top).
+#                 intersection(Pad, Boss) is refused (no
+#                 solid volume). This file ships the union.
+#                 smooth_union still refuses.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+from kenforma.geometry.dimension import DimensionKind
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+PAD    = 40.0 * mm
+HALF   = 10.0 * mm   # half the 20 mm boss; Pad.top UV origin is the face centre
+PAD_T  =  8.0 * mm
+BOSS_T = 16.0 * mm   # on Pad.top → the union is 24 mm tall
+ZERO   =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'first_hour',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 176.0,
+    part_number = 'KF-1HR-0001',
+    description = 'HOUR PATH, PAD ∪ BOSS ON PAD.TOP, 6061-T6',
+)
+
+# ── Step 1 — pad on XY, extruded +Z (the sample solid) ─────
+@part.sketch(part.XY_plane)
+def pad_profile(sk):
+    sk.polyline([
+        (ZERO, ZERO),
+        (PAD,  ZERO),
+        (PAD,  PAD),
+        (ZERO, PAD),
+    ], name='pad_outline')
+    return sk
+
+Pad = part.extrude(pad_profile, depth=PAD_T, name='Pad')
+
+# ── Step 2 — boss on the named face, no plane equation ─────
+@part.sketch(part.plane_from_face('Pad.top'))
+def boss_profile(sk):
+    sk.polyline([
+        (-HALF, -HALF),
+        ( HALF, -HALF),
+        ( HALF,  HALF),
+        (-HALF,  HALF),
+    ], name='boss_outline')
+    return sk
+
+Boss = part.extrude(boss_profile, depth=BOSS_T, name='Boss')
+
+# ── Step 3 — real Union (U of U/D/I) ───────────────────────
+# difference(Pad, Boss) removes no material: the volume
+# stays the pad's (the cut only splits Pad.top).
+# intersection(Pad, Boss) is refused (no solid volume).
+# This file ships the union so F5 shows one solid.
+Joined = part.union(Pad, Boss, name='Joined')
+
+# ── Shop-sheet □ — square size of the pad ──────────────────
+# side_0 is the Y = 0 flank (first polyline edge); side_2
+# is the opposite Y = 40 flank. The sheet consumes this
+# declaration; LinearDimension gained no square= field.
+part.named_face('Pad.side_0').dimension(
+    DimensionKind.LINEAR, PAD, to='Pad.side_2',
+    square=True,
+)
+
+# ── Same noun as the sketch plane ──────────────────────────
+# Thickness Pad.top → Pad.bottom. The teaching sheet binds
+# a LinearDimension to these two names.
+part.named_face('Pad.top').dimension(
+    DimensionKind.LINEAR, PAD_T, to='Pad.bottom',
+)

@@ -1,0 +1,164 @@
+{
+  "id": "rib_gusset_plate_cadena",
+  "task": "Base plate with raised stiffening web and 1.5 mm blend fillet.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "base_sk",
+        "kind": "polyline",
+        "name": "base",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            70,
+            0
+          ],
+          [
+            70,
+            50
+          ],
+          [
+            0,
+            50
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "base_sk",
+        "depth": 8,
+        "name": "BasePlate",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "no_web_sk",
+        "depth": 25,
+        "name": "Web",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "web_sk",
+        "kind": "polyline",
+        "name": "web",
+        "unit": "mm",
+        "points": [
+          [
+            10,
+            22
+          ],
+          [
+            60,
+            22
+          ],
+          [
+            60,
+            28
+          ],
+          [
+            10,
+            28
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "web_sk",
+        "depth": 25,
+        "name": "Web",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "Web.top",
+        "radius": 1.5,
+        "name": "WebBlend",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "fillet"
+    ],
+    "feature_names": [
+      "base_sk",
+      "BasePlate",
+      "web_sk",
+      "Web",
+      "WebBlend"
+    ],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "BasePlate.top",
+      "Web.top"
+    ]
+  }
+}

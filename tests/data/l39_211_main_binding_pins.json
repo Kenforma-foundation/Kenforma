@@ -1,0 +1,2786 @@
+{
+  "bracket": {
+    "names": [
+      "Boss1.bottom",
+      "Boss1.side_0",
+      "Boss1.side_1",
+      "Boss1.side_2",
+      "Boss1.side_3",
+      "Boss1.top",
+      "Cut1.wall",
+      "HolePattern.instance_1.Cut1.wall",
+      "HolePattern.instance_2.Cut1.wall",
+      "HolePattern.instance_3.Cut1.wall"
+    ],
+    "rows": [
+      {
+        "id": "Boss1.bottom",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss1.side_0",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss1.side_1",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss1.side_2",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss1.side_3",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss1.top",
+        "kind": "plane"
+      },
+      {
+        "id": "Cut1.wall",
+        "kind": "cylinder",
+        "radius": 4.7625
+      },
+      {
+        "id": "HolePattern.instance_1.Cut1.wall",
+        "kind": "cylinder",
+        "radius": 4.7625
+      },
+      {
+        "id": "HolePattern.instance_2.Cut1.wall",
+        "kind": "cylinder",
+        "radius": 4.7625
+      },
+      {
+        "id": "HolePattern.instance_3.Cut1.wall",
+        "kind": "cylinder",
+        "radius": 4.7625
+      }
+    ]
+  },
+  "coffee_mug": {
+    "names": [
+      "FingerHole.bottom",
+      "FingerHole.wall",
+      "Handle.side_0",
+      "Handle.side_1",
+      "Handle.side_2",
+      "Handle.side_3",
+      "Handle.top",
+      "MugBody.lateral",
+      "MugBody.lateral_0",
+      "MugBody.lateral_1",
+      "MugBody.lateral_2",
+      "MugBore.lateral",
+      "MugBore.lateral_0",
+      "MugBore.lateral_1",
+      "MugBore.lateral_2"
+    ],
+    "rows": [
+      {
+        "id": "FingerHole.bottom",
+        "kind": "nonexistent"
+      },
+      {
+        "id": "FingerHole.wall",
+        "kind": "cylinder",
+        "radius": 8.255
+      },
+      {
+        "id": "Handle.side_0",
+        "kind": "plane"
+      },
+      {
+        "id": "Handle.side_1",
+        "kind": "plane"
+      },
+      {
+        "id": "Handle.side_2",
+        "kind": "plane"
+      },
+      {
+        "id": "Handle.side_3",
+        "kind": "plane"
+      },
+      {
+        "id": "Handle.top",
+        "kind": "plane"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -609.6
+        ],
+        "half_angle": 0.062419,
+        "id": "MugBody.lateral",
+        "kind": "cone"
+      },
+      {
+        "id": "MugBody.lateral_0",
+        "kind": "plane",
+        "outer_radius": 38.1
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -609.6
+        ],
+        "half_angle": 0.062419,
+        "id": "MugBody.lateral_1",
+        "kind": "cone"
+      },
+      {
+        "id": "MugBody.lateral_2",
+        "kind": "plane",
+        "outer_radius": 44.45
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -547.116
+        ],
+        "half_angle": 0.059454,
+        "id": "MugBore.lateral",
+        "kind": "cone"
+      },
+      {
+        "id": "MugBore.lateral_0",
+        "kind": "plane",
+        "outer_radius": 33.02
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -547.116
+        ],
+        "half_angle": 0.059454,
+        "id": "MugBore.lateral_1",
+        "kind": "cone"
+      },
+      {
+        "id": "MugBore.lateral_2",
+        "kind": "plane",
+        "outer_radius": 39.37
+      }
+    ]
+  },
+  "filleted_block": {
+    "names": [
+      "Block.bottom",
+      "Block.side_0",
+      "Block.side_1",
+      "Block.side_2",
+      "Block.side_3",
+      "Block.top",
+      "Block.top.side_0.fillet",
+      "Block.top.side_1.fillet",
+      "Block.top.side_2.fillet",
+      "Block.top.side_3.fillet"
+    ],
+    "rows": [
+      {
+        "id": "Block.bottom",
+        "kind": "plane"
+      },
+      {
+        "id": "Block.side_0",
+        "kind": "plane"
+      },
+      {
+        "id": "Block.side_1",
+        "kind": "plane"
+      },
+      {
+        "id": "Block.side_2",
+        "kind": "plane"
+      },
+      {
+        "id": "Block.side_3",
+        "kind": "plane"
+      },
+      {
+        "id": "Block.top",
+        "kind": "plane"
+      },
+      {
+        "id": "Block.top.side_0.fillet",
+        "kind": "cylinder",
+        "radius": 3.0
+      },
+      {
+        "id": "Block.top.side_1.fillet",
+        "kind": "cylinder",
+        "radius": 3.0
+      },
+      {
+        "id": "Block.top.side_2.fillet",
+        "kind": "cylinder",
+        "radius": 3.0
+      },
+      {
+        "id": "Block.top.side_3.fillet",
+        "kind": "cylinder",
+        "radius": 3.0
+      }
+    ]
+  },
+  "first_hour": {
+    "names": [
+      "Boss.side_0",
+      "Boss.side_1",
+      "Boss.side_2",
+      "Boss.side_3",
+      "Boss.top",
+      "Pad.bottom",
+      "Pad.side_0",
+      "Pad.side_1",
+      "Pad.side_2",
+      "Pad.side_3",
+      "Pad.top"
+    ],
+    "rows": [
+      {
+        "id": "Boss.side_0",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss.side_1",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss.side_2",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss.side_3",
+        "kind": "plane"
+      },
+      {
+        "id": "Boss.top",
+        "kind": "plane"
+      },
+      {
+        "id": "Pad.bottom",
+        "kind": "plane"
+      },
+      {
+        "id": "Pad.side_0",
+        "kind": "plane"
+      },
+      {
+        "id": "Pad.side_1",
+        "kind": "plane"
+      },
+      {
+        "id": "Pad.side_2",
+        "kind": "plane"
+      },
+      {
+        "id": "Pad.side_3",
+        "kind": "plane"
+      },
+      {
+        "id": "Pad.top",
+        "kind": "plane"
+      }
+    ]
+  },
+  "micro_turbojet_compressor": {
+    "names": [
+      "Blade.end",
+      "Blade.lateral",
+      "Blade.start",
+      "Blades.instance_1.Blade.end",
+      "Blades.instance_1.Blade.lateral",
+      "Blades.instance_1.Blade.start",
+      "Blades.instance_10.Blade.end",
+      "Blades.instance_10.Blade.lateral",
+      "Blades.instance_10.Blade.start",
+      "Blades.instance_11.Blade.end",
+      "Blades.instance_11.Blade.lateral",
+      "Blades.instance_11.Blade.start",
+      "Blades.instance_2.Blade.end",
+      "Blades.instance_2.Blade.lateral",
+      "Blades.instance_2.Blade.start",
+      "Blades.instance_3.Blade.end",
+      "Blades.instance_3.Blade.lateral",
+      "Blades.instance_3.Blade.start",
+      "Blades.instance_4.Blade.end",
+      "Blades.instance_4.Blade.lateral",
+      "Blades.instance_4.Blade.start",
+      "Blades.instance_5.Blade.end",
+      "Blades.instance_5.Blade.lateral",
+      "Blades.instance_5.Blade.start",
+      "Blades.instance_6.Blade.end",
+      "Blades.instance_6.Blade.lateral",
+      "Blades.instance_6.Blade.start",
+      "Blades.instance_7.Blade.end",
+      "Blades.instance_7.Blade.lateral",
+      "Blades.instance_7.Blade.start",
+      "Blades.instance_8.Blade.end",
+      "Blades.instance_8.Blade.lateral",
+      "Blades.instance_8.Blade.start",
+      "Blades.instance_9.Blade.end",
+      "Blades.instance_9.Blade.lateral",
+      "Blades.instance_9.Blade.start",
+      "Hub.lateral",
+      "Hub.lateral_0",
+      "Hub.lateral_1",
+      "Hub.lateral_2",
+      "Hub.lateral_3",
+      "Hub.lateral_4",
+      "Hub.lateral_5",
+      "Hub.lateral_6",
+      "Index.bottom",
+      "Index.wall"
+    ],
+    "rows": [
+      {
+        "id": "Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_1.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_1.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_1.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_10.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_10.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_10.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_11.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_11.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_11.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_2.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_2.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_2.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_3.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_3.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_3.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_4.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_4.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_4.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_5.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_5.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_5.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_6.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_6.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_6.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_7.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_7.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_7.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_8.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_8.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_8.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_9.Blade.end",
+        "kind": "plane"
+      },
+      {
+        "id": "Blades.instance_9.Blade.lateral",
+        "kind": "unknown"
+      },
+      {
+        "id": "Blades.instance_9.Blade.start",
+        "kind": "plane"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          54.0
+        ],
+        "half_angle": -0.321751,
+        "id": "Hub.lateral",
+        "kind": "cone"
+      },
+      {
+        "id": "Hub.lateral_0",
+        "kind": "plane",
+        "outer_radius": 11.0
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -11.0
+        ],
+        "half_angle": 0.785398,
+        "id": "Hub.lateral_1",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -18.0
+        ],
+        "half_angle": 0.588003,
+        "id": "Hub.lateral_2",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          54.0
+        ],
+        "half_angle": -0.321751,
+        "id": "Hub.lateral_3",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          24.0
+        ],
+        "half_angle": -0.785398,
+        "id": "Hub.lateral_4",
+        "kind": "cone"
+      },
+      {
+        "id": "Hub.lateral_5",
+        "kind": "plane",
+        "outer_radius": 12.0
+      },
+      {
+        "id": "Hub.lateral_6",
+        "kind": "cylinder",
+        "radius": 4.2
+      },
+      {
+        "id": "Index.bottom",
+        "kind": "plane"
+      },
+      {
+        "id": "Index.wall",
+        "kind": "cylinder",
+        "radius": 0.7
+      }
+    ]
+  },
+  "nozzle": {
+    "names": [
+      "NozzleBody.lateral",
+      "NozzleBody.lateral_0",
+      "NozzleBody.lateral_1",
+      "NozzleBody.lateral_10",
+      "NozzleBody.lateral_100",
+      "NozzleBody.lateral_101",
+      "NozzleBody.lateral_102",
+      "NozzleBody.lateral_103",
+      "NozzleBody.lateral_104",
+      "NozzleBody.lateral_105",
+      "NozzleBody.lateral_106",
+      "NozzleBody.lateral_107",
+      "NozzleBody.lateral_108",
+      "NozzleBody.lateral_109",
+      "NozzleBody.lateral_11",
+      "NozzleBody.lateral_110",
+      "NozzleBody.lateral_111",
+      "NozzleBody.lateral_112",
+      "NozzleBody.lateral_113",
+      "NozzleBody.lateral_114",
+      "NozzleBody.lateral_115",
+      "NozzleBody.lateral_116",
+      "NozzleBody.lateral_117",
+      "NozzleBody.lateral_118",
+      "NozzleBody.lateral_119",
+      "NozzleBody.lateral_12",
+      "NozzleBody.lateral_120",
+      "NozzleBody.lateral_121",
+      "NozzleBody.lateral_122",
+      "NozzleBody.lateral_123",
+      "NozzleBody.lateral_124",
+      "NozzleBody.lateral_125",
+      "NozzleBody.lateral_126",
+      "NozzleBody.lateral_127",
+      "NozzleBody.lateral_128",
+      "NozzleBody.lateral_129",
+      "NozzleBody.lateral_13",
+      "NozzleBody.lateral_14",
+      "NozzleBody.lateral_15",
+      "NozzleBody.lateral_16",
+      "NozzleBody.lateral_17",
+      "NozzleBody.lateral_18",
+      "NozzleBody.lateral_19",
+      "NozzleBody.lateral_2",
+      "NozzleBody.lateral_20",
+      "NozzleBody.lateral_21",
+      "NozzleBody.lateral_22",
+      "NozzleBody.lateral_23",
+      "NozzleBody.lateral_24",
+      "NozzleBody.lateral_25",
+      "NozzleBody.lateral_26",
+      "NozzleBody.lateral_27",
+      "NozzleBody.lateral_28",
+      "NozzleBody.lateral_29",
+      "NozzleBody.lateral_3",
+      "NozzleBody.lateral_30",
+      "NozzleBody.lateral_31",
+      "NozzleBody.lateral_32",
+      "NozzleBody.lateral_33",
+      "NozzleBody.lateral_34",
+      "NozzleBody.lateral_35",
+      "NozzleBody.lateral_36",
+      "NozzleBody.lateral_37",
+      "NozzleBody.lateral_38",
+      "NozzleBody.lateral_39",
+      "NozzleBody.lateral_4",
+      "NozzleBody.lateral_40",
+      "NozzleBody.lateral_41",
+      "NozzleBody.lateral_42",
+      "NozzleBody.lateral_43",
+      "NozzleBody.lateral_44",
+      "NozzleBody.lateral_45",
+      "NozzleBody.lateral_46",
+      "NozzleBody.lateral_47",
+      "NozzleBody.lateral_48",
+      "NozzleBody.lateral_49",
+      "NozzleBody.lateral_5",
+      "NozzleBody.lateral_50",
+      "NozzleBody.lateral_51",
+      "NozzleBody.lateral_52",
+      "NozzleBody.lateral_53",
+      "NozzleBody.lateral_54",
+      "NozzleBody.lateral_55",
+      "NozzleBody.lateral_56",
+      "NozzleBody.lateral_57",
+      "NozzleBody.lateral_58",
+      "NozzleBody.lateral_59",
+      "NozzleBody.lateral_6",
+      "NozzleBody.lateral_60",
+      "NozzleBody.lateral_61",
+      "NozzleBody.lateral_62",
+      "NozzleBody.lateral_63",
+      "NozzleBody.lateral_64",
+      "NozzleBody.lateral_65",
+      "NozzleBody.lateral_66",
+      "NozzleBody.lateral_67",
+      "NozzleBody.lateral_68",
+      "NozzleBody.lateral_69",
+      "NozzleBody.lateral_7",
+      "NozzleBody.lateral_70",
+      "NozzleBody.lateral_71",
+      "NozzleBody.lateral_72",
+      "NozzleBody.lateral_73",
+      "NozzleBody.lateral_74",
+      "NozzleBody.lateral_75",
+      "NozzleBody.lateral_76",
+      "NozzleBody.lateral_77",
+      "NozzleBody.lateral_78",
+      "NozzleBody.lateral_79",
+      "NozzleBody.lateral_8",
+      "NozzleBody.lateral_80",
+      "NozzleBody.lateral_81",
+      "NozzleBody.lateral_82",
+      "NozzleBody.lateral_83",
+      "NozzleBody.lateral_84",
+      "NozzleBody.lateral_85",
+      "NozzleBody.lateral_86",
+      "NozzleBody.lateral_87",
+      "NozzleBody.lateral_88",
+      "NozzleBody.lateral_89",
+      "NozzleBody.lateral_9",
+      "NozzleBody.lateral_90",
+      "NozzleBody.lateral_91",
+      "NozzleBody.lateral_92",
+      "NozzleBody.lateral_93",
+      "NozzleBody.lateral_94",
+      "NozzleBody.lateral_95",
+      "NozzleBody.lateral_96",
+      "NozzleBody.lateral_97",
+      "NozzleBody.lateral_98",
+      "NozzleBody.lateral_99"
+    ],
+    "rows": [
+      {
+        "id": "NozzleBody.lateral",
+        "kind": "plane",
+        "outer_radius": 82.55
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -13.304762
+        ],
+        "half_angle": -0.91972,
+        "id": "NozzleBody.lateral_0",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -11.320697
+        ],
+        "half_angle": -0.904104,
+        "id": "NozzleBody.lateral_1",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          9.857267
+        ],
+        "half_angle": -0.730508,
+        "id": "NozzleBody.lateral_10",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          170.089286
+        ],
+        "half_angle": -0.144812,
+        "id": "NozzleBody.lateral_100",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          130.175
+        ],
+        "half_angle": -0.185348,
+        "id": "NozzleBody.lateral_101",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          104.342045
+        ],
+        "half_angle": -0.225277,
+        "id": "NozzleBody.lateral_102",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          86.091346
+        ],
+        "half_angle": -0.264488,
+        "id": "NozzleBody.lateral_103",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          72.39
+        ],
+        "half_angle": -0.302885,
+        "id": "NozzleBody.lateral_104",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          61.632353
+        ],
+        "half_angle": -0.340382,
+        "id": "NozzleBody.lateral_105",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          52.888816
+        ],
+        "half_angle": -0.376909,
+        "id": "NozzleBody.lateral_106",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          45.583929
+        ],
+        "half_angle": -0.41241,
+        "id": "NozzleBody.lateral_107",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          39.342391
+        ],
+        "half_angle": -0.446842,
+        "id": "NozzleBody.lateral_108",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          33.909
+        ],
+        "half_angle": -0.480175,
+        "id": "NozzleBody.lateral_109",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          12.777439
+        ],
+        "half_angle": -0.706908,
+        "id": "NozzleBody.lateral_11",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          29.104167
+        ],
+        "half_angle": -0.512389,
+        "id": "NozzleBody.lateral_110",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          24.797845
+        ],
+        "half_angle": -0.543478,
+        "id": "NozzleBody.lateral_111",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          20.893548
+        ],
+        "half_angle": -0.573441,
+        "id": "NozzleBody.lateral_112",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          17.318182
+        ],
+        "half_angle": -0.602287,
+        "id": "NozzleBody.lateral_113",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          14.015357
+        ],
+        "half_angle": -0.630034,
+        "id": "NozzleBody.lateral_114",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          10.940878
+        ],
+        "half_angle": -0.656702,
+        "id": "NozzleBody.lateral_115",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          8.059615
+        ],
+        "half_angle": -0.682317,
+        "id": "NozzleBody.lateral_116",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          5.343293
+        ],
+        "half_angle": -0.706908,
+        "id": "NozzleBody.lateral_117",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          2.768895
+        ],
+        "half_angle": -0.730508,
+        "id": "NozzleBody.lateral_118",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          0.3175
+        ],
+        "half_angle": -0.753151,
+        "id": "NozzleBody.lateral_119",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          15.875
+        ],
+        "half_angle": -0.682317,
+        "id": "NozzleBody.lateral_12",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -2.026596
+        ],
+        "half_angle": -0.774872,
+        "id": "NozzleBody.lateral_120",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -4.276531
+        ],
+        "half_angle": -0.795707,
+        "id": "NozzleBody.lateral_121",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -6.443382
+        ],
+        "half_angle": -0.815692,
+        "id": "NozzleBody.lateral_122",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -8.536557
+        ],
+        "half_angle": -0.834863,
+        "id": "NozzleBody.lateral_123",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -10.564091
+        ],
+        "half_angle": -0.853255,
+        "id": "NozzleBody.lateral_124",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -12.532895
+        ],
+        "half_angle": -0.870903,
+        "id": "NozzleBody.lateral_125",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -14.448941
+        ],
+        "half_angle": -0.887842,
+        "id": "NozzleBody.lateral_126",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -16.317418
+        ],
+        "half_angle": -0.904104,
+        "id": "NozzleBody.lateral_127",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -18.142857
+        ],
+        "half_angle": -0.91972,
+        "id": "NozzleBody.lateral_128",
+        "kind": "cone"
+      },
+      {
+        "id": "NozzleBody.lateral_129",
+        "kind": "plane",
+        "outer_radius": 82.55
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          19.178716
+        ],
+        "half_angle": -0.656702,
+        "id": "NozzleBody.lateral_13",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          22.723929
+        ],
+        "half_angle": -0.630034,
+        "id": "NozzleBody.lateral_14",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          26.554545
+        ],
+        "half_angle": -0.602287,
+        "id": "NozzleBody.lateral_15",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          30.725806
+        ],
+        "half_angle": -0.573441,
+        "id": "NozzleBody.lateral_16",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          35.30819
+        ],
+        "half_angle": -0.543478,
+        "id": "NozzleBody.lateral_17",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          40.393056
+        ],
+        "half_angle": -0.512389,
+        "id": "NozzleBody.lateral_18",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          46.101
+        ],
+        "half_angle": -0.480175,
+        "id": "NozzleBody.lateral_19",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -9.282839
+        ],
+        "half_angle": -0.887842,
+        "id": "NozzleBody.lateral_2",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          52.594565
+        ],
+        "half_angle": -0.446842,
+        "id": "NozzleBody.lateral_20",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          60.098214
+        ],
+        "half_angle": -0.41241,
+        "id": "NozzleBody.lateral_21",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          68.930921
+        ],
+        "half_angle": -0.376909,
+        "id": "NozzleBody.lateral_22",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          79.561765
+        ],
+        "half_angle": -0.340382,
+        "id": "NozzleBody.lateral_23",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          92.71
+        ],
+        "half_angle": -0.302885,
+        "id": "NozzleBody.lateral_24",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          109.5375
+        ],
+        "half_angle": -0.264488,
+        "id": "NozzleBody.lateral_25",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          132.051136
+        ],
+        "half_angle": -0.225277,
+        "id": "NozzleBody.lateral_26",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          164.041667
+        ],
+        "half_angle": -0.185348,
+        "id": "NozzleBody.lateral_27",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          213.632143
+        ],
+        "half_angle": -0.144812,
+        "id": "NozzleBody.lateral_28",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          301.9425
+        ],
+        "half_angle": -0.103792,
+        "id": "NozzleBody.lateral_29",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -7.185526
+        ],
+        "half_angle": -0.870903,
+        "id": "NozzleBody.lateral_3",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          506.4125
+        ],
+        "half_angle": -0.062419,
+        "id": "NozzleBody.lateral_30",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          1524.0
+        ],
+        "half_angle": -0.02083,
+        "id": "NozzleBody.lateral_31",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -4445.35081
+        ],
+        "half_angle": 0.007142,
+        "id": "NozzleBody.lateral_32",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -1477.55027
+        ],
+        "half_angle": 0.021424,
+        "id": "NozzleBody.lateral_33",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -881.450162
+        ],
+        "half_angle": 0.035696,
+        "id": "NozzleBody.lateral_34",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -624.164401
+        ],
+        "half_angle": 0.049954,
+        "id": "NozzleBody.lateral_35",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -479.816757
+        ],
+        "half_angle": 0.064192,
+        "id": "NozzleBody.lateral_36",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -386.804619
+        ],
+        "half_angle": 0.078404,
+        "id": "NozzleBody.lateral_37",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -321.434678
+        ],
+        "half_angle": 0.092584,
+        "id": "NozzleBody.lateral_38",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -272.650054
+        ],
+        "half_angle": 0.106727,
+        "id": "NozzleBody.lateral_39",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -5.022273
+        ],
+        "half_angle": -0.853255,
+        "id": "NozzleBody.lateral_4",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -234.597106
+        ],
+        "half_angle": 0.120828,
+        "id": "NozzleBody.lateral_40",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -203.886885
+        ],
+        "half_angle": 0.13488,
+        "id": "NozzleBody.lateral_41",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -178.421467
+        ],
+        "half_angle": 0.148878,
+        "id": "NozzleBody.lateral_42",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -156.832644
+        ],
+        "half_angle": 0.162819,
+        "id": "NozzleBody.lateral_43",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -138.190032
+        ],
+        "half_angle": 0.176695,
+        "id": "NozzleBody.lateral_44",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -121.838919
+        ],
+        "half_angle": 0.190503,
+        "id": "NozzleBody.lateral_45",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -107.3052
+        ],
+        "half_angle": 0.204238,
+        "id": "NozzleBody.lateral_46",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -94.237123
+        ],
+        "half_angle": 0.217896,
+        "id": "NozzleBody.lateral_47",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -82.368206
+        ],
+        "half_angle": 0.231471,
+        "id": "NozzleBody.lateral_48",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -71.49288
+        ],
+        "half_angle": 0.24496,
+        "id": "NozzleBody.lateral_49",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -2.785613
+        ],
+        "half_angle": -0.834863,
+        "id": "NozzleBody.lateral_5",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -61.450022
+        ],
+        "half_angle": 0.258359,
+        "id": "NozzleBody.lateral_50",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -52.111559
+        ],
+        "half_angle": 0.271663,
+        "id": "NozzleBody.lateral_51",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -43.37441
+        ],
+        "half_angle": 0.28487,
+        "id": "NozzleBody.lateral_52",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -35.15467
+        ],
+        "half_angle": 0.297975,
+        "id": "NozzleBody.lateral_53",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -27.383351
+        ],
+        "half_angle": 0.310975,
+        "id": "NozzleBody.lateral_54",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -20.003209
+        ],
+        "half_angle": 0.323868,
+        "id": "NozzleBody.lateral_55",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -12.966343
+        ],
+        "half_angle": 0.33665,
+        "id": "NozzleBody.lateral_56",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -6.232369
+        ],
+        "half_angle": 0.349319,
+        "id": "NozzleBody.lateral_57",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          0.233004
+        ],
+        "half_angle": 0.361872,
+        "id": "NozzleBody.lateral_58",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          6.459076
+        ],
+        "half_angle": 0.374307,
+        "id": "NozzleBody.lateral_59",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -0.466912
+        ],
+        "half_angle": -0.815692,
+        "id": "NozzleBody.lateral_6",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          12.471038
+        ],
+        "half_angle": 0.386621,
+        "id": "NozzleBody.lateral_60",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          18.290664
+        ],
+        "half_angle": 0.398813,
+        "id": "NozzleBody.lateral_61",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          23.936872
+        ],
+        "half_angle": 0.410882,
+        "id": "NozzleBody.lateral_62",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          29.426178
+        ],
+        "half_angle": 0.422824,
+        "id": "NozzleBody.lateral_63",
+        "kind": "cone"
+      },
+      {
+        "id": "NozzleBody.lateral_64",
+        "kind": "plane",
+        "outer_radius": 78.192049
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          43.538402
+        ],
+        "half_angle": 0.422824,
+        "id": "NozzleBody.lateral_65",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          38.511793
+        ],
+        "half_angle": 0.410882,
+        "id": "NozzleBody.lateral_66",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          33.35965
+        ],
+        "half_angle": 0.398813,
+        "id": "NozzleBody.lateral_67",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          28.068761
+        ],
+        "half_angle": 0.386621,
+        "id": "NozzleBody.lateral_68",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          22.623988
+        ],
+        "half_angle": 0.374307,
+        "id": "NozzleBody.lateral_69",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          1.943878
+        ],
+        "half_angle": -0.795707,
+        "id": "NozzleBody.lateral_7",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          17.007912
+        ],
+        "half_angle": 0.361872,
+        "id": "NozzleBody.lateral_70",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          11.200379
+        ],
+        "half_angle": 0.349319,
+        "id": "NozzleBody.lateral_71",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          5.177946
+        ],
+        "half_angle": 0.33665,
+        "id": "NozzleBody.lateral_72",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -1.086822
+        ],
+        "half_angle": 0.323868,
+        "id": "NozzleBody.lateral_73",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -7.626237
+        ],
+        "half_angle": 0.310975,
+        "id": "NozzleBody.lateral_74",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -14.47862
+        ],
+        "half_angle": 0.297975,
+        "id": "NozzleBody.lateral_75",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -21.689772
+        ],
+        "half_angle": 0.28487,
+        "id": "NozzleBody.lateral_76",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -29.314888
+        ],
+        "half_angle": 0.271663,
+        "id": "NozzleBody.lateral_77",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -37.421099
+        ],
+        "half_angle": 0.258359,
+        "id": "NozzleBody.lateral_78",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -46.090876
+        ],
+        "half_angle": 0.24496,
+        "id": "NozzleBody.lateral_79",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          4.458511
+        ],
+        "half_angle": -0.774872,
+        "id": "NozzleBody.lateral_8",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -55.426686
+        ],
+        "half_angle": 0.231471,
+        "id": "NozzleBody.lateral_80",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -65.55744
+        ],
+        "half_angle": 0.217896,
+        "id": "NozzleBody.lateral_81",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -76.647609
+        ],
+        "half_angle": 0.204238,
+        "id": "NozzleBody.lateral_82",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -88.910394
+        ],
+        "half_angle": 0.190503,
+        "id": "NozzleBody.lateral_83",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -102.627226
+        ],
+        "half_angle": 0.176695,
+        "id": "NozzleBody.lateral_84",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -118.177419
+        ],
+        "half_angle": 0.162819,
+        "id": "NozzleBody.lateral_85",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -136.084793
+        ],
+        "half_angle": 0.148878,
+        "id": "NozzleBody.lateral_86",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -157.093718
+        ],
+        "half_angle": 0.13488,
+        "id": "NozzleBody.lateral_87",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -182.298862
+        ],
+        "half_angle": 0.120828,
+        "id": "NozzleBody.lateral_88",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -213.37871
+        ],
+        "half_angle": 0.106727,
+        "id": "NozzleBody.lateral_89",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          7.090833
+        ],
+        "half_angle": -0.753151,
+        "id": "NozzleBody.lateral_9",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -253.044665
+        ],
+        "half_angle": 0.092584,
+        "id": "NozzleBody.lateral_90",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -305.980059
+        ],
+        "half_angle": 0.078404,
+        "id": "NozzleBody.lateral_91",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -381.031183
+        ],
+        "half_angle": 0.064192,
+        "id": "NozzleBody.lateral_92",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -497.154378
+        ],
+        "half_angle": 0.049954,
+        "id": "NozzleBody.lateral_93",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -703.63613
+        ],
+        "half_angle": 0.035696,
+        "id": "NozzleBody.lateral_94",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -1181.193549
+        ],
+        "half_angle": 0.021424,
+        "id": "NozzleBody.lateral_95",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -3556.280648
+        ],
+        "half_angle": 0.007142,
+        "id": "NozzleBody.lateral_96",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          1219.2
+        ],
+        "half_angle": -0.02083,
+        "id": "NozzleBody.lateral_97",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          404.8125
+        ],
+        "half_angle": -0.062419,
+        "id": "NozzleBody.lateral_98",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          240.9825
+        ],
+        "half_angle": -0.103792,
+        "id": "NozzleBody.lateral_99",
+        "kind": "cone"
+      }
+    ]
+  },
+  "open_box": {
+    "names": [
+      "Box.bottom",
+      "Box.bottom.side_2.fillet",
+      "Box.bottom.side_3.fillet",
+      "Box.side_0",
+      "Box.side_1",
+      "Box.side_2",
+      "Box.side_3",
+      "Skin.inner",
+      "Skin.outer"
+    ],
+    "rows": [
+      {
+        "id": "Box.bottom",
+        "kind": "plane"
+      },
+      {
+        "id": "Box.bottom.side_2.fillet",
+        "kind": "cylinder",
+        "radius": 2.0
+      },
+      {
+        "id": "Box.bottom.side_3.fillet",
+        "kind": "cylinder",
+        "radius": 2.0
+      },
+      {
+        "id": "Box.side_0",
+        "kind": "plane"
+      },
+      {
+        "id": "Box.side_1",
+        "kind": "plane"
+      },
+      {
+        "id": "Box.side_2",
+        "kind": "plane"
+      },
+      {
+        "id": "Box.side_3",
+        "kind": "plane"
+      },
+      {
+        "id": "Skin.inner",
+        "kind": "plane"
+      },
+      {
+        "id": "Skin.outer",
+        "kind": "unknown"
+      }
+    ]
+  },
+  "polyline_hub": [
+    {
+      "id": "Hub.lateral",
+      "kind": "cylinder",
+      "radius": 70.0
+    },
+    {
+      "id": "Hub.lateral_0",
+      "kind": "plane",
+      "outer_radius": 18.0
+    },
+    {
+      "id": "Hub.lateral_1",
+      "kind": "cylinder",
+      "radius": 18.0
+    },
+    {
+      "apex": [
+        0.0,
+        0.0,
+        -15.846154
+      ],
+      "half_angle": -1.343997,
+      "id": "Hub.lateral_2",
+      "kind": "cone"
+    },
+    {
+      "id": "Hub.lateral_3",
+      "kind": "cylinder",
+      "radius": 70.0
+    },
+    {
+      "id": "Hub.lateral_4",
+      "kind": "plane",
+      "outer_radius": 70.0
+    },
+    {
+      "id": "Hub.lateral_5",
+      "kind": "cylinder",
+      "radius": 10.0
+    }
+  ],
+  "polyline_hub_laterals": [
+    "Hub.lateral",
+    "Hub.lateral_0",
+    "Hub.lateral_1",
+    "Hub.lateral_2",
+    "Hub.lateral_3",
+    "Hub.lateral_4",
+    "Hub.lateral_5"
+  ],
+  "turbopump_impeller": {
+    "names": [
+      "ImpellerBody.lateral",
+      "ImpellerBody.lateral_0",
+      "ImpellerBody.lateral_1",
+      "ImpellerBody.lateral_10",
+      "ImpellerBody.lateral_11",
+      "ImpellerBody.lateral_12",
+      "ImpellerBody.lateral_13",
+      "ImpellerBody.lateral_14",
+      "ImpellerBody.lateral_15",
+      "ImpellerBody.lateral_16",
+      "ImpellerBody.lateral_17",
+      "ImpellerBody.lateral_18",
+      "ImpellerBody.lateral_19",
+      "ImpellerBody.lateral_2",
+      "ImpellerBody.lateral_20",
+      "ImpellerBody.lateral_21",
+      "ImpellerBody.lateral_22",
+      "ImpellerBody.lateral_23",
+      "ImpellerBody.lateral_24",
+      "ImpellerBody.lateral_25",
+      "ImpellerBody.lateral_26",
+      "ImpellerBody.lateral_27",
+      "ImpellerBody.lateral_28",
+      "ImpellerBody.lateral_29",
+      "ImpellerBody.lateral_3",
+      "ImpellerBody.lateral_30",
+      "ImpellerBody.lateral_31",
+      "ImpellerBody.lateral_32",
+      "ImpellerBody.lateral_33",
+      "ImpellerBody.lateral_34",
+      "ImpellerBody.lateral_35",
+      "ImpellerBody.lateral_36",
+      "ImpellerBody.lateral_37",
+      "ImpellerBody.lateral_38",
+      "ImpellerBody.lateral_39",
+      "ImpellerBody.lateral_4",
+      "ImpellerBody.lateral_40",
+      "ImpellerBody.lateral_41",
+      "ImpellerBody.lateral_42",
+      "ImpellerBody.lateral_43",
+      "ImpellerBody.lateral_44",
+      "ImpellerBody.lateral_45",
+      "ImpellerBody.lateral_46",
+      "ImpellerBody.lateral_47",
+      "ImpellerBody.lateral_48",
+      "ImpellerBody.lateral_49",
+      "ImpellerBody.lateral_5",
+      "ImpellerBody.lateral_50",
+      "ImpellerBody.lateral_51",
+      "ImpellerBody.lateral_52",
+      "ImpellerBody.lateral_53",
+      "ImpellerBody.lateral_54",
+      "ImpellerBody.lateral_55",
+      "ImpellerBody.lateral_56",
+      "ImpellerBody.lateral_57",
+      "ImpellerBody.lateral_58",
+      "ImpellerBody.lateral_59",
+      "ImpellerBody.lateral_6",
+      "ImpellerBody.lateral_7",
+      "ImpellerBody.lateral_8",
+      "ImpellerBody.lateral_9",
+      "Vane1.bottom",
+      "Vane1.lateral",
+      "Vane1.top",
+      "VanePattern.instance_1.Vane1.bottom",
+      "VanePattern.instance_1.Vane1.lateral",
+      "VanePattern.instance_1.Vane1.top",
+      "VanePattern.instance_2.Vane1.bottom",
+      "VanePattern.instance_2.Vane1.lateral",
+      "VanePattern.instance_2.Vane1.top",
+      "VanePattern.instance_3.Vane1.bottom",
+      "VanePattern.instance_3.Vane1.lateral",
+      "VanePattern.instance_3.Vane1.top",
+      "VanePattern.instance_4.Vane1.bottom",
+      "VanePattern.instance_4.Vane1.lateral",
+      "VanePattern.instance_4.Vane1.top",
+      "VanePattern.instance_5.Vane1.bottom",
+      "VanePattern.instance_5.Vane1.lateral",
+      "VanePattern.instance_5.Vane1.top"
+    ],
+    "rows": [
+      {
+        "apex": [
+          0.0,
+          0.0,
+          1860.692266
+        ],
+        "half_angle": -0.036812,
+        "id": "ImpellerBody.lateral",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          0.72748
+        ],
+        "half_angle": -1.541705,
+        "id": "ImpellerBody.lateral_0",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          2.360721
+        ],
+        "half_angle": -1.483471,
+        "id": "ImpellerBody.lateral_1",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          29.955344
+        ],
+        "half_angle": -0.94055,
+        "id": "ImpellerBody.lateral_10",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          35.588765
+        ],
+        "half_angle": -0.876529,
+        "id": "ImpellerBody.lateral_11",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          42.209506
+        ],
+        "half_angle": -0.811529,
+        "id": "ImpellerBody.lateral_12",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          50.096467
+        ],
+        "half_angle": -0.74552,
+        "id": "ImpellerBody.lateral_13",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          59.646465
+        ],
+        "half_angle": -0.678488,
+        "id": "ImpellerBody.lateral_14",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          71.443526
+        ],
+        "half_angle": -0.610437,
+        "id": "ImpellerBody.lateral_15",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          86.383636
+        ],
+        "half_angle": -0.541393,
+        "id": "ImpellerBody.lateral_16",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          105.91465
+        ],
+        "half_angle": -0.471402,
+        "id": "ImpellerBody.lateral_17",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          132.537927
+        ],
+        "half_angle": -0.400532,
+        "id": "ImpellerBody.lateral_18",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          170.978839
+        ],
+        "half_angle": -0.328872,
+        "id": "ImpellerBody.lateral_19",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          4.188697
+        ],
+        "half_angle": -1.42508,
+        "id": "ImpellerBody.lateral_2",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          231.363873
+        ],
+        "half_angle": -0.256534,
+        "id": "ImpellerBody.lateral_20",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          340.022781
+        ],
+        "half_angle": -0.183645,
+        "id": "ImpellerBody.lateral_21",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          593.499401
+        ],
+        "half_angle": -0.110353,
+        "id": "ImpellerBody.lateral_22",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          1860.692266
+        ],
+        "half_angle": -0.036812,
+        "id": "ImpellerBody.lateral_23",
+        "kind": "cone"
+      },
+      {
+        "id": "ImpellerBody.lateral_24",
+        "kind": "plane",
+        "outer_radius": 70.0
+      },
+      {
+        "id": "ImpellerBody.lateral_25",
+        "kind": "plane",
+        "outer_radius": 62.5
+      },
+      {
+        "id": "ImpellerBody.lateral_26",
+        "kind": "plane",
+        "outer_radius": 55.0
+      },
+      {
+        "id": "ImpellerBody.lateral_27",
+        "kind": "plane",
+        "outer_radius": 47.5
+      },
+      {
+        "id": "ImpellerBody.lateral_28",
+        "kind": "plane",
+        "outer_radius": 40.0
+      },
+      {
+        "id": "ImpellerBody.lateral_29",
+        "kind": "plane",
+        "outer_radius": 32.5
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          6.232454
+        ],
+        "half_angle": -1.36643,
+        "id": "ImpellerBody.lateral_3",
+        "kind": "cone"
+      },
+      {
+        "id": "ImpellerBody.lateral_30",
+        "kind": "plane",
+        "outer_radius": 25.0
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          53.333333
+        ],
+        "half_angle": -0.185348,
+        "id": "ImpellerBody.lateral_31",
+        "kind": "cone"
+      },
+      {
+        "id": "ImpellerBody.lateral_32",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_33",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_34",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_35",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_36",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_37",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_38",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_39",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          8.518546
+        ],
+        "half_angle": -1.307419,
+        "id": "ImpellerBody.lateral_4",
+        "kind": "cone"
+      },
+      {
+        "id": "ImpellerBody.lateral_40",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_41",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_42",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "id": "ImpellerBody.lateral_43",
+        "kind": "cylinder",
+        "radius": 10.0
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -40.174783
+        ],
+        "half_angle": 1.55332,
+        "id": "ImpellerBody.lateral_44",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -40.808963
+        ],
+        "half_angle": 1.517803,
+        "id": "ImpellerBody.lateral_45",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -41.76574
+        ],
+        "half_angle": 1.480521,
+        "id": "ImpellerBody.lateral_46",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -43.116624
+        ],
+        "half_angle": 1.440041,
+        "id": "ImpellerBody.lateral_47",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -44.983645
+        ],
+        "half_angle": 1.394466,
+        "id": "ImpellerBody.lateral_48",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -47.574168
+        ],
+        "half_angle": 1.341065,
+        "id": "ImpellerBody.lateral_49",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          11.080307
+        ],
+        "half_angle": -1.247947,
+        "id": "ImpellerBody.lateral_5",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -51.255271
+        ],
+        "half_angle": 1.275605,
+        "id": "ImpellerBody.lateral_50",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -56.728526
+        ],
+        "half_angle": 1.19107,
+        "id": "ImpellerBody.lateral_51",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -65.505478
+        ],
+        "half_angle": 1.075085,
+        "id": "ImpellerBody.lateral_52",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -81.525263
+        ],
+        "half_angle": 0.904913,
+        "id": "ImpellerBody.lateral_53",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -119.243936
+        ],
+        "half_angle": 0.640886,
+        "id": "ImpellerBody.lateral_54",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          -308.798298
+        ],
+        "half_angle": 0.241011,
+        "id": "ImpellerBody.lateral_55",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          5.866667
+        ],
+        "half_angle": -1.167515,
+        "id": "ImpellerBody.lateral_56",
+        "kind": "cone"
+      },
+      {
+        "id": "ImpellerBody.lateral_57",
+        "kind": "plane",
+        "outer_radius": 17.5
+      },
+      {
+        "id": "ImpellerBody.lateral_58",
+        "kind": "plane",
+        "outer_radius": 21.25
+      },
+      {
+        "id": "ImpellerBody.lateral_59",
+        "kind": "plane",
+        "outer_radius": 25.0
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          13.959603
+        ],
+        "half_angle": -1.187921,
+        "id": "ImpellerBody.lateral_6",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          17.209264
+        ],
+        "half_angle": -1.127249,
+        "id": "ImpellerBody.lateral_7",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          20.896481
+        ],
+        "half_angle": -1.065847,
+        "id": "ImpellerBody.lateral_8",
+        "kind": "cone"
+      },
+      {
+        "apex": [
+          0.0,
+          0.0,
+          25.107644
+        ],
+        "half_angle": -1.003637,
+        "id": "ImpellerBody.lateral_9",
+        "kind": "cone"
+      },
+      {
+        "id": "Vane1.bottom",
+        "kind": "plane"
+      },
+      {
+        "center": [
+          47.5,
+          0.0,
+          0.0
+        ],
+        "id": "Vane1.lateral",
+        "kind": "extruded_ellipse"
+      },
+      {
+        "id": "Vane1.top",
+        "kind": "plane"
+      },
+      {
+        "id": "VanePattern.instance_1.Vane1.bottom",
+        "kind": "plane"
+      },
+      {
+        "center": [
+          23.75,
+          41.136207,
+          0.0
+        ],
+        "id": "VanePattern.instance_1.Vane1.lateral",
+        "kind": "extruded_ellipse"
+      },
+      {
+        "id": "VanePattern.instance_1.Vane1.top",
+        "kind": "plane"
+      },
+      {
+        "id": "VanePattern.instance_2.Vane1.bottom",
+        "kind": "plane"
+      },
+      {
+        "center": [
+          -23.75,
+          41.136207,
+          0.0
+        ],
+        "id": "VanePattern.instance_2.Vane1.lateral",
+        "kind": "extruded_ellipse"
+      },
+      {
+        "id": "VanePattern.instance_2.Vane1.top",
+        "kind": "plane"
+      },
+      {
+        "id": "VanePattern.instance_3.Vane1.bottom",
+        "kind": "plane"
+      },
+      {
+        "center": [
+          -47.5,
+          0.0,
+          0.0
+        ],
+        "id": "VanePattern.instance_3.Vane1.lateral",
+        "kind": "extruded_ellipse"
+      },
+      {
+        "id": "VanePattern.instance_3.Vane1.top",
+        "kind": "plane"
+      },
+      {
+        "id": "VanePattern.instance_4.Vane1.bottom",
+        "kind": "plane"
+      },
+      {
+        "center": [
+          -23.75,
+          -41.136207,
+          0.0
+        ],
+        "id": "VanePattern.instance_4.Vane1.lateral",
+        "kind": "extruded_ellipse"
+      },
+      {
+        "id": "VanePattern.instance_4.Vane1.top",
+        "kind": "plane"
+      },
+      {
+        "id": "VanePattern.instance_5.Vane1.bottom",
+        "kind": "plane"
+      },
+      {
+        "center": [
+          23.75,
+          -41.136207,
+          0.0
+        ],
+        "id": "VanePattern.instance_5.Vane1.lateral",
+        "kind": "extruded_ellipse"
+      },
+      {
+        "id": "VanePattern.instance_5.Vane1.top",
+        "kind": "plane"
+      }
+    ]
+  }
+}

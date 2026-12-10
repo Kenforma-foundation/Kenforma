@@ -1,0 +1,65 @@
+# ═══════════════════════════════════════════════════════════
+# ASSEMBLY:       bolt_stack.kenforma
+# Author:         Kenforma
+# Description:    Two mount_plates bolted together with
+#                 4× 3/8-16 hex-head bolts.
+#
+#                 Geometry:
+#                   plate_bottom: Z = 0     → 0.375 in
+#                   plate_top:    Z = 0.375 → 0.750 in
+#                   Bolt shank:   Z = 0     → 0.750 in (through both)
+#                   Bolt head:    Z = 0.750 → 1.000 in (above stack)
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.assembly import Assembly
+from kenforma.units import UnitSystem, degree, inch
+
+units = UnitSystem('inch', 'degree')
+
+assembly = Assembly(name='bolt_stack', units=units)
+
+# ── Plates ───────────────────────────────────────────────────
+plate_bottom = assembly.insert('mount_plate.kenforma', name='plate_bottom')
+plate_top    = assembly.insert('mount_plate.kenforma', name='plate_top')
+
+# ── Bolts — 4× at hole centres ───────────────────────────────
+# Hole centres: EDGE_MARGIN=0.75in, SPACING_X=4.5in, SPACING_Y=2.5in
+# X = 0.75, 5.25   Y = 0.75, 3.25
+# Bolt tip at Z=0 (bottom face of plate_bottom)
+# Shank runs through both plates (GRIP=0.75in = 2×THICK)
+# Head sits above plate_top at Z=0.75in
+THICK = 0.375 * inch
+
+bolt_positions = [
+    (0.75 * inch, 0.75 * inch),    # bottom-left
+    (5.25 * inch, 0.75 * inch),    # bottom-right
+    (0.75 * inch, 3.25 * inch),    # top-left
+    (5.25 * inch, 3.25 * inch),    # top-right
+]
+
+bolts = []
+for i, (bx, by) in enumerate(bolt_positions):
+    b = assembly.insert('bolt.kenforma', name=f'bolt_{i+1}')
+    b.translate(bx, by, 0.0 * inch)   # tip at Z=0, head will be above plate_top
+    bolts.append(b)
+
+# ── Placement ────────────────────────────────────────────────
+plate_bottom.fixed()
+plate_top.translate(0.0 * inch, 0.0 * inch, THICK)
+
+# ── Mates ────────────────────────────────────────────────────
+assembly.mate_coincident(
+    plate_bottom.face('+Z'),
+    plate_top.face('-Z'),
+    name='plate_interface',
+)
+assembly.mate_aligned(
+    plate_bottom.axis('X'), plate_top.axis('X'),
+    name='x_align',
+)
+assembly.mate_aligned(
+    plate_bottom.axis('Y'), plate_top.axis('Y'),
+    name='y_align',
+)

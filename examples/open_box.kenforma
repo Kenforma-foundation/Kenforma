@@ -1,0 +1,54 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           open_box.kenforma
+# Description:    A 40 mm tray — shelled with the top open, then two
+#                 named bottom edges filleted. The Model-pillar demo
+#                 for shell openings and named-edge rounding on one
+#                 existing feature tree (not a parallel API).
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+reg = ColorRegistry()
+
+SIZE = 40 * mm
+WALL = 3 * mm
+ZERO = 0 * mm
+EDGE = 2 * mm
+
+part = Part(
+    name='open_box',
+    units=units,
+    material=Material.aluminum(),
+    registry=reg,
+    color_hue=40.0,
+)
+
+@part.sketch(part.XY_plane, name='outline')
+def outline(sk):
+    sk.polyline([
+        (ZERO, ZERO),
+        (SIZE, ZERO),
+        (SIZE, SIZE),
+        (ZERO, SIZE),
+    ], name='rim')
+    return sk
+
+part.extrude(outline, depth=SIZE, name='Box')
+
+# Open the top so the cavity is a tray, not a closed hollow.
+part.shell(WALL, openings='Box.top', name='Skin')
+
+# Named-edge rounding — two opposite bottom edges, not the whole face.
+# Stored as identifiers and resolved late (K1 §1). Last, because
+# build_order requires a rounding after everything that changes the
+# solid.
+part.fillet(
+    ['Box.bottom.edge_0', 'Box.bottom.edge_2'],
+    radius=EDGE,
+    name='Feet',
+)

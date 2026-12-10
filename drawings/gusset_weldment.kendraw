@@ -1,0 +1,206 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        gusset_weldment.kendraw
+# Author:         Andrew Duggleby
+# Description:    Gusseted corner weldment — front and right views,
+#                 three welded joints called out to AWS A2.4.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/gusset_weldment.kendraw
+# Produces drawings/gusset_weldment.svg.
+#
+# WHY THIS SHEET EXISTS
+# ---------------------
+# `WeldSymbol` shipped in D5.9 and **no shipped drawing carried one**,
+# so its four-backend coverage lived only in `tests/test_drawing_weld.py`
+# and the drawings sweep never exercised it. Every hand-off since has
+# said the same thing: the fix needs a *welded part*, because putting a
+# weld symbol on the aluminium bracket or the coffee mug would be a
+# false instruction on a real drawing, which is the one thing this
+# package is most careful not to do.
+#
+# `examples/gusset_weldment.kenforma` is that part, and this is that
+# sheet.
+#
+# WHICH SYMBOL GOES ON WHICH JOINT
+# --------------------------------
+# The part file names three joints; this sheet draws two symbols,
+# because A2.4 says the two fillets are one callout:
+#
+#   corner joint, web to base   → V-groove, arrow side
+#   gusset to base and web      → fillet, BOTH sides, one symbol
+#
+# A fillet welded on both sides of a member is a symbol *below* and
+# *above* the reference line, not two symbols. Drawing it twice would
+# read as two separate weld operations on one joint.
+#
+# THE GROOVE TYPE IS THIS DRAWING'S CALL, AND IS SAID OUT LOUD
+# ------------------------------------------------------------
+# The part file says "groove weld" and stops there, which is right —
+# which groove is a fabrication decision, not a modelling one. A
+# single-V is the ordinary full-penetration prep for a 1/2 in corner
+# joint, so that is what is drawn, and the tail carries the process so
+# a shop reads it against its own WPS rather than against a guess made
+# here.
+#
+# WHICH SIDE IS THE ARROW SIDE
+# ----------------------------
+# Below the reference line means the weld goes on the *arrow* side of
+# the joint (A2.4). A fillet on the wrong side of a bracket is a part
+# welded backwards and nothing else on the sheet contradicts it, so
+# `WeldSide` is required rather than defaulted, and every symbol here
+# names it explicitly.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView,
+    LinearDimension, BilateralTol,
+)
+from kenforma.drawing.annotation import (
+    DatumFeatureSymbol,
+    WeldSide,
+    WeldSymbol,
+    WeldType,
+)
+
+# ── Drawing setup ───────────────────────────────────────────
+d = Drawing(
+    sheet = Sheet.B(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Weldment — Gusseted Corner',
+        drawing_number = 'VAS-0004-01',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 8),
+        notes          = 'A36 steel. Weld per AWS D1.1. '
+                         'Grind flush where marked.',
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+part = d.load_part(
+    __file__,
+    '../examples/gusset_weldment.kenforma',
+)
+
+# ── Views ───────────────────────────────────────────────────
+# The weldment is 165.1 mm across the front and 127 mm tall; the right
+# view is 101.6 wide. Both sit in the upper half of the B sheet, clear
+# of the title block in the lower right.
+#
+# The front view is the one that shows the joints: the base plate on
+# edge, the web standing up from it, and the gusset triangle in the
+# corner between them. The right view is what makes the gusset's two
+# faces separate things to point at, which is why the fillet callout
+# lives there.
+FRONT_POS = (135.0, 175.0)
+RIGHT_POS = (330.0, 175.0)
+
+front = d.view(OrthographicView(
+    part       = part,
+    projection = 'front',
+    pos        = FRONT_POS,
+))
+
+right = d.view(OrthographicView(
+    part       = part,
+    projection = 'right',
+    pos        = RIGHT_POS,
+))
+
+# ── Weld 1: the corner joint ────────────────────────────────
+# Anchored on `WebInner`, the web's +X face at x = 0, which is the
+# anchor the part file itself recommends: the coincident patch where
+# the web meets the plate end fuses into an interior face and cannot
+# be pointed at, so the joint is named by one of the two faces that
+# bound it.
+#
+# **Where the arrow lands, and why it is not the corner.** `WebInner`
+# is edge-on in the front view — it projects to a vertical line — and
+# the leader-attachment rule returns an edge-on region's centroid
+# unchanged rather than casting a ray to a hull boundary, because a
+# line's own points are already on the feature. So the arrow lands at
+# mid-height of that line rather than at its foot. That is correct
+# under A2.4, which asks the arrow to identify the *joint*, not to
+# mark a spot along it: the weld runs the full length of the seam and
+# the symbol says so. Worth stating because a reader who expects the
+# arrow at the corner would otherwise read the placement as a mistake.
+d.annotate(WeldSymbol(
+    weld       = WeldType.VEE,
+    side       = WeldSide.ARROW,
+    size       = '1/2',
+    process    = 'GMAW',
+    applies_to = front.face(part.named_face('WebInner')),
+    pos        = (32.0, 232.0),
+))
+
+# ── Weld 2: the gusset, both sides ──────────────────────────
+# One symbol, two welds. `GussetFar` is the +Y face; in the right view
+# the two gusset faces separate, so the leader lands on a face rather
+# than on the pair of them seen edge-on.
+d.annotate(WeldSymbol(
+    weld         = WeldType.FILLET,
+    side         = WeldSide.BOTH,
+    size         = '1/4',
+    process      = 'GMAW',
+    applies_to   = right.face(part.named_face('GussetFar')),
+    pos          = (360.0, 258.0),
+))
+
+# ── Datum symbols ───────────────────────────────────────────
+# Declared on the part (see gusset_weldment.kenforma), so this sheet
+# reads them rather than asserting them — two drawings of one weldment
+# cannot disagree about which face is datum A.
+d.annotate(DatumFeatureSymbol(
+    datum      = 'A',
+    applies_to = front.face(part.named_face('Base.bottom')),
+    pos        = (160.0, 92.0),
+))
+
+d.annotate(DatumFeatureSymbol(
+    datum      = 'B',
+    applies_to = front.face(part.named_face('WebOuter')),
+    pos        = (27.0, 160.0),
+))
+
+# C reads off the right view rather than the front one: its face is
+# `Base.side_0`, which the front view sees end-on among the plate's
+# other edges and the right view sees as the plate's own right-hand
+# boundary. All three the part declares are shown — a sheet that drew
+# two of three would leave a reader wondering whether the third exists.
+d.annotate(DatumFeatureSymbol(
+    datum      = 'C',
+    applies_to = right.face(part.named_face('Base.side_0')),
+    # Clear of the title block and of the 12.700 thickness text.
+    # At (258, 98) the box sat on the block's top border, over the
+    # CUSTOMER cell. Same x, raised so the box (y 128.8–135.2) is
+    # above that border (y = 97) and the leader stays right of the
+    # thickness text.
+    pos        = (258.0, 132.0),
+))
+
+# ── Dimension ───────────────────────────────────────────────
+# One, and deliberately one. A weldment sheet's job is the joints; the
+# pieces are dimensioned on their own detail sheets, and repeating
+# their sizes here would be two places for one number to be wrong.
+#
+# The base plate's thickness is the exception worth carrying, because
+# it is what sizes the groove weld above — a 1/2 in corner joint is
+# why the prep is a single-V rather than a square groove.
+#
+# `Base.bottom` and `Base.top` both resolve to a centroid at x =
+# 128.65, so the dimension comes out truly vertical. That is not
+# luck and it is not universal on this part: most of its faces are
+# edge-on or hidden in this view and `endpoint(at='centroid')` raises
+# `UnboundFaceError` for them, which is the resolution path being
+# honest rather than guessing. The pair was measured, not assumed —
+# the first draft dimensioned `Base.bottom` to `Web.top`, whose
+# centroids are 82 mm apart in x, and drew a diagonal across the
+# whole view.
+d.annotate(LinearDimension(
+    from_     = front.endpoint(part.named_face('Base.bottom'), at='centroid'),
+    to_       = front.endpoint(part.named_face('Base.top'), at='centroid'),
+    pos       = (238.0, 118.0),
+    tolerance = BilateralTol(0.5),
+))

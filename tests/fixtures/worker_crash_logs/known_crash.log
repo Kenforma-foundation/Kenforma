@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.6.0
+rootdir: /tmp/kenforma
+configfile: pytest.ini
+plugins: xdist-3.8.0, hypothesis-6.168.0
+4 workers [9823 items]
+scheduling tests via LoadScheduling
+[gw1] node down: Not properly terminated
+....................................................................... [100%]
+=========================== short test summary info ============================
+FAILED tests/test_ui_shortcuts.py::test_the_shortcut_still_exists[F5] - worker 'gw1' crashed while running 'tests/test_ui_shortcuts.py::test_the_shortcut_still_exists[F5]'
+[tests/conftest.py] XLA policy: set
+================== 1 failed, 9759 passed, 63 skipped in 340.12s (0:05:40) ================

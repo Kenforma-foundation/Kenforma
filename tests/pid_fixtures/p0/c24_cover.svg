@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2448pt" height="1584pt" viewBox="0 0 2448 1584" font-family="DejaVu Sans">
+<defs><clipPath id="clip-1" clipPathUnits="userSpaceOnUse"><rect x="0" y="0" width="1600" height="1000"/></clipPath></defs>
+<rect x="0" y="0" width="2448" height="1584" fill="#fff"/>
+<rect x="36" y="36" width="2376" height="1512" fill="none" stroke="#000" stroke-width="1.5" data-role="box"/>
+<g transform="translate(100,100)" data-view="1" clip-path="url(#clip-1)">
+<rect x="200" y="300" width="160" height="240" fill="#fff" stroke="#000" stroke-width="1.4" data-role="box" data-tag="V-1101"/>
+<text x="280" y="425" font-size="10" text-anchor="middle" font-weight="bold" data-role="tag" data-tag="V-1101">V-1101</text>
+<circle cx="700" cy="500" r="20" fill="#fff" stroke="#000" stroke-width="1.4" data-role="symbol" data-tag="P-1102"/>
+<text x="700" y="545" font-size="10" text-anchor="middle" font-weight="bold" data-role="tag" data-tag="P-1102">P-1102</text>
+<polyline points="360,500 680,500" fill="none" stroke="#000" stroke-width="1.6" data-role="pipe" data-kind="process" data-line="2&quot;-FW-1111" data-edge="C-1001"/>
+<text x="520" y="490" font-size="8" text-anchor="middle" data-role="label" data-owner="2&quot;-FW-1111">2&quot;-FW-1111</text>
+<polyline points="720,500 1567,500" fill="none" stroke="#000" stroke-width="1.6" data-role="pipe" data-kind="process" data-line="2&quot;-FW-1112" data-edge="C-1002"/>
+<text x="1100" y="490" font-size="8" text-anchor="middle" data-role="label" data-owner="2&quot;-FW-1112">2&quot;-FW-1112</text>
+<g data-line="2&quot;-FW-1112" data-edge="C-1002"><polygon points="1567,492 1591,492 1600,500 1591,508 1567,508" fill="#fff" stroke="#000" stroke-width="1.1" data-role="offsheet-flag" data-flag="A" data-end="a" data-mate="2" data-flag-role="src"/><text x="1579" y="503.5" font-size="9" text-anchor="middle" font-weight="bold" data-role="offsheet-letter" data-flag="A">A</text></g>
+<text x="1563" y="481" font-size="8" text-anchor="end" data-role="offsheet-caption" data-flag="A">Fire water</text>
+<text x="1563" y="490" font-size="8" text-anchor="end" data-role="offsheet-caption" data-flag="A">to sheet 2</text>
+<text x="300" y="900" font-size="10" data-role="label">UNDER</text>
+<rect x="290" y="885" width="80" height="25" fill="#ddd" stroke="none"/>
+</g>
+<g data-role="title-block">
+<rect x="1836" y="1404" width="576" height="144" fill="none" stroke="#000" stroke-width="1"/>
+<text x="1850" y="1430" font-size="12" font-weight="bold">UTILITY SKID - FIRE WATER</text>
+<text x="1850" y="1460" font-size="10">SHEET 1</text>
+<text x="1850" y="1490" font-size="10">REV A</text>
+</g>
+</svg>

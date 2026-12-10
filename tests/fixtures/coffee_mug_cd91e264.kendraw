@@ -1,0 +1,307 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        coffee_mug.kendraw
+# Author:         Andrew Duggleby
+# Description:    Reference sheet for the coffee mug. A revolved
+#                 body with a bore, so the default revolved layout
+#                 sections the front view and adds the end-on view
+#                 with a centreline and a centre mark. Every size
+#                 below is measured between points taken from the
+#                 part's own sketches. Nothing is typed in as a
+#                 nominal. General tolerances are ISO 2768-m, stated
+#                 once in the tolerance block. The sheet scale is the
+#                 view scale.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/coffee_mug.kendraw
+# Produces drawings/coffee_mug.svg.
+
+from datetime import date
+from dataclasses import dataclass
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    LinearDimension, DiameterDimension,
+    OrthographicView, SectionView,
+)
+from kenforma.drawing.annotation import GeneralNoteTol
+from kenforma.drawing.layout.revolved import (
+    add_revolve_centerlines,
+    plan_revolved_views,
+)
+from kenforma.drawing.view.orthographic import ViewPoint
+
+d = Drawing(
+    sheet = Sheet.B(scale='1:2'),
+    metadata = DrawingMetadata(
+        title          = 'Coffee Mug',
+        drawing_number = 'VAS-0002-01',
+        author         = 'Andrew Duggleby',
+        customer       = 'Kenforma Examples',
+        date           = date(2026, 9, 26),
+        notes          = '',
+    ),
+)
+d.revise(
+    'A', 'Initial issue',
+    date=date(2026, 9, 26), author='Andrew Duggleby',
+)
+
+part = d.load_part(
+    __file__,
+    '../../examples/coffee_mug.kenforma',
+)
+
+# Profile (section A-A through the axis) and the end-on view.
+# Which views, the section plane, the scale and the balanced
+# placement come from the revolved default. The two positions are
+# named constants so a view drag can rewrite them; they are the
+# plan's own positions for this part on this sheet.
+_planned, _planned_end = plan_revolved_views(part, d.sheet)
+if not isinstance(_planned, SectionView):
+    raise RuntimeError(
+        'coffee_mug has a bore; the revolved default should section it.'
+    )
+
+FRONT_POS = (215.9, 152.6)
+TOP_POS = (215.9, 232.225)
+
+profile = d.view(SectionView(
+    part=part,
+    projection=_planned.projection,
+    cutting_plane_point=_planned.cutting_plane_point,
+    cutting_plane_normal=_planned.cutting_plane_normal,
+    label=_planned.label,
+    pos=FRONT_POS,
+    scale=_planned.scale,
+))
+end_on = d.view(OrthographicView(
+    part=part,
+    projection=_planned_end.projection,
+    pos=TOP_POS,
+    scale=_planned_end.scale,
+))
+add_revolve_centerlines(d, (profile, end_on), part)
+
+# The band the title block states. Explicit, so export does not
+# warn, and empty on the dimension itself.
+_TOL = GeneralNoteTol()
+
+
+@dataclass(frozen=True)
+class _Anchor(ViewPoint):
+    """A model point, in millimetres, on a named face.
+
+    ``resolve`` projects it. The dimension prints that projected
+    distance, so the number is the part's, not a typed nominal.
+    Without pythonocc the projector is unavailable and this raises
+    the same error a view raises.
+    """
+
+    point_mm: tuple = (0.0, 0.0, 0.0)
+
+    def resolve(self) -> tuple:
+        from kenforma.drawing.view._hidden_line import (
+            HLRUnavailableError,
+            _occ_available,
+            _project_point,
+            projector_for,
+        )
+        if not _occ_available():
+            raise HLRUnavailableError(
+                'pythonocc-core is required to project a dimension anchor.'
+            )
+        from OCC.Core.gp import gp_Pnt
+        projector = projector_for(self.view.effective_look_dir)
+        return _project_point(projector, gp_Pnt(*self.point_mm))
+
+
+def _mm(metres):
+    return float(metres) * 1000.0
+
+
+def _sketch(name):
+    for node in part.features:
+        if node.name == name and node.kind == 'sketch':
+            return node
+    raise KeyError(name)
+
+
+def _polyline_uv(sketch_name):
+    """Profile points as ``(u_mm, v_mm)`` in the sketch."""
+    node = _sketch(sketch_name)
+    sk = node.params['sketch']
+    poly = next(iter(sk._polylines.values()))
+    return [(_mm(u), _mm(v)) for u, v in poly.points_si], node
+
+
+def _on(view, face_name, xyz):
+    return _Anchor(
+        view=view,
+        geom_ref=part.named_face(face_name),
+        at='centroid',
+        point_mm=tuple(float(c) for c in xyz),
+    )
+
+
+def _sheet(view, xyz):
+    """Where a model point lands, from the same bbox the layout used.
+
+    Front: screen right is −X, up is +Z. Top: screen right is −X,
+    up is −Y. Used only to park the dimension text; the value is
+    still the projected distance between the anchors.
+    """
+    (xmin, ymin, zmin), (xmax, ymax, zmax) = part.bbox_si()
+    # xyz is already millimetres. bbox_si is metres.
+    wx, wy, wz = xyz
+    xmin, ymin, zmin = xmin * 1000.0, ymin * 1000.0, zmin * 1000.0
+    xmax, ymax, zmax = xmax * 1000.0, ymax * 1000.0, zmax * 1000.0
+    if view.projection == 'front':
+        sx, sy = -wx, wz
+        cx, cy = -0.5 * (xmin + xmax), 0.5 * (zmin + zmax)
+    elif view.projection == 'top':
+        sx, sy = -wx, -wy
+        cx, cy = -0.5 * (xmin + xmax), -0.5 * (ymin + ymax)
+    else:
+        raise ValueError(view.projection)
+    scale = view.effective_scale or 1.0
+    return (
+        view.pos[0] + scale * (sx - cx),
+        view.pos[1] + scale * (sy - cy),
+    )
+
+
+def _linear(face_a, a_xyz, face_b, b_xyz, view, dx, dy, kind=LinearDimension):
+    """A measured span. ``dx`` / ``dy`` park the dimension off the part.
+
+    Only the component perpendicular to the span moves the dimension
+    line; the other component chooses which end a too-narrow value's
+    leader uses. Both are sheet millimetres.
+    """
+    ax, ay = _sheet(view, a_xyz)
+    bx, by = _sheet(view, b_xyz)
+    d.annotate(kind(
+        from_=_on(view, face_a, a_xyz),
+        to_=_on(view, face_b, b_xyz),
+        pos=(0.5 * (ax + bx) + dx, 0.5 * (ay + by) + dy),
+        tolerance=_TOL,
+        precision=2,
+    ))
+
+
+# ── Sizes from the sketches (millimetres) ───────────────────
+# Outer profile on XZ: axis, base radius, rim radius, axis.
+# Inner profile: axis at the floor, inner base, inner top (above
+# the rim, so the cut opens), axis. The handle is a YZ rectangle
+# extruded +X. The finger hole is a circle on XZ.
+outer, _ = _polyline_uv('outer_profile')
+inner, _ = _polyline_uv('inner_bore')
+handle_uv, handle_sketch = _polyline_uv('handle_profile')
+# outer: (0, 0), (R_BOT, 0), (R_TOP, HEIGHT), (0, HEIGHT)
+_base_r, _base_z = outer[1]
+_rim_r, _rim_z = outer[2]
+# inner: (0, FLOOR), (R_BOT_IN, FLOOR), ...
+_floor_z = inner[0][1]
+_inner_r = inner[1][0]
+
+_handle_node = next(n for n in part.features if n.name == 'Handle')
+_hx0 = _mm(handle_sketch.params.get('plane_offset') or 0.0)
+_hx1 = _hx0 + _mm(_handle_node.params['depth_si'])
+# Rectangle corners in (y, z): bottom at the minimum z, top at the max.
+_hz0 = min(p[1] for p in handle_uv)
+_hz1 = max(p[1] for p in handle_uv)
+_hy = max(abs(p[0]) for p in handle_uv)
+
+_hole = _sketch('finger_hole')
+_hole_sk = _hole.params['sketch']
+_centre = _hole_sk._points['hole_center']
+_hole_r = _mm(next(iter(_hole_sk._circles.values()))._radius_si)
+_hole_x = _mm(_centre._x_si)
+_hole_z = _mm(_centre._y_si)
+
+# ── Defining set ────────────────────────────────────────────
+# Overall height. +Y points on the base and rim circles share a
+# screen x in the front view, so the projected distance is the
+# height and not the cone generator.
+_linear(
+    'MugBody.lateral_0', (0.0, _base_r, _base_z),
+    'MugBody.lateral_2', (0.0, _rim_r, _rim_z),
+    profile, dx=50.0, dy=0.0,
+)
+# Top outside diameter, below the profile, stacked 6 mm under the
+# base diameter. The gap under the end view holds the hole centre.
+_linear(
+    'MugBody.lateral_2', (-_rim_r, 0.0, _rim_z),
+    'MugBody.lateral_2', (_rim_r, 0.0, _rim_z),
+    profile, dx=0.0, dy=-67.0, kind=DiameterDimension,
+)
+# Bottom outside diameter, 10 mm below the base, clear of the
+# title block.
+_linear(
+    'MugBody.lateral_0', (-_base_r, 0.0, _base_z),
+    'MugBody.lateral_0', (_base_r, 0.0, _base_z),
+    profile, dx=0.0, dy=-10.0, kind=DiameterDimension,
+)
+# Design wall: the inner profile is inset from the outer profile by
+# WALL (0.20 in = 5.08 mm) at the base corners. The end-on view
+# collapses Z, so the base-radius point and the inner-floor point on
+# the same ray print that inset. The horizontal chord through the
+# tapered section is not the design wall.
+_linear(
+    'MugBody.lateral_0', (_base_r, 0.0, _base_z),
+    'MugBore.lateral_0', (_inner_r, 0.0, _floor_z),
+    end_on, dx=-20.0, dy=20.0,
+)
+# Bottom (floor) thickness. Same screen x, so this is the
+# vertical floor and not the slant between the two corners.
+# The leader stays left of the profile, clear of the title block.
+_linear(
+    'MugBody.lateral_0', (0.0, _base_r, _base_z),
+    'MugBore.lateral_0', (0.0, _inner_r, _floor_z),
+    profile, dx=-112.0, dy=12.0,
+)
+# Handle height, outer face, bottom edge to top edge.
+_linear(
+    'Handle.side_0', (_hx1, 0.0, _hz0),
+    'Handle.side_2', (_hx1, 0.0, _hz1),
+    profile, dx=-22.0, dy=0.0,
+)
+# Handle offset: base plane up to the handle's lower face,
+# at the body's base radius (the handle crosses that radius).
+_linear(
+    'MugBody.lateral_0', (_base_r, 0.0, _base_z),
+    'Handle.side_0', (_base_r, _hy, _hz0),
+    profile, dx=-70.0, dy=8.0,
+)
+# Design reach: far face of the handle minus the base radius is
+# H_REACH (1.20 in = 30.48 mm). The end-on view prints that, rather
+# than the shorter gap out to the tapered wall.
+_linear(
+    'MugBody.lateral_0', (_base_r, 0.0, _base_z),
+    'Handle.top', (_hx1, 0.0, _hz0),
+    end_on, dx=0.0, dy=-32.0,
+)
+# Handle thickness in Y, on the end-on view.
+_linear(
+    'Handle.side_0', (_hx1, -_hy, _hz0),
+    'Handle.side_0', (_hx1, _hy, _hz0),
+    end_on, dx=-14.0, dy=0.0,
+)
+# Finger-hole centre, from the axis (X) and from the base plane (Z).
+_linear(
+    'FingerHole.wall', (0.0, 0.0, _hole_z),
+    'FingerHole.wall', (_hole_x, 0.0, _hole_z),
+    profile, dx=0.0, dy=37.0,
+)
+_linear(
+    'MugBody.lateral_0', (_hole_x, 0.0, _base_z),
+    'FingerHole.wall', (_hole_x, 0.0, _hole_z),
+    profile, dx=69.0, dy=0.0,
+)
+# Finger-hole diameter. The bore axis is the front look, so the
+# vertical span of the cylinder is the diameter.
+_linear(
+    'FingerHole.wall', (_hole_x, 0.0, _hole_z - _hole_r),
+    'FingerHole.wall', (_hole_x, 0.0, _hole_z + _hole_r),
+    profile, dx=57.0, dy=0.0, kind=DiameterDimension,
+)

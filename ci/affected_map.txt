@@ -1,0 +1,31 @@
+# What a changed path touches when no import shows it (ci/affected.py,
+# reason "map line N"). One rule per line:
+#     <changed-path glob> [...] -> <test-file glob> [...]
+# `**` crosses directories, `*` does not. Imports (kenforma/ and tests/
+# modules) and string literals naming a changed file are found by the
+# script; this file is only for the rest. A checkpoint failure that the
+# PR tier missed prints the line to add here (ci/checkpoint.py bisect).
+# tests/test_pr_tier.py checks every glob on both sides still matches a
+# file in the tree, so a stale rule fails the test instead of lingering.
+
+# Collected by every test: everything with an occ test.
+tests/conftest.py pytest.ini setup.py -> tests/**/test_*.py
+
+# Tests that glob examples/ for parts.
+examples/*.kenforma -> tests/test_assembly_clash.py tests/test_edge_numbering_is_derivable.py tests/test_geometry_split_face_edges.py tests/test_gpu_edge_numbering_occ.py tests/test_mirror_builds.py tests/test_rounded_rim_names.py tests/test_step_ellipse_profiles.py tests/test_step_nx_preflight.py tests/test_through_cut_floor_baseline.py
+examples/starfighter*.kenforma -> tests/test_assembly_geometry_hash.py
+examples/** -> tests/test_clash_subprocess.py
+
+# Tests that glob drawings/ for sheets.
+drawings/**/*.kendraw -> tests/test_drawing_commands.py tests/test_drawing_dimension_witness.py tests/test_drawing_dxf_linetypes.py tests/test_drawing_dxf_release_gate.py tests/test_drawing_examples.py tests/test_drawing_lettering_by_sheet_size.py tests/test_drawing_sheet_collisions.py tests/test_drawing_title_block.py tests/test_drawings_sweep.py tests/test_edge_numbering_is_derivable.py tests/test_mirror_builds.py tests/test_runner_drawing.py
+drawings/**/*.py -> tests/test_drawing_backend_dxf.py tests/test_drawing_view_frame.py
+
+# Templates and data files the drawing backends read by path.
+kenforma/drawing/layout/*.template -> tests/test_drawing_title_block*.py
+kenforma/drawing/backend/*.tex -> tests/test_drawing_tikz_library.py tests/test_drawing_backend_latex.py
+
+# P&ID drawing-set example and ownership map, read by path.
+examples/pid/utility_skid/** docs/pid-multisheet-ownership.yaml -> tests/test_pid_multisheet_example.py tests/test_pid_multisheet_dexpi.py tests/test_pid_drawing_set.py tests/test_pid_context.py tests/test_pid_multisheet_build.py
+# P&ID engine: the pid job (.github/workflows/pid.yml). pr-tier drops
+# these files (no occ marker).
+kenforma/pid/** -> tests/test_pid_*.py tests/test_routing_pid_placement.py

@@ -1,0 +1,67 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           bolt.kenforma
+# Author:         Kenforma
+# Description:    3/8-16 UNC hex-head bolt, parametric.
+#
+#                 Geometry (all dims per ASME B18.2.1):
+#                   Shank:      Ø 0.375 in × GRIP_LENGTH in
+#                   Head:       Ø 0.640 in (across-flats 0.562 in)
+#                               Height 0.250 in
+#                   Thread run: last 0.75 in of shank is threaded
+#                               (simplified as same Ø — no helix)
+#
+#                 Coordinate convention:
+#                   Origin at bottom of shank (tip end).
+#                   +Z runs toward the head.
+#                   Head sits at Z = GRIP_LENGTH.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part   import Part, Material
+from kenforma.color  import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ──────────────────────────────────────────────
+SHANK_DIA    = 0.375 * inch   # nominal shank diameter       (in)
+HEAD_DIA     = 0.640 * inch   # hex-head circumscribed circle (in)
+HEAD_HEIGHT  = 0.250 * inch   # hex-head height               (in)
+GRIP_LENGTH  = 0.750 * inch   # shank length (under-head grip)(in)
+CHAMFER_H    = 0.030   # head top chamfer height       (in)
+
+# ── Part ────────────────────────────────────────────────────
+part = Part(
+    name     = 'bolt_3_8_16',
+    units    = units,
+    material = Material.steel(),
+    registry = reg,
+    color_hue = 220.0,
+)
+
+# ── Sketch 1: shank cross-section ───────────────────────────
+@part.sketch(part.XY_plane)
+def shank_profile(sk):
+    ctr = sk.point(0.0 * inch, 0.0 * inch, name='ctr')
+    sk.circle(ctr, radius=SHANK_DIA / 2.0, name='Shank')
+    sk.constrain(sk.fixed_point(ctr))
+    return sk
+
+# ── Feature 1: extrude the shank along +Z ───────────────────
+ShankBody = part.extrude(shank_profile, depth=GRIP_LENGTH, name='ShankBody')
+
+# ── Sketch 2: hex-head cross-section (on top of shank) ──────
+head_plane = part.offset_plane(part.XY_plane, offset=GRIP_LENGTH)
+
+@part.sketch(head_plane)
+def head_profile(sk):
+    ctr = sk.point(0.0 * inch, 0.0 * inch, name='ctr')
+    # Approximate hex as circle (SDF renders round for now — Round 2 adds hex SDF)
+    sk.circle(ctr, radius=HEAD_DIA / 2.0, name='HexHead')
+    sk.constrain(sk.fixed_point(ctr))
+    return sk
+
+# ── Feature 2: extrude the hex head ─────────────────────────
+HeadBody = part.extrude(head_profile, depth=HEAD_HEIGHT, name='HeadBody')

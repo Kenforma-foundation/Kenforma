@@ -1,0 +1,160 @@
+{
+  "id": "twin_boss_adapter_cadena",
+  "task": "Adapter plate with mirrored mounting boss and 2 mm fillet.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "adp_sk",
+        "kind": "polyline",
+        "name": "adp",
+        "unit": "mm",
+        "points": [
+          [
+            -40,
+            -20
+          ],
+          [
+            40,
+            -20
+          ],
+          [
+            40,
+            20
+          ],
+          [
+            -40,
+            20
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "adp_sk",
+        "depth": 8,
+        "name": "Adapter",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "boss_sk",
+        "kind": "circle",
+        "name": "boss",
+        "unit": "mm",
+        "cx": 24,
+        "cy": 0,
+        "radius": 8
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "boss_sk",
+        "depth": 20,
+        "name": "Boss",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "mirror",
+      "arguments": {
+        "feature": "NoBoss",
+        "plane": "YZ",
+        "name": "TwinBoss"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "mirror",
+      "arguments": {
+        "feature": "Boss",
+        "plane": "YZ",
+        "name": "TwinBoss"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "Adapter.top",
+        "radius": 2,
+        "name": "AdapterFillet",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "mirror",
+      "fillet"
+    ],
+    "feature_names": [
+      "adp_sk",
+      "Adapter",
+      "boss_sk",
+      "Boss",
+      "TwinBoss",
+      "AdapterFillet"
+    ],
+    "min_n_features": 6,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Adapter.top",
+      "Boss.top"
+    ]
+  }
+}

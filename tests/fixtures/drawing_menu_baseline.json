@@ -1,0 +1,303 @@
+[
+  {
+    "text": "Layout",
+    "plain": "Layout",
+    "command_id": "heading:layout",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Edit sheet",
+    "plain": "Edit sheet",
+    "command_id": "drawing_preview:move",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Fit sheet",
+    "plain": "Fit sheet",
+    "command_id": "drawing_preview:fit",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "1:1",
+    "plain": "1:1",
+    "command_id": "drawing_preview:1to1",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Sheet | 3D",
+    "plain": "Sheet | 3D",
+    "command_id": "viewport:tabs",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Base view",
+    "plain": "Base view",
+    "command_id": "base_view",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Section",
+    "plain": "Section",
+    "command_id": "section_view",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Detail",
+    "plain": "Detail",
+    "command_id": "detail_view",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Standard layout",
+    "plain": "Standard layout",
+    "command_id": "standard_layout",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Named Faces",
+    "plain": "Named Faces",
+    "command_id": "_named_faces_action",
+    "shortcut": "Ctrl+Shift+F",
+    "object_name": ""
+  },
+  {
+    "text": "Toggle Viewport",
+    "plain": "Toggle Viewport",
+    "command_id": "_toggle_viewport",
+    "shortcut": "Ctrl+\\",
+    "object_name": ""
+  },
+  {
+    "text": "Assembly view",
+    "plain": "Assembly view",
+    "command_id": "assembly_view",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Annotate",
+    "plain": "Annotate",
+    "command_id": "heading:annotate",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Suggest dimensions\u2026",
+    "plain": "Suggest dimensions\u2026",
+    "command_id": "_suggest_action",
+    "shortcut": "Ctrl+Shift+D",
+    "object_name": ""
+  },
+  {
+    "text": "Dimension",
+    "plain": "Dimension",
+    "command_id": "dimension",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "General notes…",
+    "plain": "General notes…",
+    "command_id": "note",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "GD&&T",
+    "plain": "GD&T",
+    "command_id": "gdt",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Datum",
+    "plain": "Datum",
+    "command_id": "datum_symbol",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Surface finish",
+    "plain": "Surface finish",
+    "command_id": "surface_finish",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Balloon",
+    "plain": "Balloon",
+    "command_id": "balloon",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Hole callout",
+    "plain": "Hole callout",
+    "command_id": "hole_callout",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Suggest Dimensions Panel",
+    "plain": "Suggest Dimensions Panel",
+    "command_id": "_suggest_view_action",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Weld",
+    "plain": "Weld",
+    "command_id": "weld",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Detail callout",
+    "plain": "Detail callout",
+    "command_id": "detail_callout",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Tables",
+    "plain": "Tables",
+    "command_id": "heading:tables",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Parts list",
+    "plain": "Parts list",
+    "command_id": "parts_list",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Revision history",
+    "plain": "Revision history",
+    "command_id": "revision_block",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Sheet",
+    "plain": "Sheet",
+    "command_id": "heading:sheet",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Add sheet",
+    "plain": "Add sheet",
+    "command_id": "add_sheet",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Sheet size & scale",
+    "plain": "Sheet size & scale",
+    "command_id": "sheet",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Title block",
+    "plain": "Title block",
+    "command_id": "title_block",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Revise…",
+    "plain": "Revise…",
+    "command_id": "revise",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Release",
+    "plain": "Release",
+    "command_id": "release",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Check & Export",
+    "plain": "Check & Export",
+    "command_id": "heading:check_export",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Export PDF\u2026",
+    "plain": "Export PDF\u2026",
+    "command_id": "_export_pdf_action",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Export SVG\u2026",
+    "plain": "Export SVG\u2026",
+    "command_id": "_export_svg_action",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Check",
+    "plain": "Check",
+    "command_id": "check",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Export DXF",
+    "plain": "Export DXF",
+    "command_id": "export_dxf",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Export DXF (R2013)…",
+    "plain": "Export DXF (R2013)…",
+    "command_id": "export_dxf_r2013",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Export Kenforma DWG (KF1)",
+    "plain": "Export Kenforma DWG (KF1)",
+    "command_id": "export_dwg",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "Export DWG…",
+    "plain": "Export DWG…",
+    "command_id": "export_dwg_converter",
+    "shortcut": "",
+    "object_name": ""
+  },
+  {
+    "text": "PMI",
+    "plain": "PMI",
+    "command_id": "_pmi_action",
+    "shortcut": "Ctrl+Shift+T",
+    "object_name": ""
+  },
+  {
+    "text": "Stale part references",
+    "plain": "Stale part references",
+    "command_id": "stale_part_refs",
+    "shortcut": "",
+    "object_name": ""
+  }
+]

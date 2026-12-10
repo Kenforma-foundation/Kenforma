@@ -1,0 +1,68 @@
+{
+  "id": "stack_then_mates_repair",
+  "task": "A two-instance stack: hold the cover 10 mm off the base +Z face, at 90 degrees about +Z, and keep the +Z faces parallel.",
+  "edits": [
+    {
+      "tool": "mate_distance",
+      "arguments": {
+        "instance_a": "base",
+        "face_a": "X",
+        "instance_b": "cover",
+        "face_b": "-Z",
+        "distance": 10,
+        "name": "gap",
+        "unit": "mm"
+      },
+      "expect_ok": false
+    },
+    {
+      "tool": "mate_distance",
+      "arguments": {
+        "instance_a": "base",
+        "face_a": "+Z",
+        "instance_b": "cover",
+        "face_b": "-Z",
+        "distance": 10,
+        "name": "gap",
+        "unit": "mm"
+      },
+      "expect_ok": true
+    },
+    {
+      "tool": "mate_angle",
+      "arguments": {
+        "instance_a": "base",
+        "face_a": "+Z",
+        "instance_b": "cover",
+        "face_b": "+Z",
+        "angle": 90,
+        "name": "right",
+        "unit": "degree"
+      },
+      "expect_ok": true
+    },
+    {
+      "tool": "mate_parallel",
+      "arguments": {
+        "instance_a": "base",
+        "face_a": "+Z",
+        "instance_b": "cover",
+        "face_b": "+Z",
+        "name": "flat"
+      },
+      "expect_ok": true
+    },
+    {
+      "tool": "query_mates",
+      "arguments": {}
+    }
+  ],
+  "target": {
+    "target_kind": "assembly",
+    "mate_kinds": ["offset", "angle", "parallel"],
+    "mate_names": ["gap", "right", "flat"],
+    "min_n_mates": 3,
+    "min_n_instances": 2,
+    "instance_names": ["base", "cover"]
+  }
+}

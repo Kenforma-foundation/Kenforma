@@ -1,0 +1,25 @@
+{
+  "entities": [
+    {
+      "name": "A",
+      "type": "point",
+      "x_si": 0.0,
+      "y_si": 0.0
+    },
+    {
+      "name": "B",
+      "type": "point",
+      "x_si": 0.01,
+      "y_si": 0.0
+    },
+    {
+      "end": "B",
+      "name": "AB",
+      "start": "A",
+      "type": "line"
+    }
+  ],
+  "n_constraints": 0,
+  "name": "pre_infinite",
+  "plane": "XY"
+}

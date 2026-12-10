@@ -1,0 +1,201 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           starfighter_wing.kenforma
+# Author:         Kenforma
+# Description:    One S-foil wing panel. The same file is placed four
+#                 times by starfighter.kenforma; nothing here knows
+#                 which of the four it is.
+#
+#                 Local frame, and the assembly depends on it:
+#                   +X  span, root at x = 0, tip outboard
+#                   +Z  chord, nose of the ship forward
+#                   +Y  thickness, the panel spans y = 0 .. WING_THICK
+#
+#                 The hinge boss is turned about the wing's own Z, so
+#                 the hinge line runs fore-aft. That is what lets one
+#                 angle open all four panels into the X.
+#
+#                 Demonstrates:
+#                   - a tapered, swept, kinked planform, with the tip
+#                     and root ribs found from the profile rather than
+#                     counted, so datum A cannot drift onto another face
+#                   - a leading-edge strake standing off the panel
+#                   - a boss extruded on a second axis from the same part
+#                   - rename_face: WingRoot is the face that lands on
+#                     the fuselage pad, HingeBore is the boss bore
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+SPAN        = 16.00 * inch   # root to tip
+CHORD_ROOT  =  5.60 * inch   # chord at the root rib
+TAPER       =  0.45          # tip chord / root chord, dimensionless
+SWEEP       =  2.20 * inch   # how far aft the tip chord sits
+WING_THICK  =  0.55 * inch
+
+BOSS_DIA    =  1.60 * inch   # hinge boss at the root
+BOSS_LEN    =  3.60 * inch   # along the hinge, fore-aft
+BOSS_X      =  0.90 * inch   # span station of the hinge line
+BORE_DIA    =  0.70 * inch   # the hinge pin bore, right through
+
+CHORD_TIP   = CHORD_ROOT * TAPER
+BOSS_Z0     = -BOSS_LEN / 2
+ZERO        = 0.0 * inch
+
+part = Part(
+    name      = 'starfighter_wing',
+    units     = units,
+    material  = Material.carbon_fiber(),
+    registry  = reg,
+    color_hue = 28.0,
+    part_number = 'KF-SF-2001',
+    description = 'WING, S-FOIL, CARBON FIBRE',
+)
+
+# ── Planform: tapered, swept and kinked ────────────────────
+# (span, chord) in the XZ plane. Walked root-trailing first, so the
+# root rib is the edge that closes the loop.
+#
+# The leading edge is broken by a kink at KINK_SPAN rather than running
+# straight from root to tip. One extra point, and it is the difference
+# between a trapezoid and a wing: the inboard leading edge sweeps hard,
+# the outboard panel sweeps less, which is the planform every fighter
+# with a strake actually has.
+KINK_SPAN   = 0.38          # fraction of span where the leading edge breaks
+KINK_CHORD  = 0.72          # chord there, as a fraction of the root chord
+
+_kink_x = SPAN * KINK_SPAN
+_kink_z = (CHORD_ROOT * KINK_CHORD) / 2 + SWEEP * KINK_SPAN * 0.35
+
+PLANFORM = [
+    (ZERO,    -CHORD_ROOT / 2),               # root trailing
+    (SPAN,    -CHORD_TIP / 2 + SWEEP),        # tip trailing
+    (SPAN,     CHORD_TIP / 2 + SWEEP),        # tip leading   (segment 1)
+    (_kink_x,  _kink_z),                      # leading-edge kink
+    (ZERO,     CHORD_ROOT / 2),               # root leading
+]
+
+# The tip rib and the root rib, found rather than counted, so a further
+# point on the leading edge cannot silently move datum A onto the wrong
+# face. The tip rib is the segment whose ends are both at full span; the
+# root rib is the one that closes the loop back to the start.
+WING_TIP_SEGMENT  = next(
+    i for i in range(len(PLANFORM) - 1)
+    if PLANFORM[i][0] == SPAN and PLANFORM[i + 1][0] == SPAN
+)
+WING_ROOT_SEGMENT = len(PLANFORM) - 1
+
+
+@part.sketch(part.XZ_plane, name='planform')
+def planform(sk):
+    sk.polyline(PLANFORM, name='planform')
+    return sk
+
+Panel = part.extrude(planform, depth=WING_THICK, name='Panel')
+
+# ── Leading-edge strake, root to kink ──────────────────────
+# A shallow fairing standing proud of the upper surface along the
+# inboard leading edge, where a real one carries the cannon feed. It is
+# the one op this wing gains, and it buys the thing a slab cannot have:
+# a silhouette that changes along the span.
+STRAKE_RISE = 0.42 * inch   # how far it stands off the panel
+STRAKE_BACK = 0.55          # how far aft it reaches, as a fraction of chord
+
+strake_base = part.offset_plane(part.XZ_plane, offset=WING_THICK)
+
+
+@part.sketch(strake_base, name='strake_plan')
+def strake_plan(sk):
+    sk.polyline(
+        [
+            (ZERO,     CHORD_ROOT / 2),
+            (_kink_x,  _kink_z),
+            (_kink_x,  _kink_z - CHORD_ROOT * STRAKE_BACK * 0.45),
+            (ZERO,     CHORD_ROOT / 2 - CHORD_ROOT * STRAKE_BACK),
+        ],
+        name = 'strake',
+    )
+    return sk
+
+Strake = part.extrude(strake_plan, depth=STRAKE_RISE, name='Strake')
+
+# ── Hinge boss: a cylinder on the wing's own Z ─────────────
+# Sketched on an XY plane at the boss's forward end and extruded aft
+# along +Z, so its axis is the hinge line. Centred in thickness so the
+# boss is proud of both faces of the panel.
+boss_plane = part.offset_plane(part.XY_plane, offset=BOSS_Z0)
+
+@part.sketch(boss_plane, name='boss_profile')
+def boss_profile(sk):
+    centre = sk.point(BOSS_X, WING_THICK / 2, name='hinge_centre')
+    boss = sk.circle(centre, radius=BOSS_DIA / 2, name='boss')
+    # Centre pin plus radius residual: fixed_point alone leaves
+    # the radius column free (same pair as cut_plate / bracket).
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(boss) == BOSS_DIA / 2,
+    )
+    return sk
+
+Boss = part.extrude(boss_profile, depth=BOSS_LEN, name='Boss')
+
+# ── Hinge bore, right through the boss ─────────────────────
+# Overshot at both ends so the cut opens rather than closing a shell.
+bore_plane = part.offset_plane(part.XY_plane, offset=BOSS_Z0 - 0.25 * inch)
+
+@part.sketch(bore_plane, name='bore_profile')
+def bore_profile(sk):
+    centre = sk.point(BOSS_X, WING_THICK / 2, name='bore_centre')
+    bore = sk.circle(centre, radius=BORE_DIA / 2, name='bore')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(bore) == BORE_DIA / 2,
+    )
+    return sk
+
+HingeBore = part.cut_extrude(bore_profile, depth=BOSS_LEN + 0.50 * inch,
+                             direction='+Z', name='HingeBore')
+
+# ── The names the assembly and a .kendraw use ──────────────
+part.rename_face(f'Panel.side_{WING_ROOT_SEGMENT}', 'WingRoot')  # onto the pad
+part.rename_face(f'Panel.side_{WING_TIP_SEGMENT}', 'WingTip')
+part.rename_face('HingeBore.wall', 'HingeBore')
+
+# HingeBoss names a real ACTIVE face and is the right name for it, but
+# it is the one surface in these four parts that does **not** bind to
+# OCC geometry today: the panel splits the boss cylinder into two
+# pieces that do not touch, and the binder's grouping rule only unions
+# pieces that share a generatrix edge (that rule exists to keep
+# spur_gear's 24 tooth-gap arcs apart, so it is declining correctly
+# rather than failing). A drawing should dimension the bore, not the
+# boss, until that is resolved.
+part.rename_face('Boss.lateral', 'HingeBoss')
+
+# ── Datum reference frame (Phase D5.1) ─────────────────────
+# Datums are facts about the geometry, not about a sheet: two drawings
+# of this wing must not be able to disagree about which face is datum A,
+# so they are declared here on the part and every drawing reads the same
+# table (docs/phase-d5-gdt-design.md D5-3, and bracket.kenforma does the
+# same).
+#
+# A — the root rib. Primary, because it is the face that lands on the
+#     fuselage pad: locate the wing against the hull and everything
+#     else on the panel follows from there.
+# B — the lower panel face, secondary. It sets the thickness direction,
+#     which is what a position tolerance on the hinge bore needs in
+#     order to mean anything.
+#
+# Two, not three. A third datum would have to be WingTip or a panel
+# edge, and neither locates the part against anything it mounts to —
+# the wing is held by its root and its hinge, so a frame that pretends
+# otherwise would be decoration. The hinge bore is the feature a sheet
+# tolerances *to* A and B, not a datum itself.
+part.named_face('WingRoot').as_datum('A')
+part.named_face('Panel.bottom').as_datum('B')

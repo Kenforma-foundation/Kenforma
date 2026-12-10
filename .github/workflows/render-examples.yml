@@ -1,0 +1,136 @@
+# Kenforma example hero renders (dispatch only)
+# =============================================
+# Owned by the GPU seat. Marketing PNGs of shipped examples for a brag
+# deck, from the real Kenforma GL viewport (grabFramebuffer), not
+# matplotlib.
+#
+# Trigger: workflow_dispatch only. No push, pull_request, schedule
+# or workflow_run. Lead/Andrew dispatch it in an idle window.
+#
+# Runner: [self-hosted, linux, kf-occ-gate, t4]. That set matches
+# kf-runner-gpu2 alone (tests/test_runner_labels.py RUNNERS), the same
+# card as render-benchmark.yml. [self-hosted, linux, gpu] is the laptop
+# (aduggleby) and must never go on gpu2; t4 keeps this off cpu-1.
+#
+# First step: fail unless RUNNER_NAME is kf-runner-gpu2 and gh is
+# on PATH. Then if any pr-tier.yml, checkpoint.yml or release.yml run
+# is queued, in_progress, pending, waiting or requested, emit
+# ::notice:: and exit 0. Later steps skip (if: idle). Do not steal
+# gpu2 from the tier jobs.
+#
+# Card: scripts/render_examples.py writes PNGs; those files are the
+# artifact named example-renders. Do not commit the PNGs.
+
+name: render-examples
+
+on:
+  workflow_dispatch:
+    inputs:
+      examples:
+        description: 'Comma-separated names under examples/ (empty = script default: bracket,b165_flange,lifting_eye,turbopump_impeller)'
+        required: false
+        type: string
+        default: ''
+      resolution:
+        description: 'Output resolution WxH'
+        required: false
+        type: string
+        default: '1920x1080'
+
+concurrency:
+  group: render-examples
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PYTHONNOUSERSITE: '1'
+
+jobs:
+  renders:
+    name: example hero PNGs
+    runs-on: [self-hosted, linux, kf-occ-gate, t4]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Skip if a gpu2 tier job is busy
+        id: idle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          runner="${RUNNER_NAME:-unknown}"
+          if [[ "$runner" != kf-runner-gpu2 ]]; then
+            echo "::error::render-examples runs only on kf-runner-gpu2; runner $runner took it"
+            exit 1
+          fi
+          if ! command -v gh >/dev/null; then
+            echo "::error::gh is not on PATH on runner $runner; install the GitHub CLI on kf-runner-gpu2"
+            exit 1
+          fi
+          repo="${GITHUB_REPOSITORY}"
+          busy=0
+          for wf in pr-tier.yml checkpoint.yml release.yml; do
+            for status in queued in_progress pending waiting requested; do
+              count=$(gh api "repos/${repo}/actions/workflows/${wf}/runs?status=${status}&per_page=1" --jq '.total_count')
+              if [[ "${count}" -gt 0 ]]; then
+                busy=1
+              fi
+            done
+          done
+          if [[ "${busy}" -gt 0 ]]; then
+            echo "::notice::pr-tier.yml, checkpoint.yml or release.yml has a queued, in_progress, pending, waiting or requested run; skipping example renders"
+            echo "idle=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "idle=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        if: steps.idle.outputs.idle == 'true'
+
+      - name: Runner kind
+        if: steps.idle.outputs.idle == 'true'
+        id: kind
+        shell: bash
+        run: bash ci/runner_kind.sh occ-gate
+
+      - name: Install kenforma and the test tools
+        if: steps.idle.outputs.idle == 'true'
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' 'ruff==0.15.8' 'pypdfium2==5.13.0' 'cairosvg==2.9.1' 'Pillow' -c ci/constraints-qt.txt
+
+      - name: Render example heroes
+        if: steps.idle.outputs.idle == 'true'
+        id: render
+        env:
+          RENDER_EXAMPLES: ${{ github.event.inputs.examples }}
+          RENDER_RESOLUTION: ${{ github.event.inputs.resolution }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset QT_QPA_PLATFORM || true
+          mkdir -p "$RUNNER_TEMP/example-renders"
+          args=(
+            --out "$RUNNER_TEMP/example-renders"
+            --resolution "${RENDER_RESOLUTION}"
+          )
+          if [[ -n "${RENDER_EXAMPLES}" ]]; then
+            args+=(--examples "${RENDER_EXAMPLES}")
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" scripts/render_examples.py "${args[@]}"
+          ls -l "$RUNNER_TEMP/example-renders"
+
+      - name: Upload example renders
+        if: steps.idle.outputs.idle == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: example-renders
+          path: ${{ runner.temp }}/example-renders/*.png
+          if-no-files-found: error
+          retention-days: 30

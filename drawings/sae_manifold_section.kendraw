@@ -1,0 +1,195 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        sae_manifold_section.kendraw
+# Author:         Andrew Duggleby
+# Description:    SAE manifold block, sheet 2 — the inlet port, in a
+#                 top view and a section on the port axis. The first
+#                 shipped sheet to carry a SectionView at all.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/sae_manifold_section.kendraw
+# Produces drawings/sae_manifold_section.svg.
+#
+# Why a second sheet and not more views on VAS-0005-01
+# ----------------------------------------------------
+# Sheet 1 is about the block and its R1/8 edge break. This one is
+# about the port, and the port needs two views sheet 1 deliberately
+# does not have. Keeping them apart also keeps sheet 1's output from
+# moving for two unrelated reasons at once — it already moves under
+# the 2026-09-09 view-side fix.
+#
+# Why the top view is possible now, and was not on 2026-09-08
+# -----------------------------------------------------------
+# Sheet 1's own comment records why it has no top view: measured then,
+# "the SAE-08 port in `Block.top` projects as *hidden* lines in a top
+# view". It did. Every canonical view was drawn from the far side of
+# the part until the projector's frame was fixed
+# (`docs/drawings-view-convention.md` §"Which side each view shows").
+# Re-measured on the fixed tree, both port circles come back
+# `visible_sharp` at ⌀22.225 and ⌀9.931 — which is what a top view of a
+# blind counterbore in the top face has to show, and it is why this
+# sheet can call both diameters out where sheet 1 had to leave them in
+# the part file.
+#
+# `Block.top` still does not bind in a top view while `Block.bottom`
+# does — the other half of sheet 1's note, and it survives the fix
+# untouched. Nothing here anchors on `Block.top` in the top view, so
+# this sheet does not rest on that answer either. Raised, not guessed.
+#
+# What the section is for
+# -----------------------
+# The SAE-08 port is a counterbore over a tap drill, one above the
+# other along Z. No outside view of this block separates them: from the
+# top they are concentric circles, and from any side they are hidden
+# lines behind 50.8 mm of aluminium. The two depths below exist only in
+# the section, and only on this sheet.
+#
+# Y14.5 §1.4(f): VAS-0005-01 used to print the same 2.540 and 17.475
+# from the same cut. A feature of size is specified once. Those two
+# are sectioned depths, so they moved here — next to the port
+# diameters — and left the unsectioned envelope (block 38.1 on the
+# right view) on sheet 1. The A-A letter path is untouched; both
+# sheets still show the same plane.
+#
+# `SectionView` shipped in D3 and no drawing used one. Three defects in
+# that path were found and fixed on 2026-09-09 — #349 the cut face's
+# wire order, #354 hatching missing from the PDF and DXF backends, #363
+# holes in a cut face — every one of them found by rendering a section
+# and looking at it, none by the suite. That is the same gap
+# `gusset_weldment` closed for weld symbols and sheet 1's R callout
+# closed for radii.
+#
+# The cutting-plane line is drawn on the top view
+# -----------------------------------------------
+# `cutting_plane_geometry` places the chain on the view that sees the
+# plane edge-on (this sheet's top view), through the projected plane
+# point, with arrows in the viewing direction and the letter at each
+# arrow. The section is captioned SECTION A-A. A metric sheet uses
+# the ISO 128 thin long-dash-dot chain with thick ends. An inch
+# sheet uses the ASME Y14.2 thick phantom chain.
+#
+# `label='A'` is the same letter sheet 1 writes, because it is the
+# same plane (port axis, Y=25.4). The letter source is the plane, not
+# the sheet.
+#
+# TODO (Y14.5 §1.4(f) split, still the lead's): this sheet and
+# `sae_manifold` both dimension the same two port depths from this
+# same section. A feature of size is meant to be specified once.
+# Removing a section or a depth from a shipped sheet is not this
+# change.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView, SectionView,
+    LinearDimension, BilateralTol,
+)
+from kenforma.drawing.annotation import DiametralDimension
+
+d = Drawing(
+    sheet = Sheet.B(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'SAE Manifold — Inlet Port, Section A-A',
+        drawing_number = 'VAS-0005-02',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 9),
+        # "Al" and not "Aluminium", which is not a style choice.
+        # The DXF backend wraps this note to a line budget wider than
+        # the lines it then draws, so a note that looks wrapped
+        # overruns the notes cell's right rule. Measured against the
+        # rule at x=426.80 mm, with ezdxf's own metrics for the font
+        # the backend registers:
+        #
+        #   "Aluminium 6061-T6. SECTION A-A on ..."   +7.41 mm  over
+        #   "Al 6061-T6. SECTION A-A on the port ..." -0.98 mm  fits
+        #
+        # **Sheet 1 overruns by 3.37 mm and is shipped that way**, so
+        # this is a live defect in the backend and not something this
+        # sheet introduced — the residue of the lettering-width bug PR
+        # #337 fixed the cap-height half of. Shortening the note is a
+        # dodge, and it is taken here rather than shipping a second
+        # sheet with text through its own rule. Raised, not fixed.
+        notes          = ('Al 6061-T6. SECTION A-A on the port axis, '
+                          'Y=25.4. Sheet 2 of 2.'),
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+part = d.load_part(
+    __file__,
+    '../examples/sae_manifold.kenforma',
+)
+
+# ── Views ───────────────────────────────────────────────────
+# The block is 76.2 across, 50.8 deep and 38.1 tall. Y14.3 puts a
+# section beside the view its plane is drawn on, so the section sits to
+# the right of the top view and shares its vertical centre.
+TOP_POS     = (130.0, 170.0)
+SECTION_POS = (295.0, 170.0)
+
+top = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = TOP_POS,
+))
+
+# The plane passes through the port's axis at y = 25.4, the block
+# centre where `sae_port` put it. The normal is (0, −1, 0): material
+# on −Y is removed. Front looks along +Y from −Y, so the camera
+# stands on the removed side and looks at the cut. The same plane
+# as sheet 1.
+section = d.view(SectionView(
+    part                 = part,
+    projection           = 'front',
+    cutting_plane_point  = (38.1, 25.4, 19.05),
+    cutting_plane_normal = (0.0, -1.0, 0.0),
+    label                = 'A',
+    pos                  = SECTION_POS,
+))
+
+# ── The port's diameters, from the top view ─────────────────
+# Both walls are bored along Z, so both resolve as circles in a top
+# view and nowhere else: `ViewCircle` refuses a face whose axis is not
+# parallel to the look direction, because the projection is an ellipse
+# then and a diameter drawn across one would be a lie.
+#
+# Tolerances are the port's, not the block's. The counterbore is a
+# seal face for an O-ring boss fitting and the tap drill is a thread
+# blank; neither is a machined fit, and ±0.13 (~±0.005 in) is what a
+# shop holds on a drilled and counterbored hole.
+d.annotate(DiametralDimension(
+    circle    = top.circle(part.named_face('InletPort_counterbore.wall')),
+    pos       = (202.0, 127.0),
+    tolerance = BilateralTol(0.130),
+))
+
+d.annotate(DiametralDimension(
+    circle    = top.circle(part.named_face('InletPort.wall')),
+    pos       = (202.0, 212.0),
+    tolerance = BilateralTol(0.130),
+))
+
+# ── The port's depths, from the section ─────────────────────
+# What the section is for, and why they live here only. Both are
+# ordinary linear dimensions along the bore axis. The section is the
+# only view on either sheet where the faces they span are visible,
+# which is why they left VAS-0005-01 rather than being restated
+# there as hidden-line depths.
+d.annotate(LinearDimension(
+    from_     = section.endpoint(part.named_face('Block.top'),
+                                 at='centroid'),
+    to_       = section.endpoint(
+        part.named_face('InletPort_counterbore.bottom'), at='centroid'),
+    pos       = (245.0, 208.0),
+    tolerance = BilateralTol(0.130),
+))
+
+d.annotate(LinearDimension(
+    from_     = section.endpoint(part.named_face('Block.top'),
+                                 at='centroid'),
+    to_       = section.endpoint(part.named_face('InletPort.bottom'),
+                                 at='centroid'),
+    pos       = (226.0, 208.0),
+    tolerance = BilateralTol(0.130),
+))

@@ -1,0 +1,39 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           m8_hex_bolt.kenforma
+# Description:    Standard M8x1.25 hex-head bolt, 30mm long, 20mm thread
+#                 length. Demonstrates Part.thread_bolt() — the threaded
+#                 portion is rendered at minor diameter per drawing
+#                 convention. Threads themselves are not modelled; STEP
+#                 export tags the threaded face with the spec for cosmetic-
+#                 thread display in NX/SolidWorks.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+part = Part(
+    name      = 'M8x30_hex_bolt',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 220.0,
+)
+
+# Hex bolt: M8x1.25, 30mm long under head, 20mm threaded portion.
+# Per ASME B18.2.1 a 30mm M8 bolt would have ~22mm thread length; we
+# specify 20mm explicitly so the unthreaded shank is visible.
+part.thread_bolt(
+    spec          = 'M8x1.25',
+    length        = 30.0 * mm,
+    thread_length = 20.0 * mm,
+    head          = 'hex',
+    runout        = True,        # 30 deg taper at thread/shank junction
+    tip_chamfer   = True,        # 30 deg x 1 pitch chamfer at tip
+)

@@ -1,0 +1,90 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_turbine.kenforma
+# Author:         Kenforma examples
+# Description:    Turbine wheel. A revolved hub and eight
+#                 blades. The bore follows SHAFT_DIA. The
+#                 tip is at WHEEL_DIA / 2, which is inside
+#                 the exhaust cone (the cone bore is r = 36,
+#                 so the tip stays at or under r = 35).
+#                 The assembly seats HubFront on the shaft
+#                 shoulder, directly aft of the NGV.
+#
+#                 Local frame: +Z aft. HubFront is z = 0.
+#                 NutFace is the aft face.
+#
+#                 Demonstrates: revolve, extrude, polyline,
+#                               pattern_circular.
+#
+#                 Specification: the blades are a θ–z section,
+#                 chord about 35° to the axis and 1.5 mm
+#                 thick, extruded radially. Not an r–θ
+#                 section extruded along Z.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+SHAFT_DIA = 8.0 * mm
+WHEEL_DIA = 66.0 * mm
+BORE      = SHAFT_DIA + 0.4 * mm
+N_BLADES  = 8
+# 0.4 mm inside the hub wall (r = 16). The extrude runs
+# from here out to WHEEL_DIA / 2.
+ROOT_R = 15.6 * mm
+
+part = Part(
+    name='micro_turbojet_turbine',
+    units=units,
+    material=Material.inconel(),
+    registry=ColorRegistry(),
+    color_hue=12.0,
+    part_number='KF-MTJ-0410',
+    description='WHEEL, TURBINE, 8 BLADE',
+)
+
+@part.sketch(part.XZ_plane, name='sk_hub')
+def hub(sk):
+    bore_r = BORE / 2.0
+    # The rim stays at r = 16 from z = 1 to z = 9 so the
+    # blade root, 0.4 mm inside that wall, is in metal
+    # for the whole chord.
+    sk.polyline([
+        (bore_r,    0.0 * mm),
+        (12.0 * mm, 0.0 * mm),
+        (16.0 * mm, 1.0 * mm),
+        (16.0 * mm, 9.0 * mm),
+        (12.0 * mm, 10.0 * mm),
+        (bore_r,    10.0 * mm),
+    ], name='meridian')
+    return sk
+
+part.revolve(hub, name='Hub', axis=part.axis.Z)
+
+# YZ at the root: sketch-x circumferential, sketch-y axial.
+vane_plane = part.offset_plane(part.YZ_plane, offset=ROOT_R)
+
+@part.sketch(vane_plane, name='sk_blade')
+def blade(sk):
+    # Same 35° chord and 1.5 mm thickness as the NGV,
+    # shifted aft so it sits inside the rim.
+    sk.polyline([
+        (-2.22 * mm, 2.43 * mm),
+        ( 0.99 * mm, 7.03 * mm),
+        ( 2.23 * mm, 6.17 * mm),
+        (-1.00 * mm, 1.57 * mm),
+    ], name='blade')
+    return sk
+
+blade = part.extrude(
+    blade, depth=(WHEEL_DIA / 2.0) - ROOT_R, direction='+X', name='Blade')
+part.pattern_circular(
+    blade, axis=part.axis.Z, count=N_BLADES, name='Blades')
+
+part.rename_face('Hub.lateral_0', 'HubFront')
+part.rename_face('Hub.lateral_4', 'NutFace')
+part.rename_face('Hub.lateral_5', 'HubBore')

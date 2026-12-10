@@ -1,0 +1,58 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           chamfered_block.kenforma
+# Description:    50 × 50 × 20 mm pad with a 45° chamfer
+#                 around the top face. One-feature tutorial
+#                 for part.chamfer — same selector rules as
+#                 fillet; distance= alone is a 45° break.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH    = 50.0 * mm
+DEPTH    = 50.0 * mm
+THICK    = 20.0 * mm
+DISTANCE =  2.0 * mm   # 45° equal-setback; two-distance form is deferred
+ZERO     =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'chamfered_block',
+    units       = units,
+    material    = Material.steel(),
+    registry    = reg,
+    color_hue   = 210.0,
+    part_number = 'KF-CHM-0001',
+    description = 'PAD, WHOLE-FACE CHAMFER TUTORIAL, 1018',
+)
+
+# ── Host pad ───────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def pad_profile(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, DEPTH),
+        (ZERO,  DEPTH),
+    ], name='outline')
+    return sk
+
+Pad = part.extrude(pad_profile, depth=THICK, name='Pad')
+
+# ── Taught feature: whole-face chamfer on Pad.top ──────────
+# Same late-resolved identifier as fillet. A face means every
+# edge of that face; a '.edge_N' list would pick individuals.
+# Last, for the same build_order reason as fillet.
+part.chamfer(
+    part.named_face('Pad.top'),
+    distance = DISTANCE,
+    name     = 'TopBreak',
+)

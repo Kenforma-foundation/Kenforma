@@ -1,0 +1,75 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0 -- /home/user/kf-venv/bin/python
+hypothesis profile 'ci' -> database=None, deadline=None, print_blob=True, derandomize=True, suppress_health_check=(HealthCheck.too_slow,)
+rootdir: /home/user/kenforma
+configfile: pytest.ini
+plugins: hypothesis-6.168.2, timeout-2.4.0, xdist-3.8.0, cov-7.1.0, platformdirs-4.12.0
+created: 8/8 workers
+8 workers [28349 items]
+
+scheduling tests via WorkStealingScheduling
+Fatal Python error: Segmentation fault
+
+Thread 0x0000730f3efff6c0 (most recent call first):
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 534 in read
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 567 in from_io
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1160 in _thread_receiver
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 341 in run
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 411 in _perform_spawn
+
+Current thread 0x0000730f3ffb7600 (most recent call first):
+  File "/home/user/kenforma/kenforma/ui/mainwindow.py", line 10659 in _setup_menu
+  File "/home/user/kenforma/kenforma/ui/mainwindow.py", line 286 in __init__
+  File "/home/user/kenforma/tests/test_drawing_menu.py", line 128 in _open
+  File "/home/user/kenforma/tests/test_drawing_menu.py", line 775 in test_palette_only_rows_stay_in_ctrl_k
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/python.py", line 167 in pytest_pyfunc_call
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_callers.py", line 121 in _multicall
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_hooks.py", line 512 in __call__
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/python.py", line 1707 in runtest
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 184 in pytest_runtest_call
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_callers.py", line 121 in _multicall
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_hooks.py", line 512 in __call__
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 250 in <lambda>
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 361 in from_call
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 249 in call_and_report
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 139 in runtestprotocol
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 118 in pytest_runtest_protocol
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_callers.py", line 121 in _multicall
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_hooks.py", line 512 in __call__
+  File "/home/user/kf-venv/lib/python3.12/site-packages/xdist/remote.py", line 227 in run_one_test
+  File "/home/user/kf-venv/lib/python3.12/site-packages/xdist/remote.py", line 206 in pytest_runtestloop
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_callers.py", line 121 in _multicall
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_hooks.py", line 512 in __call__
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/main.py", line 384 in _main
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/main.py", line 330 in wrap_session
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/main.py", line 377 in pytest_cmdline_main
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_callers.py", line 121 in _multicall
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_hooks.py", line 512 in __call__
+  File "/home/user/kf-venv/lib/python3.12/site-packages/xdist/remote.py", line 427 in <module>
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1291 in executetask
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 341 in run
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 411 in _perform_spawn
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 389 in integrate_as_primary_thread
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1273 in serve
+  File "/home/user/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1806 in serve
+  File "<string>", line 8 in <module>
+  File "<string>", line 1 in <module>
+
+Extension modules: numpy._core._multiarray_umath, numpy.linalg._umath_linalg, _cyutility, scipy._cyutility, scipy._lib._ccallback_c, scipy.linalg._fblas, scipy.linalg._flapack, scipy.linalg._batched_linalg, charset_normalizer.md, charset_normalizer.cd, numpy.random._common, numpy.random.bit_generator, numpy.random._bounded_integers, numpy.random._pcg64, numpy.random._generator, numpy.random._mt19937, numpy.random._philox, numpy.random._sfc64, numpy.random.mtrand, scipy.linalg._cythonized_array_utils, scipy.linalg._solve_toeplitz, scipy.linalg._internal_matfuncs, scipy.linalg._linalg_pythran, scipy.linalg.cython_blas, scipy.linalg.cython_lapack, scipy.linalg._decomp_update, scipy.sparse._sparsetools, _csparsetools, scipy.sparse._csparsetools, scipy.sparse.linalg._dsolve._superlu, scipy.sparse.linalg._eigen.arpack._arpacklib, scipy.sparse.linalg._propack, scipy.optimize._group_columns, scipy._lib.messagestream, scipy.optimize._trlib._trlib, scipy.optimize._lbfgsb, _moduleTNC, scipy.optimize._moduleTNC, scipy.optimize._slsqplib, scipy.optimize._minpack, scipy.optimize._lsq.givens_elimination, scipy.optimize._zeros, scipy._lib._uarray._uarray, scipy.special._ufuncs_cxx, scipy.special._ellip_harm_2, scipy.special._special_ufuncs, scipy.special._gufuncs, scipy.special._ufuncs, scipy.special._specfun, scipy.special._comb, scipy.linalg._decomp_interpolative, scipy.optimize._bglu_dense, scipy.optimize._lsap, scipy.spatial._ckdtree, scipy.spatial._hausdorff, scipy.spatial._distance_wrap, scipy.spatial._qhull, scipy.spatial._voronoi, scipy.spatial.transform._rotation_cy, scipy.spatial.transform._rigid_transform_cy, scipy.optimize._direct, PyQt6.QtCore, PyQt6.QtGui, PyQt6.QtWidgets, PyQt6.QtOpenGL, PyQt6.QtOpenGLWidgets, OpenGL_accelerate.errorchecker, OpenGL_accelerate.wrapper, OpenGL_accelerate.formathandler, OpenGL_accelerate.arraydatatype, OpenGL_accelerate.latebind, OpenGL_accelerate.vbo, PIL._imaging, kiwisolver._cext, ezdxf.acc.vector, ezdxf.acc.matrix44, ezdxf.acc.construct, ezdxf.acc.bezier4p, ezdxf.acc.bezier3p, ezdxf.acc.bspline, ezdxf.acc.mapbox_earcut, ezdxf.acc.np_support, PyQt6.QtPrintSupport, PyQt6.Qsci, PyQt6.QtTest, PyQt6.QtSvg, PyQt6.QtSvgWidgets, OCC.Core._gp, OCC.Core._Standard, OCC.Core._NCollection, OCC.Core._TColStd, OCC.Core._TCollection, OCC.Core._BRepExtrema, OCC.Core._TopoDS, OCC.Core._Message, OCC.Core._OSD, OCC.Core._TopAbs, OCC.Core._TopLoc, OCC.Core._Extrema, OCC.Core._math, OCC.Core._Adaptor3d, OCC.Core._Geom, OCC.Core._GeomAbs, OCC.Core._TColgp, OCC.Core._Adaptor2d, OCC.Core._Geom2d, OCC.Core._GeomAdaptor, OCC.Core._Bnd, OCC.Core._BVH, OCC.Core._Poly, OCC.Core._TShort, markupsafe._speedups, yaml._yaml, OCC.Core._BRepGProp, OCC.Core._GProp, OCC.Core._BRepAdaptor, OCC.Core._Geom2dAdaptor, OCC.Core._TopExp, OCC.Core._TopTools, OCC.Core._BRep, OCC.Core._BRepPrimAPI, OCC.Core._BRepBuilderAPI, OCC.Core._BRepTools, OCC.Core._BRepPrim, OCC.Core._BRepSweep, OCC.Core._Sweep, OCC.Core._GC, OCC.Core._gce, OCC.Core._BRepAlgoAPI, OCC.Core._BOPAlgo, OCC.Core._IntTools, OCC.Core._Geom2dHatch, OCC.Core._IntRes2d, OCC.Core._HatchGen, OCC.Core._Geom2dInt, OCC.Core._IntCurve, OCC.Core._Intf, OCC.Core._GeomAPI, OCC.Core._Approx, OCC.Core._AppCont, OCC.Core._AppParCurves, OCC.Core._BRepClass3d, OCC.Core._IntCurveSurface, OCC.Core._IntSurf, OCC.Core._IntCurvesFace, OCC.Core._IntPatch, OCC.Core._IntAna, OCC.Core._GeomInt, OCC.Core._IntImp, OCC.Core._ApproxInt, OCC.Core._BOPDS, OCC.Core._BOPTools, OCC.Core._BRepLib, OCC.Core._BRepBndLib (total: 154)
+[gw2] node down: Not properly terminated
+[gw2] [ 19%] FAILED tests/test_drawing_menu.py::test_palette_only_rows_stay_in_ctrl_k
+
+replacing crashed worker gw2
+=================================== FAILURES ===================================
+__________________________ tests/test_drawing_menu.py __________________________
+[gw2] linux -- Python 3.12.14 /home/user/kf-venv/bin/python
+worker 'gw2' crashed while running 'tests/test_drawing_menu.py::test_palette_only_rows_stay_in_ctrl_k'
+=========================== short test summary info ============================
+FAILED tests/test_drawing_menu.py::test_palette_only_rows_stay_in_ctrl_k - worker 'gw2' crashed while running 'tests/test_drawing_menu.py::test_palette_only_rows_stay_in_ctrl_k'
+= 1 failed, 28251 passed, 85 skipped, 12 xfailed, 261 warnings in 495.97s (0:08:15) =
+[tests/conftest.py] XLA policy: set

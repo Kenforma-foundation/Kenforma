@@ -1,0 +1,33 @@
+flags:
+- letter: A
+  line: 2"-FW-1111
+  phrase: filtered water
+  edges: C-0028
+  a:
+    sheet: '1'
+  b:
+    sheet: '2'
+- letter: B
+  line: 1-1/2"-CWS-3105
+  phrase: cooling water
+  edges: C-0068
+  a:
+    sheet: '3'
+  b:
+    sheet: '2'
+- letter: C
+  line: 1-1/2"-CWR-3106
+  phrase: cooling water
+  edges: C-0069
+  a:
+    sheet: '2'
+  b:
+    sheet: '3'
+- letter: D
+  line: 1/2"-IA-3110
+  phrase: instrument air
+  edges: C-0081
+  a:
+    sheet: '3'
+  b:
+    sheet: '2'

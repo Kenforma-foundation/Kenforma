@@ -1,0 +1,162 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           coffee_mug.kenforma
+# Author:         Kenforma
+# Description:    Coffee mug — handle, hollow body, finger hole
+#
+#                 Build order matches how you'd machine it from a billet:
+#                   1. extrude   the handle slab on a YZ plane
+#                   2. revolve   the outer mug body (unions with the slab)
+#                   3. cut_revolve the interior cavity (also thins the
+#                                  handle's interior portion automatically)
+#                   4. cut_extrude a Y-axis bore through the handle for
+#                                  a finger grip
+#
+#                 Geometry:
+#                   Outer radius:     1.75 in (rim), 1.50 in (base)
+#                   Height:           4.00 in
+#                   Wall thickness:   0.20 in
+#                   Floor thickness:  0.30 in
+#                   Handle:           0.40 W x 2.60 H, sticks out 1.20"
+#                   Finger hole:      0.65 in dia, through the handle
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters (math.fabs keeps them as plain floats so polyline
+#                can attach units itself) ─
+R_TOP     = 1.75 * inch   # outer radius at the rim   (in)
+R_BOT     = 1.50 * inch   # outer radius at the base  (in)
+HEIGHT    = 4.00 * inch   # total mug height          (in)
+WALL      = 0.20 * inch   # side wall thickness       (in)
+FLOOR     = 0.30 * inch   # base / floor thickness    (in)
+OVERSHOOT = 0.50 * inch   # bore extends above rim so the cut
+                              # produces an actual opening at the top  (in)
+
+# Handle: vertical slab on the +X side
+H_REACH   = 1.20 * inch   # extrude depth past the wall          (in)
+H_THICK   = 0.40 * inch   # handle thickness in Y                (in)
+H_LEN     = 2.60 * inch   # handle vertical extent               (in)
+H_Z0      = 0.70 * inch   # handle bottom above base             (in)
+H_OVERLAP = 0.10 * inch   # bury into the wall for clean joint   (in)
+
+# Finger hole: cut through the handle in Y
+F_DIA     = 0.65 * inch   # finger hole diameter                 (in)
+F_BIAS    = 0.20 * inch   # offset hole outward from slab centre (in)
+
+# Derived (plain-float arithmetic — no unit wrapping)
+R_TOP_IN  = R_TOP - WALL
+R_BOT_IN  = R_BOT - WALL
+FLOOR_Z   = FLOOR
+BORE_TOP  = HEIGHT + OVERSHOOT
+H_HALF_T  = H_THICK / 2
+H_Z1      = H_Z0 + H_LEN
+H_X0      = R_BOT - H_OVERLAP            # near (inner) face of handle in X
+H_X1      = H_X0 + H_REACH + H_OVERLAP   # far face of handle in X
+F_X       = (H_X0 + H_X1) / 2 + F_BIAS   # centre hole biased outward
+F_Z       = (H_Z0 + H_Z1) / 2            # centre vertically
+F_R       = F_DIA / 2
+ZERO      = 0 * inch                  # int — never wrapped by AST transformer
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name      = 'coffee_mug',
+    units     = units,
+    material  = Material.aluminum(),     # stand-in; ceramic material not yet defined
+    registry  = reg,
+    color_hue = 28.0,                    # warm terracotta
+)
+
+# ── Step 1: handle slab (extrude on offset YZ plane) ───────
+#   Sketch in (Y, Z) on a YZ plane offset to x = R_BOT - H_OVERLAP,
+#   so the slab starts buried 0.1" inside the wall and runs +X.
+handle_plane = part.offset_plane(part.YZ_plane, offset=R_BOT - H_OVERLAP)
+
+@part.sketch(handle_plane)
+def handle_profile(sk):
+    sk.polyline(
+        [
+            (-H_HALF_T,  H_Z0),    # bottom-near
+            ( H_HALF_T,  H_Z0),    # bottom-far
+            ( H_HALF_T,  H_Z1),    # top-far
+            (-H_HALF_T,  H_Z1),    # top-near
+        ],
+        name = 'handle_rect',
+    )
+    return sk
+
+Handle = part.extrude(
+    handle_profile,
+    depth = H_REACH + H_OVERLAP,
+    name  = 'Handle',
+)
+
+# ── Step 2: outer mug body (revolve, unions with handle) ───
+@part.sketch(part.XZ_plane)
+def outer_profile(sk):
+    sk.polyline(
+        [
+            (ZERO,   ZERO),      # axis at base
+            (R_BOT,  ZERO),      # outer base edge
+            (R_TOP,  HEIGHT),    # outer rim edge
+            (ZERO,   HEIGHT),    # axis at rim
+        ],
+        name = 'outer_wall',
+    )
+    return sk
+
+MugBody = part.revolve(
+    outer_profile,
+    axis  = part.axis.Z,
+    angle = 360 * degree,
+    name  = 'MugBody',
+)
+
+# ── Step 3: interior bore (cut_revolve) ────────────────────
+#   Inset by WALL on the side, FLOOR on the bottom, OVERSHOOT
+#   above the rim so the cut breaks through into a real opening.
+#   Running this cut after the handle union means any handle
+#   volume that intrudes into the cavity is also subtracted.
+@part.sketch(part.XZ_plane)
+def inner_bore(sk):
+    sk.polyline(
+        [
+            (ZERO,       FLOOR_Z),     # axis at top of floor
+            (R_BOT_IN,   FLOOR_Z),     # inner base edge
+            (R_TOP_IN,   BORE_TOP),    # inner top, above the rim
+            (ZERO,       BORE_TOP),    # axis above rim
+        ],
+        name = 'bore_wall',
+    )
+    return sk
+
+MugBore = part.cut_revolve(
+    inner_bore,
+    axis  = part.axis.Z,
+    angle = 360 * degree,
+    name  = 'MugBore',
+)
+
+# ── Step 4: finger hole through the handle (cut_extrude in Y) ─
+#   Sketched on XZ (circle in (x,z)) so the cut runs along Y,
+#   piercing through the slab's narrow Y dimension.
+@part.sketch(part.XZ_plane)
+def finger_hole(sk):
+    c = sk.point(F_X, F_Z, name='hole_center')
+    sk.circle(c, F_R, name='hole')
+    return sk
+
+FingerHole = part.cut_extrude(
+    finger_hole,
+    depth     = H_THICK + 0.20 * inch,  # slab thickness + slop on both sides
+    symmetric = True,                        # span ±depth/2 from XZ plane (y=0)
+    name      = 'FingerHole',
+)

@@ -1,0 +1,12 @@
+# The release tier's pinned-output subset: tests that compare output byte
+# for byte or hash for hash against a pinned value or a checked-in sheet.
+# Since Andrew's ruling (Lead 2, 2026-09-29 05:33 CT) release.yml runs the
+# FULL suite; ci/release_judge.py --pinned reports these files as their
+# own subset (pass/fail/skip per file) in the release summary, judged by
+# the same rules as everything else. tests/test_release_tier.py pins it.
+tests/test_geometry_hash_v1_pins.py
+tests/test_collab_geometry_pins.py
+tests/test_geometry_hash_feature_identity.py
+tests/test_drawing_title_block_fit.py
+tests/test_drawing_tikz_library.py
+tests/test_drawing_examples.py

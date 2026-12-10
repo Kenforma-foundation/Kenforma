@@ -1,0 +1,68 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_vaporiser.kenforma
+# Author:         Kenforma examples
+# Description:    One vaporiser tube, built along +X so a
+#                 rotation about Z aims it at its port.
+#                 The tube is bored through. ManifoldEnd is
+#                 the outer end. PortSeat is the outside.
+#
+#                 Local frame: axis +X, length 8 mm.
+#
+#                 Demonstrates: extrude, cut_extrude.
+#
+#                 Specification: a tube, not a solid rod.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+OD     = 5.0 * mm
+BORE   = 2.0 * mm
+# Liner wall is r = 29 to 33, port hole Ø6. The stub face
+# is r = 36. The tube runs from r = 29.5 to that face,
+# through the clearance hole.
+LENGTH = 6.5 * mm
+
+part = Part(
+    name='micro_turbojet_vaporiser',
+    units=units,
+    material=Material.steel(),
+    registry=ColorRegistry(),
+    color_hue=25.0,
+    part_number='KF-MTJ-1010',
+    description='TUBE, VAPORISER',
+)
+
+@part.sketch(part.YZ_plane, name='sk_tube')
+def tube(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    od = sk.circle(centre, radius=OD / 2.0, name='od')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(od) == OD / 2.0,
+    )
+    return sk
+
+part.extrude(tube, depth=LENGTH, direction='+X', name='Tube')
+
+outer = part.offset_plane(part.YZ_plane, offset=LENGTH)
+
+@part.sketch(outer, name='sk_bore')
+def bore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=BORE / 2.0, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == BORE / 2.0,
+    )
+    return sk
+
+part.cut_extrude(bore, depth=LENGTH + 1.0 * mm, direction='-X', name='Bore')
+
+part.rename_face('Tube.top',     'ManifoldEnd')
+part.rename_face('Tube.lateral', 'PortSeat')

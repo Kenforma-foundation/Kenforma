@@ -1,0 +1,257 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        sae_manifold.kendraw
+# Author:         Andrew Duggleby
+# Description:    SAE manifold block — front and right views, a
+#                 section through the inlet port, and the R1/8 edge
+#                 break. The first shipped sheet to carry a radius
+#                 callout on a real rounding, and the first to carry a
+#                 SectionView at all.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/sae_manifold.kendraw
+# Produces drawings/sae_manifold.svg.
+#
+# Why this sheet exists
+# ---------------------
+# PR #314 proved a `RadialDimension` resolves a K1 rounding face and
+# prints its radius, and then said what was missing: no example part
+# was filleted, so the whole path from `part.fillet(...)` to an `R` on
+# a sheet was exercised only against a test fixture. The kernel seat's
+# edge break on `sae_manifold` closed the first half of that. This
+# sheet closes the second — the same gap `gusset_weldment` closed for
+# weld symbols, and for the same reason: a feature whose only coverage
+# is a test module is a feature nobody has looked at.
+#
+# The radius callout, and the constraint that chooses the view
+# ------------------------------------------------------------
+# `RadialDimension` refuses a face whose axis is not parallel to the
+# view's look direction, because the projection is then an ellipse and
+# a radius drawn on it would be a lie. A whole-face fillet on
+# `Block.bottom` gives four cylinders whose axes run along the four
+# bottom edges: two along X, two along Y. So **two of the four resolve
+# in the front view and the other two in the right view**, and none in
+# a top view, where every axis is perpendicular to the look direction.
+#
+# Measured, so the next author does not have to rediscover it:
+#
+#   front  side_1, side_3      right  side_0, side_2      top  none
+#
+# `side_1` is the near bottom edge in the front view, which is the one
+# a reader's eye lands on.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView, SectionView,
+    LinearDimension, BilateralTol,
+)
+from kenforma.drawing.annotation import RadialDimension
+
+d = Drawing(
+    sheet = Sheet.B(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'SAE Manifold — Block and Inlet Port',
+        drawing_number = 'VAS-0005-01',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 9),
+        notes          = 'Aluminium 6061-T6. Break bottom edges R1/8. Port sizes per part file.',
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+part = d.load_part(
+    __file__,
+    '../examples/sae_manifold.kenforma',
+)
+
+# ── Views ───────────────────────────────────────────────────
+# The block is 76.2 across, 50.8 deep and 38.1 tall. Front and right
+# share their vertical, which is what lets the height be dimensioned
+# once; both sit in the upper half, clear of the title block.
+#
+# **Not a top view**, though a manifold's ports are what a top view is
+# for — and the reason has changed since this sheet shipped, so the
+# original is kept below rather than quietly rewritten.
+#
+# As written on 2026-09-08: "the SAE-08 port in `Block.top` projects as
+# *hidden* lines in a top view, and `Block.top` does not bind there at
+# all while `Block.bottom` does. Both would make a top view of this
+# block show its underside."
+#
+# **The first half was a real defect and is fixed.** Every canonical
+# view was drawn from the far side of the part; PR #387 settled it by
+# measurement and `docs/drawings-view-convention.md` §"Which side each
+# view shows" records the result. Re-measured after that fix, both port
+# circles come back `visible_sharp` at ⌀22.225 and ⌀9.931. A top view
+# of this block is possible now and was not then.
+#
+# The control on that measurement, added 2026-09-09 because a fix that
+# turned *everything* visible would read the same from the port alone:
+# in the same top view the four R3.175 edge breaks on `Block.bottom`
+# come back `hidden_sharp`. Near side solid and far side dashed, in one
+# view, is the result — not simply "more visible than before". Both
+# halves were `hidden_sharp`/`visible_sharp` exactly reversed at
+# `2de0599^`.
+#
+# **The second half survives untouched**: `Block.top` still does not
+# bind in a top view while `Block.bottom` does. Raised, not guessed.
+#
+# This sheet still takes no top view, for a different and smaller
+# reason: it is about the block and its edge break. The port's two
+# views are their own sheet.
+FRONT_POS = (150.0, 165.0)
+RIGHT_POS = (300.0, 165.0)
+
+front = d.view(OrthographicView(
+    part       = part,
+    projection = 'front',
+    pos        = FRONT_POS,
+))
+
+right = d.view(OrthographicView(
+    part       = part,
+    projection = 'right',
+    pos        = RIGHT_POS,
+))
+
+# ── Section A-A, through the port axis ──────────────────────
+# The first shipped sheet to carry a `SectionView`. D3 built it and no
+# drawing used one, which is the gap `gusset_weldment` closed for weld
+# symbols and this sheet's own R callout closed for radii: a feature
+# whose only coverage is a test module is a feature nobody has looked
+# at. Three defects in that path were found and fixed on 2026-09-09
+# (#349 the cut face's wire order, #354 hatching in the PDF and DXF
+# backends, #363 holes in a cut face) — all three found by rendering a
+# section and looking at it, none by the suite.
+#
+# The plane passes through the port's axis at y = 25.4, which is the
+# block centre where `sae_port` put it. That is the whole reason to
+# draw a section here: the SAE-08 port is a counterbore over a tap
+# drill and no outside view shows one sitting above the other.
+# The normal is (0, −1, 0): material on −Y is removed. Front looks
+# along +Y from −Y, so the camera stands on the removed side.
+#
+# `label='A'` names this plane, not this sheet. VAS-0005-02 shows the
+# same cut and writes the same letter, which is Y14.3 §6: A-A is the
+# plane. `SectionView` emits `SECTION A-A` under the view.
+#
+# TODO (Y14.5 §1.4(f) split, still the lead's): this sheet and
+# `sae_manifold_section` both dimension the same two port depths
+# (2.540 and 17.475) from this same section. A feature of size is
+# meant to be specified once. Removing a section or a depth from a
+# shipped sheet is not this change.
+SECTION_POS = (150.0, 235.0)
+
+section = d.view(SectionView(
+    part                 = part,
+    projection           = 'front',
+    cutting_plane_point  = (38.1, 25.4, 19.05),
+    cutting_plane_normal = (0.0, -1.0, 0.0),
+    label                = 'A',
+    pos                  = SECTION_POS,
+))
+
+# ── The radius callout ──────────────────────────────────────
+# The tolerance is explicit and it is loose on purpose. Left off, the
+# callout inherits `Drawing.default_tolerance` — ±0.005 mm, five
+# microns on an edge a machinist breaks with a file. An edge break is a
+# finish operation; ±0.4 is the kind of number a shop can hold and be
+# asked to.
+d.annotate(RadialDimension(
+    circle    = front.circle(part.named_face('Block.bottom.side_1.fillet')),
+    pos       = (205.0, 105.0),
+    tolerance = BilateralTol(0.4),
+))
+
+# ── Size ────────────────────────────────────────────────────
+# Anchored on a bounding EDGE of each face, not the face centroid.
+# `Block.side_1` and `side_3` are the faces this dimension spans and
+# both are seen edge-on in the front view, where a centroid anchor
+# raises UnboundFaceError — the same reason `coffee_mug.kendraw` gives
+# for its own edge anchors.
+#
+# The pair that *does* bind by centroid here, `side_0` and `side_2`, is
+# a trap worth naming: they are the faces perpendicular to the view, so
+# both centroids project to the same point and the dimension comes out
+# 0.000 long. It draws nothing, and is reported as neither a skip nor
+# an error — the first draft of this sheet had exactly that and it was
+# caught by counting the text on the rendered sheet, not by the export.
+d.annotate(LinearDimension(
+    from_     = front.endpoint(part.named_face('Block.side_1').edges[0],
+                               at='midpoint'),
+    to_       = front.endpoint(part.named_face('Block.side_3').edges[0],
+                               at='midpoint'),
+    pos       = (150.0, 118.0),
+    tolerance = BilateralTol(0.130),
+))
+
+d.annotate(LinearDimension(
+    from_     = right.endpoint(part.named_face('Block.side_0').edges[0],
+                               at='midpoint'),
+    to_       = right.endpoint(part.named_face('Block.side_2').edges[0],
+                               at='midpoint'),
+    pos       = (300.0, 118.0),
+    tolerance = BilateralTol(0.130),
+))
+
+d.annotate(LinearDimension(
+    from_     = right.endpoint(part.named_face('Block.bottom'), at='centroid'),
+    to_       = right.endpoint(part.named_face('Block.top'),    at='centroid'),
+    pos       = (230.0, 165.0),
+    tolerance = BilateralTol(0.130),
+))
+
+# ── This sheet is a draft, not a release ────────────────────
+# `release(backend='dxf')` used to refuse it over the edge-break
+# curves this sheet exists to call out. After the section normal was
+# flipped to (0, −1, 0) so the camera stands on the removed side,
+# there are seven of them: three corner rounds on each orthographic
+# view and one on the section, each arriving from HLR as
+# 33 sampled points rather than as an ARC. Measured, mean chord 0.15570 mm on a 3.175 mm radius
+# — a sagitta of 0.000955 mm, which is 0.24% of the ±0.400 this sheet
+# tolerances the round to.
+#
+# Recorded, not argued with. The gate is a blanket rule and deliberately
+# so; the case it was built for is `bracket`'s 0.02293 mm against
+# ±0.025, 92% of the band (docs/phase-d6-dxf-design.md §4). Both numbers
+# are pinned in tests/test_drawing_dxf_release_gate.py so the question
+# of whether one rule should cover both can be had without re-deriving
+# them. `export(backend='dxf')` is never refused, and a draft is what an
+# R callout is for.
+
+# ── The port's depths do not live on this sheet ─────────────
+# Y14.5 §1.4(f): a feature of size is specified once. This sheet and
+# VAS-0005-02 both used to print 2.540 (counterbore) and 17.475 (tap
+# drill) from the same cut. Those two are *sectioned* depths — the
+# floors are hidden from every outside view — and they now live only
+# on `sae_manifold_section` (VAS-0005-02), next to the diameters of
+# the same port.
+#
+# What stays here is the *unsectioned* depth: 38.1, the block height,
+# already on the right view above. The section remains so a reader
+# can see the counterbore sitting on the tap drill; it does not
+# repeat the numbers. The A-A letter path is untouched.
+
+# ── The port's diameters, and why they are not on this sheet ───
+# Not for want of a way to draw them: since #387 a top view resolves
+# both bores as circles and a `DiametralDimension` on each is
+# straightforward. They are absent because this sheet has no top view,
+# for the reason given above.
+#
+# What is *still* missing, and is the part worth keeping, is a
+# diameter callout **in the section itself**. A bore drawn in section
+# is two parallel lines and the convention is a ⌀ across them, but
+# `DiametralDimension` takes a `ViewCircle`, which needs the bore axis
+# parallel to the look direction — and in a section through the axis it
+# never is. `LinearDimension` is the only annotation that spans the
+# walls and it has no diameter prefix: its fields are `from_`, `to_`,
+# `pos`, `tolerance`, `precision`, `units`. So it would print `9.931`
+# where a reader expects `⌀9.931`, and a bare number there reads as a
+# width.
+#
+# That is a gap in the annotation vocabulary rather than anything about
+# this part — **every** section of a bored component needs it — and it
+# is named here rather than worked around with a number that says the
+# wrong thing.

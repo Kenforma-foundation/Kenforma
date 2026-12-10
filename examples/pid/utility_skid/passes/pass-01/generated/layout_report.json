@@ -1,0 +1,140 @@
+{
+  "completeness": {
+    "extra": [],
+    "flags_unpaired": [],
+    "lines_missing": [],
+    "missing": [],
+    "ok": true,
+    "wrong_sheet": []
+  },
+  "flags": [
+    {
+      "a": {
+        "sheet": "1"
+      },
+      "b": {
+        "sheet": "2"
+      },
+      "edges": "C-0028",
+      "letter": "A",
+      "line": "2\"-FW-1111",
+      "phrase": "filtered water"
+    },
+    {
+      "a": {
+        "sheet": "3"
+      },
+      "b": {
+        "sheet": "2"
+      },
+      "edges": "C-0068",
+      "letter": "B",
+      "line": "1-1/2\"-CWS-3105",
+      "phrase": "cooling water"
+    },
+    {
+      "a": {
+        "sheet": "2"
+      },
+      "b": {
+        "sheet": "3"
+      },
+      "edges": "C-0069",
+      "letter": "C",
+      "line": "1-1/2\"-CWR-3106",
+      "phrase": "cooling water"
+    },
+    {
+      "a": {
+        "sheet": "3"
+      },
+      "b": {
+        "sheet": "2"
+      },
+      "edges": "C-0081",
+      "letter": "D",
+      "line": "1/2\"-IA-3110",
+      "phrase": "instrument air"
+    }
+  ],
+  "gates": {
+    "1": {
+      "c17": 0,
+      "c24": 0,
+      "clean": true,
+      "hits": [],
+      "rules": {
+        "L1": 0,
+        "L2": 0,
+        "L3": 0,
+        "L4": 0,
+        "L5": 0,
+        "L6": 0,
+        "L7": 0,
+        "L8": 0,
+        "L9": 0
+      },
+      "sheet": "1"
+    },
+    "2": {
+      "c17": 0,
+      "c24": 0,
+      "clean": true,
+      "hits": [],
+      "rules": {
+        "L1": 0,
+        "L2": 0,
+        "L3": 0,
+        "L4": 0,
+        "L5": 0,
+        "L6": 0,
+        "L7": 0,
+        "L8": 0,
+        "L9": 0
+      },
+      "sheet": "2"
+    },
+    "3": {
+      "c17": 0,
+      "c24": 0,
+      "clean": true,
+      "hits": [],
+      "rules": {
+        "L1": 0,
+        "L2": 0,
+        "L3": 0,
+        "L4": 0,
+        "L5": 0,
+        "L6": 0,
+        "L7": 0,
+        "L8": 0,
+        "L9": 0
+      },
+      "sheet": "3"
+    },
+    "OV": {
+      "c17": 0,
+      "c24": 0,
+      "clean": true,
+      "hits": [],
+      "rules": {
+        "L1": 0,
+        "L2": 0,
+        "L3": 0,
+        "L4": 0,
+        "L5": 0,
+        "L6": 0,
+        "L7": 0,
+        "L8": 0,
+        "L9": 0
+      },
+      "sheet": "OV"
+    }
+  },
+  "min_text_pt": {
+    "1": 8.0,
+    "2": 8.0,
+    "3": 8.0,
+    "OV": 4.8
+  }
+}

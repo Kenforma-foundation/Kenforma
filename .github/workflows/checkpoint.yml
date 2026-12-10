@@ -1,0 +1,289 @@
+# Kenforma checkpoint tier: full OCC and the quick suite on main
+# ==============================================================
+# Owned by the QA seat. Andrew's three-tier test plan (2026-09-27 12:10),
+# 8.0.1.2 only (Lead 2, 2026-09-28 20:52 CT). This is the old occ gate's
+# machinery moved off the PR: full `-m occ` on pythonocc-core 8.0.1.2
+# (kf-occ-gate) and the full quick suite (kf-hw-quick) on main's tip.
+# docs/self-hosted-runner.md section 0.1.
+#
+# When: every push to main starts `decide` (a cpu runner, seconds).
+# ci/checkpoint.py decide finds the newest checkpoint run whose occ job
+# started, through the Actions API, and counts the first-parent merges
+# since its sha in git history. It runs the tests once that count
+# reaches CHECKPOINT_EVERY_MERGES (ci/tiers.conf, 5), on the nightly
+# cron below if anything landed since, and on workflow_dispatch. No
+# counter is stored anywhere, so a dropped push event loses nothing.
+# There is no other scheduled full run.
+#
+# On failure: ci/checkpoint.py bisect runs the failing tests' files on
+# the first-parent merges since the last green checkpoint, names the
+# culprit merge, and prints the ci/affected_map.txt line the PR tier
+# was missing (step summary and ::error:: annotations).
+#
+# No concurrency group: a group would cancel a pending checkpoint when
+# the next push arrives. decide skips while a checkpoint is queued or
+# running instead. Pins: tests/test_checkpoint_tier.py.
+
+name: checkpoint
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # 08:17 UTC: 03:17 CDT / 02:17 CST, when the gate runners are idle.
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONNOUSERSITE: '1'
+  OCC_GATE_WORKERS: '4'
+
+jobs:
+
+  decide:
+    name: decide (merges since the last checkpoint)
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      last_green: ${{ steps.decide.outputs.last_green }}
+    steps:
+      - name: Check out main with history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # The pinned CPython ci.yml uses, not the cpu runner's python3.
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      - name: Count merges since the last checkpoint
+        id: decide
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PY: ${{ steps.python.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          "$PY" ci/checkpoint.py decide --event "$EVENT" --head "$GITHUB_SHA" > "$RUNNER_TEMP/decide.txt"
+          cat "$RUNNER_TEMP/decide.txt" >> "$GITHUB_OUTPUT"
+          { echo "### checkpoint decide on \`$GITHUB_SHA\`"; sed 's/^/- /' "$RUNNER_TEMP/decide.txt"; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/decide.txt"
+
+      - name: Remove job-local Python
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-python"
+
+  occ:
+    name: checkpoint occ (full -m occ, 8.0.1.2)
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: [self-hosted, linux, kf-occ-gate]
+    # Full side capped at 45, the bisect after a failure, env prep.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      LAST_GREEN: ${{ needs.decide.outputs.last_green }}
+    steps:
+      - name: Check out main with history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          path: head
+
+      - name: Runner kind (occ-gate runners only)
+        shell: bash
+        run: bash head/ci/runner_kind.sh occ-gate
+
+      - name: Runner resources and the knob
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "OUT=$RUNNER_TEMP/occ-gate" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/occ-gate"
+          echo "runner: $RUNNER_NAME  nproc: $(nproc)"; free -g
+          python3 head/ci/occ_gate.py check-workers "$OCC_GATE_WORKERS"
+
+      - name: Locked env and job venv (8.0.1.2)
+        shell: bash
+        run: bash head/ci/occ-gate/prep.sh head
+
+      - name: 8.0.1.2 full -m occ
+        shell: bash
+        env:
+          OCC_GATE_SIDE_MINUTES: '45'
+        run: |
+          set -euo pipefail
+          bash head/ci/occ-gate/run.sh side 8.0.1.2 head head "$OCC_VENV"
+          bash head/ci/occ-gate/run.sh gap 8.0.1.2 head head "$OCC_VENV"
+
+      - name: Summary
+        id: summary
+        if: always()
+        shell: bash
+        run: |
+          reason=""; [[ -f "$OUT/infra.txt" ]] && reason=$(cat "$OUT/infra.txt")
+          python3 head/ci/occ_gate.py summary --tier checkpoint --absolute --out "$OUT" \
+            --head-sha "$GITHUB_SHA" --base-sha "none" --workers "$OCC_GATE_WORKERS" \
+            --attempt "$GITHUB_RUN_ATTEMPT" --runner "$RUNNER_NAME" \
+            --job-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --infra-reason "$reason" | tee -a "$GITHUB_OUTPUT"
+          cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Bisect the failures since the last green checkpoint
+        if: steps.summary.outputs.status == 'fail'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 head/ci/occ_gate.py failed-ids --out "$OUT" > "$OUT/failed-ids.txt"
+          python3 head/ci/checkpoint.py bisect --repo-dir head --good "$LAST_GREEN" --bad "$GITHUB_SHA" \
+            --ids-file "$OUT/failed-ids.txt" --python "$OCC_VENV/bin/python" --marker occ \
+            --out "$OUT/bisect"
+          cat "$OUT/bisect/bisect.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload junit, logs, summary and bisect
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkpoint-occ-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/occ-gate/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Red unless the checkpoint passed
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ steps.summary.outputs.status }}
+        run: |
+          echo "checkpoint occ: ${STATUS:-no summary}"
+          [[ "$STATUS" == pass ]]
+
+      - name: Remove job-local venvs
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/venv-8.0.1.2" "$RUNNER_TEMP"/bt-* "$RUNNER_TEMP"/home-* "$RUNNER_TEMP/mamba-pkgs" "$RUNNER_TEMP/mamba-root"
+
+  quick:
+    name: checkpoint quick (full quick suite)
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: [self-hosted, linux, kf-hw-quick]
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      LAST_GREEN: ${{ needs.decide.outputs.last_green }}
+      # hardware.yml quick's pure-Python tier, the whole tests/ tree.
+      QUICK_MARKERS: not occ and not gpu and not display and not latex
+    steps:
+      - name: Check out main with history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Runner kind
+        shell: bash
+        run: bash ci/runner_kind.sh
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' -c ci/constraints-qt.txt
+
+      # KF_CONDA_ENV is set by setup_job_venv.sh above (kenforma-801
+      # if listed, else kenforma) and written to $GITHUB_ENV.
+      - name: Full quick suite
+        id: tier
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          EGL_PLATFORM: surfaceless
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -q -rfE --tb=short -n 8 --dist worksteal \
+            -m "$QUICK_MARKERS" -p no:cacheprovider --junitxml="$RUNNER_TEMP/quick/8.0.1.2/head.xml"
+
+      - name: Bisect the failures since the last green checkpoint
+        if: failure() && steps.install.outcome == 'success'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          python3 ci/occ_gate.py failed-ids --out "$RUNNER_TEMP/quick" > "$RUNNER_TEMP/quick/failed-ids.txt"
+          python3 ci/checkpoint.py bisect --repo-dir . --good "$LAST_GREEN" --bad "$GITHUB_SHA" \
+            --ids-file "$RUNNER_TEMP/quick/failed-ids.txt" --python "$RUNNER_TEMP/kf-venv/bin/python" \
+            --marker "$QUICK_MARKERS" --out "$RUNNER_TEMP/quick/bisect"
+          cat "$RUNNER_TEMP/quick/bisect/bisect.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/quick"
+
+  slow:
+    name: checkpoint slow (non-occ --run-slow)
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: [self-hosted, linux, kf-hw-quick]
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      LAST_GREEN: ${{ needs.decide.outputs.last_green }}
+      SLOW_MARKERS: slow and not occ
+    steps:
+      - name: Check out main with history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Runner kind
+        shell: bash
+        run: bash ci/runner_kind.sh
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' -c ci/constraints-qt.txt
+
+      - name: Non-occ slow suite (--run-slow, not -m occ)
+        id: tier
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          EGL_PLATFORM: surfaceless
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -q -rfE --tb=short -n 4 --dist worksteal \
+            -m "$SLOW_MARKERS" --run-slow -p no:cacheprovider --junitxml="$RUNNER_TEMP/slow/head.xml"
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/slow"

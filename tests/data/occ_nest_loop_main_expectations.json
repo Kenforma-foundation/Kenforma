@@ -1,0 +1,8846 @@
+{
+  "source_commit": "3308a16d6a1a9c00fa11e1fbf0e67eaf99eae418",
+  "occ_attrs_blob": "8e7003168a667eb2bb468dda73ba01e4de0ea360",
+  "branch_base": "4a7f8c560cd3529c49437483efff0836989c8ba5",
+  "note": "Synthetic duck-typed surfaces, captured from occ_attrs at 3308a16d6a1a9c00fa11e1fbf0e67eaf99eae418 (blob 8e7003168a667eb2bb468dda73ba01e4de0ea360), not from the checkout under test. That blob is the same file as main through 6af154c4. Full other dispatch is live through depth 6; depths 7-45 record the per-depth handle after that live face matched it. pythonocc-core was not used; real OCC faces were not captured. Regenerate with: python3 tests/test_occ_attrs_nest_loop.py",
+  "delta_mm": 0.25,
+  "rows": [
+    {
+      "kind_family": "other",
+      "depth": 1,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.25
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 2,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 0.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 3,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 0.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 4,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 1.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 5,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 1.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.25
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 6,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 1.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 7,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 1.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 8,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 2.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 9,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 2.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 10,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 2.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 11,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 2.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 12,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 3.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 13,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 3.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 14,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 3.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 15,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 3.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 16,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 4.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 17,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 4.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 18,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 4.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 19,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 4.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 4.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 20,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 5.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 21,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 5.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 22,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 5.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 23,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 5.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 5.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 24,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 6.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 25,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 6.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 26,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 6.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 27,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 6.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 6.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 28,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 7.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 29,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 7.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 30,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 7.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 31,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 7.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 7.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 32,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 8.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 33,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 8.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 34,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 8.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 35,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 8.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 8.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 36,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 9.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 37,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 9.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 38,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 9.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 39,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 9.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 9.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 40,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 10.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 41,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 10.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 42,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 10.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.5
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.5
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.5
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.5
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 43,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 10.75
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.75
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.75
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.75
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 10.75
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 44,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 11.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.0
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.0
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.0
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.0
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 45,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 11.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.25
+        },
+        "identity_key": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.25
+        },
+        "identity_key": null
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.25
+        },
+        "identity_key": null
+      },
+      "leftover_kind": {
+        "value": "other"
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.25
+        },
+        "identity_key": null
+      },
+      "full_dispatch": "per-depth-handle"
+    },
+    {
+      "kind_family": "other",
+      "depth": 46,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 11.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 11.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 50,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 12.5
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 12.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 100,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 25.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 25.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 164,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 41.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 41.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 165,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 41.25
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 41.25
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 284,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 71.0
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 71.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 285,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 300,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 1000,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 1,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            2.1540341595439694
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            2.154
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            2.1540341595439694
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            2.154
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            2.1540341595439694
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            2.154
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 2,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 0.5
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 3,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 0.75
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 45,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 11.25
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 46,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 11.5
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 50,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 12.5
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 100,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 25.0
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 164,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 41.0
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 165,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 41.25
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 284,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 71.0
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 285,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 300,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "cone",
+      "depth": 1000,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 1,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.25,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.25,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.25,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 2,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 0.5
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 3,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 0.75
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 45,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 11.25
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 46,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 11.5
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 11.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 50,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 12.5
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 12.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 100,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 25.0
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 25.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 164,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 41.0
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 165,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 41.25
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 41.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 284,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 71.0
+      },
+      "analytic_handle": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "exact_other_handle": {
+        "value": null
+      },
+      "offset_geom": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "geom_attrs": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      },
+      "leftover_kind": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 71.0
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 285,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 300,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "cylinder",
+      "depth": 1000,
+      "trim": false,
+      "delta": 0.25,
+      "chain": {
+        "value": null
+      },
+      "analytic_handle": {
+        "value": null
+      },
+      "exact_other_handle": {
+        "value": null
+      }
+    },
+    {
+      "kind_family": "other",
+      "depth": 3,
+      "trim": true,
+      "delta": 0.25,
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      }
+    }
+  ],
+  "composition_source_commit": "3308a16d6a1a9c00fa11e1fbf0e67eaf99eae418",
+  "composition": [
+    {
+      "case": "compose",
+      "family": "other",
+      "depth": 1,
+      "deltas": [
+        0.25
+      ],
+      "chain": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.25
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "other",
+      "depth": 1,
+      "deltas": [
+        0.25
+      ],
+      "chain": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.25
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "other",
+      "depth": 2,
+      "deltas": [
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "other",
+      "depth": 2,
+      "deltas": [
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 0.75
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "other",
+      "depth": 3,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 1.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "other",
+      "depth": 3,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 1.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "other",
+      "depth": 45,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 22.5
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 22.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "other",
+      "depth": 45,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 22.5
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 22.5
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "other",
+      "depth": 50,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 24.75
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 24.75
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "other",
+      "depth": 50,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Extrusion",
+        "combined": 24.75
+      },
+      "exact_other_handle": {
+        "attrs": {
+          "kind": "other",
+          "offset": 24.75
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "other",
+      "depth": 285,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "value": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "other",
+      "depth": 285,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "value": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cone",
+      "depth": 1,
+      "deltas": [
+        0.25
+      ],
+      "chain": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            2.1540341595439694
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            2.154
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cone",
+      "depth": 1,
+      "deltas": [
+        0.25
+      ],
+      "chain": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            2.1540341595439694
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            2.154
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cone",
+      "depth": 2,
+      "deltas": [
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cone",
+      "depth": 2,
+      "deltas": [
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cone",
+      "depth": 3,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 1.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 1.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cone",
+      "depth": 3,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 1.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 1.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cone",
+      "depth": 45,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 22.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 22.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cone",
+      "depth": 45,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 22.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 22.5
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cone",
+      "depth": 50,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 24.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 24.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cone",
+      "depth": 50,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cone",
+        "combined": 24.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cone",
+          "apex": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "half_angle": 0.3,
+          "offset": 24.75
+        },
+        "identity_key": [
+          "cone",
+          [
+            1.0,
+            2.0,
+            3.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          0.3
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cone",
+      "depth": 285,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "value": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cone",
+      "depth": 285,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "value": null
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cylinder",
+      "depth": 1,
+      "deltas": [
+        0.25
+      ],
+      "chain": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.25,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cylinder",
+      "depth": 1,
+      "deltas": [
+        0.25
+      ],
+      "chain": {
+        "value": null
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.25
+        },
+        "identity_key": [
+          "cylinder",
+          10.25,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cylinder",
+      "depth": 2,
+      "deltas": [
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cylinder",
+      "depth": 2,
+      "deltas": [
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 0.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 0.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cylinder",
+      "depth": 3,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 1.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 1.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cylinder",
+      "depth": 3,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 1.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 1.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cylinder",
+      "depth": 45,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 22.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 22.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cylinder",
+      "depth": 45,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 22.5
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 22.5
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cylinder",
+      "depth": 50,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 24.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 24.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cylinder",
+      "depth": 50,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5
+      ],
+      "chain": {
+        "chain_inner": "Cylinder",
+        "combined": 24.75
+      },
+      "face": {
+        "attrs": {
+          "kind": "cylinder",
+          "point": [
+            4.0,
+            5.0,
+            6.0
+          ],
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0,
+          "offset": 24.75
+        },
+        "identity_key": [
+          "cylinder",
+          10.0,
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            4.0,
+            5.0,
+            6.0
+          ]
+        ]
+      }
+    },
+    {
+      "case": "compose",
+      "family": "cylinder",
+      "depth": 285,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "value": null
+      }
+    },
+    {
+      "case": "double_trim",
+      "family": "cylinder",
+      "depth": 285,
+      "deltas": [
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75,
+        0.25,
+        0.5,
+        0.75
+      ],
+      "chain": {
+        "value": null
+      }
+    },
+    {
+      "case": "wall_bbox",
+      "depth": 1,
+      "missing_on_main": false,
+      "attrs_a": {
+        "kind": "other",
+        "offset": 1.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          0.0,
+          0.0,
+          0.0,
+          20.0,
+          16.0,
+          12.0
+        ]
+      },
+      "attrs_b": {
+        "kind": "other",
+        "offset": 1.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          1.0,
+          1.0,
+          1.0,
+          8.0,
+          7.0,
+          6.0
+        ]
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 1.5,
+          "leftover": "extrusion",
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "circle_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "wall_bbox",
+      "depth": 2,
+      "missing_on_main": false,
+      "attrs_a": {
+        "kind": "other",
+        "offset": 2.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          0.0,
+          0.0,
+          0.0,
+          20.0,
+          16.0,
+          12.0
+        ]
+      },
+      "attrs_b": {
+        "kind": "other",
+        "offset": 2.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          1.0,
+          1.0,
+          1.0,
+          8.0,
+          7.0,
+          6.0
+        ]
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 2.5,
+          "leftover": "extrusion",
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "circle_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "wall_bbox",
+      "depth": 3,
+      "missing_on_main": false,
+      "attrs_a": {
+        "kind": "other",
+        "offset": 3.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          0.0,
+          0.0,
+          0.0,
+          20.0,
+          16.0,
+          12.0
+        ]
+      },
+      "attrs_b": {
+        "kind": "other",
+        "offset": 3.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          1.0,
+          1.0,
+          1.0,
+          8.0,
+          7.0,
+          6.0
+        ]
+      },
+      "face": {
+        "attrs": {
+          "kind": "other",
+          "offset": 3.5,
+          "leftover": "extrusion",
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "center": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "circle_axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "radius": 10.0
+        },
+        "identity_key": null
+      }
+    },
+    {
+      "case": "wall_bbox",
+      "depth": 45,
+      "missing_on_main": false,
+      "attrs_a": {
+        "kind": "other",
+        "offset": 45.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          0.0,
+          0.0,
+          0.0,
+          20.0,
+          16.0,
+          12.0
+        ]
+      },
+      "attrs_b": {
+        "kind": "other",
+        "offset": 45.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          1.0,
+          1.0,
+          1.0,
+          8.0,
+          7.0,
+          6.0
+        ]
+      }
+    },
+    {
+      "case": "wall_bbox",
+      "depth": 50,
+      "missing_on_main": false,
+      "attrs_a": {
+        "kind": "other",
+        "offset": 50.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          0.0,
+          0.0,
+          0.0,
+          20.0,
+          16.0,
+          12.0
+        ]
+      },
+      "attrs_b": {
+        "kind": "other",
+        "offset": 50.5,
+        "leftover": "extrusion",
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "center": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "circle_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "radius": 10.0,
+        "bbox": [
+          1.0,
+          1.0,
+          1.0,
+          8.0,
+          7.0,
+          6.0
+        ]
+      }
+    },
+    {
+      "case": "wall_bbox",
+      "depth": 285,
+      "missing_on_main": true,
+      "attrs_a": {
+        "missing": true
+      },
+      "attrs_b": {
+        "missing": true
+      }
+    }
+  ]
+}

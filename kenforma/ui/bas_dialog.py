@@ -1,0 +1,93 @@
+"""
+kenforma.ui.bas_dialog
+======================
+The small Mark-as-basic form — the face the
+menu just picked (chrome; it stays put). Not a SolidWorks
+annotation Property Manager clone.
+
+Qt. The decision of *what* to write lives on
+:class:`~kenforma.ui.bas_place.BasicPlacement`;
+this widget only confirms the face. Tests that do not
+need a dialog stub ``KenformaMainWindow._ask_bas_place``.
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from PyQt6.QtWidgets import (
+    QDialog, QDialogButtonBox, QFormLayout, QLabel, QVBoxLayout, QWidget,
+)
+
+from kenforma.ui.bas_place import BasicPlacement
+
+
+class BasicDialog(QDialog):
+    """Face plus the Y14.5 §1.3.23 theoretically exact flag."""
+
+    def __init__(self, parent: Optional[QWidget] = None, *,
+                 face: str = '', title: str = 'Mark as basic'):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self._face = face
+
+        self._face_note = QLabel(face or '—')
+        self._face_note.setWordWrap(True)
+        self._face_note.setObjectName('basFaceNote')
+
+        self._note = QLabel(
+            'Adds basic=True to the last size or location '
+            'dimension on this face so Y14.5 §1.3.23 '
+            'theoretically exact can be authored. The face must '
+            'already carry a dimension — Declare dimension '
+            'authors the size; this row authors the flag. '
+            'A plus-minus band, reference, limit, not-to-scale, '
+            'MAX / MIN, or ST on that call is refused — '
+            'those forms do not stack with basic. '
+            'The Drawings TED box glyph stays on Drawings Wave 174; '
+            'this chrome does not claim that glyph.')
+        self._note.setWordWrap(True)
+        self._note.setObjectName('basNote')
+
+        form = QFormLayout()
+        form.addRow('Face', self._face_note)
+        form.addRow('', self._note)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok
+            | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+
+    def placement(self) -> Optional[BasicPlacement]:
+        try:
+            return BasicPlacement(face=self._face or 'x')
+        except ValueError:
+            return None
+
+    def accept(self) -> None:
+        if self.placement() is None:
+            self._note.setText(
+                'Mark as basic needs a named face.')
+            return
+        super().accept()
+
+
+def ask_bas_place(parent: Optional[QWidget], face: str):
+    """Modal Mark-as-basic form. None if the user cancels.
+
+    The face stays put. The returned record is a
+    :class:`~kenforma.ui.bas_place.BasicPlacement`.
+    """
+    dialog = BasicDialog(
+        parent, face=face, title='Mark as basic')
+    if dialog.exec() != QDialog.DialogCode.Accepted:
+        return None
+    got = dialog.placement()
+    if got is None:
+        return None
+    return BasicPlacement(face=face)

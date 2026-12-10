@@ -1,0 +1,91 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           starfighter_cannon.kenforma
+# Author:         Kenforma
+# Description:    Wing-tip cannon for the four-wing starfighter — a
+#                 stepped barrel revolved in one profile, with a flared
+#                 flash tip at the muzzle and the muzzle bored out.
+#
+#                 Local frame: the bore axis is +Z, muzzle forward at
+#                 z = LENGTH, breech at z = 0.
+#
+#                 Demonstrates:
+#                   - revolve       breech, barrel and flash tip in a
+#                                   single profile rather than three
+#                                   features stacked
+#                   - cut_revolve   the muzzle bore
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+LENGTH      = 13.00 * inch   # breech (z = 0) to muzzle
+R_BREECH    =  0.85 * inch
+R_BARREL    =  0.42 * inch
+R_TIP       =  0.68 * inch   # the flash tip flares back out
+Z_BREECH    =  2.60 * inch   # breech block ends here
+Z_TIP       = 11.40 * inch   # flash tip starts here
+
+BORE_R      =  0.26 * inch   # muzzle bore
+BORE_DEEP   =  3.20 * inch
+OVERSHOOT   =  0.35 * inch   # past the muzzle, so the bore opens
+
+ZERO = 0.0 * inch
+
+part = Part(
+    name      = 'starfighter_cannon',
+    units     = units,
+    material  = Material.titanium(),
+    registry  = reg,
+    color_hue = 268.0,
+)
+
+# ── Barrel: breech, barrel and flash tip, one profile ──────
+@part.sketch(part.XZ_plane, name='barrel_profile')
+def barrel_profile(sk):
+    sk.polyline(
+        [
+            (ZERO,      ZERO),         # on the axis at the breech face
+            (R_BREECH,  ZERO),         # breech block
+            (R_BREECH,  Z_BREECH),
+            (R_BARREL,  Z_BREECH),     # step down to the barrel
+            (R_BARREL,  Z_TIP),
+            (R_TIP,     Z_TIP),        # flare out into the flash tip
+            (R_TIP,     LENGTH),
+            (ZERO,      LENGTH),       # close across the muzzle face
+        ],
+        name = 'barrel',
+    )
+    return sk
+
+Barrel = part.revolve(barrel_profile, axis=part.axis.Z,
+                      angle=360 * degree, name='Barrel')
+
+# ── Muzzle bore ────────────────────────────────────────────
+@part.sketch(part.XZ_plane, name='bore_profile')
+def bore_profile(sk):
+    z_floor = LENGTH - BORE_DEEP
+    sk.polyline(
+        [
+            (ZERO,   z_floor),
+            (BORE_R, z_floor),
+            (BORE_R, LENGTH + OVERSHOOT),
+            (ZERO,   LENGTH + OVERSHOOT),
+        ],
+        name = 'bore',
+    )
+    return sk
+
+MuzzleBore = part.cut_revolve(bore_profile, axis=part.axis.Z,
+                              angle=360 * degree, name='MuzzleBore')
+
+# ── The names a .kendraw uses ──────────────────────────────
+part.rename_face('Barrel.lateral_3', 'BarrelOD')
+part.rename_face('Barrel.lateral_5', 'FlashTip')
+part.rename_face('MuzzleBore.lateral_1', 'MuzzleBore')

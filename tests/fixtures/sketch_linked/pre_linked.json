@@ -1,0 +1,14 @@
+{
+  "name": "section",
+  "plane": "XZ",
+  "entities": [
+    {
+      "type": "curve",
+      "form": "points",
+      "name": "E0",
+      "n": 2,
+      "closed": false
+    }
+  ],
+  "n_constraints": 0
+}

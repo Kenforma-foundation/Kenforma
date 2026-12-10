@@ -1,0 +1,22 @@
+# Reviewed KF_RUNNER_KIND=cloud-gpu skip allowlist (T4 / other GCE).
+# A skip on hardware.yml full is a failure unless the node is listed
+# here or is skipped for one of the category reasons below.
+#
+# Categories (tests/conftest.py runner_kind_skip_reason):
+#   timing              — wall-clock bound; laptop-display runs them
+#                         (advisory / non-gating; Lead 2, 2026-10-02)
+#   real_display_focus  — needs gdm :1; laptop-display runs them
+#   gpu                 — CUDA tier; skipped on cloud-gpu EXCEPT
+#                         RUNNER_NAME=kf-runner-gpu-1 (T4 full)
+#
+# The eight tests hardware.yml quick currently collects and skips on
+# the T4 (module pytestmark=timing, not occ/gpu/display/latex):
+
+tests/test_ui_sketch_dimension_paint_timing.py::test_the_paint_pin_skips_under_xdist
+tests/test_ui_sketch_dimension_paint_timing.py::test_hardware_full_runs_this_file_isolated
+tests/test_ui_sketch_dimension_paint_timing.py::test_dropping_a_cpu_ratio_node_from_the_isolated_step_fails
+tests/test_ui_sketch_dimension_paint_timing.py::test_dropping_no_xdist_from_the_isolated_step_fails
+tests/test_ui_sketch_dimension_paint_timing.py::test_the_old_paint_only_step_name_fails_the_pin
+tests/test_ui_sketch_dimension_paint_timing.py::test_gate_rejects_twofold_of_the_load_band
+tests/test_ui_sketch_dimension_paint_timing.py::test_fifty_committed_dims_paint_under_two_ms_median
+tests/test_ui_sketch_dimension_paint_timing.py::test_a_twofold_committed_dim_paint_still_fails_the_budget

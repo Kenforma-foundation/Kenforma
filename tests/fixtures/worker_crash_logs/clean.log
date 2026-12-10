@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.6.0
+rootdir: /tmp/kenforma
+configfile: pytest.ini
+plugins: xdist-3.8.0, hypothesis-6.168.0
+8 workers [9822 items]
+scheduling tests via LoadScheduling
+....................................................................... [100%]
+[tests/conftest.py] XLA policy: set
+================= 9759 passed, 63 skipped in 340.12s (0:05:40) =================

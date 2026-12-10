@@ -1,0 +1,86 @@
+# Release tier skip allowlist (ci/release_judge.py; docs/self-hosted-runner.md
+# section 0.1; format and counts pinned by tests/test_release_judge.py).
+#
+# Andrew's ruling (Lead 2, 2026-09-29 05:33 CT): the release tier runs the
+# FULL suite on pythonocc-core 8.0.1.2 and a skip is a FAILURE unless this
+# file lists it. Lead's rulings of 2026-09-29 06:13 CT shape the entries:
+#
+# Permanent entries:   nodeid-pattern | category | reason | owner
+#   by-design      the test skips itself on purpose here. Each one was
+#                  checked against its skip condition (QA, 2026-09-29).
+#                  Never a no-OCC-only test: those run in the no-OCC
+#                  shard (ci/no_occ_tests.txt) and must pass there.
+#   occ-8.0.1-gap  ONLY when the 8.0.1-line wrapper provably lacks the API
+#                  (8.0.1.2 still does); the reason cites the missing
+#                  OCC.Core.<module>.<name>, shown missing on the occ env.
+# Waivers (lead-waiver, red-waiver) live in their own section at the end.
+#   nodeid-pattern  a pytest nodeid; * and ? are wildcards, [ ] are literal
+#   owner           @handle, seat:NAME, #issue or an https issue link
+#
+# Never listed: a skip because a package or tool is missing. The release
+# env installs it (ci/release_extras.txt, ci/release_tools.sh).
+# Stale entries are RED: an entry that matches no collected test, or whose
+# test no longer skips, fails the release until it is removed, so the list
+# only shrinks as gaps close. Say why in the PR that adds or removes one.
+#
+# Seed: exact nodeids from checkpoint 2f4a365a's skips and hardware quick
+# run 36542721755's pure-tier skips, rerun on the QA box under 8.0.1
+# and re-probed on 8.0.1.2 (2026-10-21): XCAFDoc_GeomTolerance still
+# ClassNotWrappedError.
+# 2026-09-29 06:26 CT: the 15 no-OCC-only tests moved to the no-OCC shard
+# (must run), and the micro_turbojet waiver (#2548) went with #2780,
+# which put tests/fixtures/micro_turbojet/ in the tree.
+
+# ── by-design (7) ──
+tests/test_drawing_view_side.py::TestEachViewShowsItsOwnSide::test_the_feature_on_the_far_side_is_hidden[back] | by-design | skips when the view faces the feature; the paired own-side-visible case covers this view | seat:QA
+tests/test_drawing_view_side.py::TestEachViewShowsItsOwnSide::test_the_feature_on_the_far_side_is_hidden[right] | by-design | skips when the view faces the feature; the paired own-side-visible case covers this view | seat:QA
+tests/test_drawing_view_side.py::TestEachViewShowsItsOwnSide::test_the_feature_on_the_far_side_is_hidden[top] | by-design | skips when the view faces the feature; the paired own-side-visible case covers this view | seat:QA
+tests/test_drawing_view_side.py::TestEachViewShowsItsOwnSide::test_the_feature_on_this_view_s_own_side_is_visible[bottom] | by-design | skips when _discriminator(look) puts the feature on the far side; the paired far-side-hidden case covers this view | seat:QA
+tests/test_drawing_view_side.py::TestEachViewShowsItsOwnSide::test_the_feature_on_this_view_s_own_side_is_visible[front] | by-design | skips when _discriminator(look) puts the feature on the far side; the paired far-side-hidden case covers this view | seat:QA
+tests/test_drawing_view_side.py::TestEachViewShowsItsOwnSide::test_the_feature_on_this_view_s_own_side_is_visible[left] | by-design | skips when _discriminator(look) puts the feature on the far side; the paired far-side-hidden case covers this view | seat:QA
+tests/test_part_named_edge_occ.py::TestTheReasonIsNoneWhenEdgesResolve::test_an_unbound_face_reports_the_binder_not_opencascade | by-design | skips unless the bracket fixture has an unbound face (it has none), so it never passes vacuously | seat:QA
+
+# ── occ-8.0.1-gap (25; 8.0.1.2 still unwrapped) ──
+tests/test_step_dimensions.py::TestPmiTrueWritesDimensions::test_caf_reader_round_trip_keeps_the_nominal | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_dimensions.py::TestPmiTrueWritesDimensions::test_pmi_true_refuses_an_unbound_dimension | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_dimensions.py::TestPmiTrueWritesDimensions::test_pmi_true_step_text_carries_the_dimension | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_dimensions.py::TestPmiTrueWritesDimensions::test_pmi_true_writes_dimensions_beside_geom_tolerance | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_dimensions.py::TestPmiTrueWritesDimensions::test_pmi_true_writes_the_nominal_on_the_document | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_geom_tolerance.py::TestPmiTrueRefusesOrWrites::test_pmi_true_refuses_an_unbound_tolerance | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_geom_tolerance.py::TestPmiTrueRefusesOrWrites::test_pmi_true_refuses_an_undeclared_datum | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_geom_tolerance.py::TestPmiTrueRefusesOrWrites::test_pmi_true_with_a_wrapper_writes_geometric_tolerance | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestConsumedPlusMinusSurvivesNativeOp::test_chamfer_of_imported_face_keeps_the_band | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestConsumedPlusMinusSurvivesNativeOp::test_fillet_of_imported_face_keeps_the_band | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestConsumedPmiSurvivesNativeOp::test_fillet_of_imported_face_keeps_the_height | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsDatum::test_fillet_of_imported_face_keeps_the_datum | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsDatum::test_when_wrappers_exist_letter_lands_on_an_s1_name | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsDimensions::test_author_present_at_survives_the_hop | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsDimensions::test_consume_is_idempotent_on_the_same_node | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsDimensions::test_pmi_step_import_declares_flatness_beside_the_height | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsDimensions::test_pmi_step_import_declares_the_height | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsGeomTolerance::test_fillet_of_imported_face_keeps_flatness | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsGeomTolerance::test_when_wrappers_exist_flatness_lands_on_an_s1_name | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsPlusMinus::test_height_without_a_band_still_has_none | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsPlusMinus::test_pmi_step_import_declares_an_asymmetric_band | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_import_d7_consume.py::TestPmiImportReconstructsPlusMinus::test_pmi_step_import_declares_the_height_band | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_presentation_pmi.py::TestDraughtingIsOptional::test_in_memory_document_gets_the_shape_when_wrapped | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_presentation_pmi.py::TestPmiTrueWritesAPlane::test_caf_dimension_reports_the_top_face_plane | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+tests/test_step_presentation_pmi.py::TestPmiTrueWritesAPlane::test_the_in_memory_document_gets_the_plane_before_write | occ-8.0.1-gap | missing symbol: OCC.Core.XCAFDoc.XCAFDoc_GeomTolerance (8.0.1: ClassNotWrappedError, no .Set); the test skips on geom_tolerance_available() is False | seat:OCC
+
+# ======== WAIVERS: not a permanent allowlist ========
+# Each waiver carries an owner and an OPEN GitHub issue:
+#   nodeid-pattern | lead-waiver or red-waiver | reason | owner | #issue
+# red-waiver: the pythonocc 8.0.1 API exists and our code or test is the
+# gap (Lead 2026-09-29 06:13 CT). lead-waiver: a skip Lead waived. The
+# judge reads each issue's state with the job's GITHUB_TOKEN and is RED
+# when the issue is closed, when it cannot read the state, and when a
+# waiver has no issue. Closing the issue means fixing the skip and
+# removing the entry in the same change.
+
+# ── red-waiver (0) ──
+# G17 (#2856 / #2857): consume now asks GetColor per face (ColorTool has
+# no GetShapes) and the STEP byte gate accepts
+# DRAUGHTING_PRE_DEFINED_COLOUR. The seven CAF-colour waivers are gone.
+
+# ── lead-waiver (1) ──
+tests/test_bladerow_perf.py::test_compressor_brepcheck_is_valid | lead-waiver | compressor proxy fails BRepCheck on base and head; Lead waived it as a validity gate | seat:OCC | #2858

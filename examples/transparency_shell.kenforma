@@ -1,0 +1,47 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           transparency_shell.kenforma
+# Description:    A hollow cylindrical casing — meant to be marked
+#                 semi-transparent in an assembly so the parts inside
+#                 are visible through it.
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+part = Part(
+    name      = 'transparency_shell',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 200.0,   # cool blue
+)
+
+# Outer wall — a thin-walled cylinder, ID just larger than the inner part's vanes (Ø 70mm)
+# wall thickness ≈ 4mm
+@part.sketch(part.XZ_plane)
+def wall_profile(sk):
+    sk.polyline([
+        (40, -25),
+        (44, -25),
+        (44,  25),
+        (40,  25),
+    ] * mm)
+    return sk
+part.revolve(wall_profile, axis=part.axis.Z, angle=360 * degree, name='Wall')
+
+# End cap on the bottom (-Z) side
+@part.sketch(part.XZ_plane)
+def cap_profile(sk):
+    sk.polyline([
+        (0,   -25),
+        (44,  -25),
+        (44,  -22),
+        (0,   -22),
+    ] * mm)
+    return sk
+part.revolve(cap_profile, axis=part.axis.Z, angle=360 * degree, name='BottomCap')

@@ -1,0 +1,116 @@
+{
+  "id": "stepped_bushing_cadena",
+  "task": "Revolved stepped bronze bushing with central bore.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "bush_sk",
+        "kind": "polyline",
+        "name": "prof",
+        "unit": "mm",
+        "points": [
+          [
+            8,
+            0
+          ],
+          [
+            20,
+            0
+          ],
+          [
+            20,
+            6
+          ],
+          [
+            14,
+            6
+          ],
+          [
+            14,
+            24
+          ],
+          [
+            8,
+            24
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "revolve_sketch",
+      "arguments": {
+        "sketch": "no_bush_sk",
+        "angle": 360,
+        "axis": "Y",
+        "name": "Bushing",
+        "unit": "degree"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "revolve_sketch",
+      "arguments": {
+        "sketch": "bush_sk",
+        "angle": 360,
+        "axis": "Y",
+        "name": "Bushing",
+        "unit": "degree"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "revolve"
+    ],
+    "feature_names": [
+      "bush_sk",
+      "Bushing"
+    ],
+    "min_n_features": 2,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": []
+  }
+}

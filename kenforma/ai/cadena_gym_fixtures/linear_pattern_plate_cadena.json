@@ -1,0 +1,155 @@
+{
+  "id": "linear_pattern_plate_cadena",
+  "task": "120x40x10 mm mounting plate with a 4-hole linear pattern along X.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "plate_sk",
+        "kind": "polyline",
+        "name": "rect",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            120,
+            0
+          ],
+          [
+            120,
+            40
+          ],
+          [
+            0,
+            40
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "plate_sk",
+        "depth": 10,
+        "name": "Plate",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "hole_sk",
+        "kind": "circle",
+        "name": "h0",
+        "unit": "mm",
+        "cx": 15,
+        "cy": 20,
+        "radius": 4
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "hole_sk",
+        "depth": 10,
+        "name": "SeedHole",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "pattern_linear",
+      "arguments": {
+        "feature": "NoSuchHole",
+        "count": 4,
+        "spacing": 30,
+        "direction": "+X",
+        "name": "HoleRow",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "pattern_linear",
+      "arguments": {
+        "feature": "SeedHole",
+        "count": 4,
+        "spacing": 30,
+        "direction": "+X",
+        "name": "HoleRow",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "cut_extrude",
+      "pattern_linear"
+    ],
+    "feature_names": [
+      "plate_sk",
+      "Plate",
+      "hole_sk",
+      "SeedHole",
+      "HoleRow"
+    ],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Plate.top",
+      "SeedHole.wall"
+    ]
+  }
+}

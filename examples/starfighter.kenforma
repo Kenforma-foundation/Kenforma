@@ -1,0 +1,299 @@
+# ═══════════════════════════════════════════════════════════
+# ASSEMBLY:       starfighter.kenforma
+# Author:         Kenforma
+# Description:    A four-wing starfighter with S-foils. One hull, four
+#                 wings, four engines, four cannons — thirteen
+#                 instances and twenty-eight mates, solved with the
+#                 sparse backend in about ten milliseconds.
+#
+#                 Change S_FOIL_ANGLE and re-run. That is the whole
+#                 point of the file:
+#
+#                   S_FOIL_ANGLE = 0 deg    wings closed, two flat
+#                                           pairs, cruise
+#                   S_FOIL_ANGLE = 30 deg   wings open, attack
+#                   S_FOIL_ANGLE = 45 deg   fully open, evenly spread
+#
+#                 Geometry of the hinge. Each wing pivots about a
+#                 fore-aft hinge line that lies on its own root pad, so
+#                 the root never leaves the pad however far the wings
+#                 open. The four pads are at 0/90/180/270 degrees
+#                 around the hull. A wing sits (45 deg - S_FOIL_ANGLE)
+#                 away from its pad's radial line, one of a pair
+#                 swinging each way:
+#
+#                   S_FOIL_ANGLE = 0   -> 45, 45, 225, 225 deg
+#                   S_FOIL_ANGLE = 30  -> 15, 75, 195, 255 deg
+#                   S_FOIL_ANGLE = 45  ->  0, 90, 180, 270 deg
+#
+#                 That one expression is why a single parameter drives
+#                 all four wings and why all four angle mates take the
+#                 same value.
+#
+#                 Nothing about the parts is repeated here. Every
+#                 dimension the placement needs is read back off the
+#                 inserted parts with the public API — ``bbox_si``,
+#                 ``feature_bbox_si`` and the alias table — so editing
+#                 a number in a part file moves the assembly with it.
+#                 Widen the hull, lengthen the wing, add a fifth pad:
+#                 this file follows without being touched.
+#
+#                 The nacelles are shown unmounted, with no pylon,
+#                 and hang ENG_STANDOFF clear of the panel and
+#                 outboard of the strake. Each cannon's breech
+#                 touches the wing-tip leading edge along a line,
+#                 with zero shared volume, so the clash check
+#                 reports only the intended hull x wing
+#                 interference.
+#
+#                 Look at it:
+#                   python -m kenforma.ui     then File > Open this file
+#                                             and press F5
+#                 Check it with no GUI, mate residuals and all:
+#                   kenforma run examples/starfighter.kenforma -v
+#                 Time the shader half of the parts:
+#                   python scripts/run_render_benchmark.py --suite compile \
+#                       --parts starfighter_fuselage starfighter_wing
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.assembly import Assembly
+from kenforma.units import UnitSystem, degree, inch, meter
+
+units    = UnitSystem('inch', 'degree')
+assembly = Assembly(name='starfighter', units=units, base_path=__file__)
+
+# ── The one parameter ──────────────────────────────────────
+S_FOIL_ANGLE = 30.0 * degree     # 0 = closed (pairs flat), 30 = attack
+
+# Where the cannon rides, as a fraction of the wing's own span, so
+# it stays put when the span changes. The nacelle's station is read
+# off the strake, below, rather than taken as a fraction of the span.
+CANNON_SPAN_FRACTION = 0.95
+
+# Clearance between the nacelle's reach toward the panel and the
+# wing's lower face. The same standoff is applied outboard of the
+# strake, so it sets the nacelle's span station too.
+ENG_STANDOFF = 0.10 * inch
+
+# ── Instances ──────────────────────────────────────────────
+# The hull goes in first because it says how many wings there are:
+# however many root pads it named. Pattern a fifth pad onto the hull
+# and a fifth wing, engine and cannon appear here, mated, without this
+# file being edited.
+hull    = assembly.insert('starfighter_fuselage.kenforma', name='hull')
+N_WINGS = sum(1 for alias in hull.part.aliases()
+              if alias.startswith('WingRoot_'))
+
+wings   = [assembly.insert('starfighter_wing.kenforma',   name=f'wing_{i}')
+           for i in range(N_WINGS)]
+engines = [assembly.insert('starfighter_engine.kenforma', name=f'engine_{i}')
+           for i in range(N_WINGS)]
+cannons = [assembly.insert('starfighter_cannon.kenforma', name=f'cannon_{i}')
+           for i in range(N_WINGS)]
+
+# ── Read the geometry off the parts ────────────────────────
+# All of this is in SI metres: ``bbox_si`` and ``feature_bbox_si`` are
+# the kernel's own units, and mixing them with Quantities is what a
+# ``.to(meter)`` at every use site would be hiding. Converted back at
+# the two places the API wants Quantities — ``set_pose`` and
+# ``mate_distance``.
+def span_of(lo, hi, axis):
+    return hi[axis] - lo[axis]
+
+
+def midpoint_of(lo, hi, axis):
+    return (lo[axis] + hi[axis]) / 2.0
+
+
+# A helper rather than a ``wing_part = ...`` at module scope: the
+# runner decides what a file produced by looking at the names it left
+# behind, so a Part bound out here is a Part this assembly file would
+# look like it had built.
+def feature_box(instance, feature):
+    part = instance.part
+    return part.feature_bbox_si(part.get_feature(feature))
+
+
+pad_lo,   pad_hi   = feature_box(hull,     'RootPad')
+panel_lo, panel_hi = feature_box(wings[0], 'Panel')
+boss_lo,  boss_hi  = feature_box(wings[0], 'Boss')
+
+# The hinge line: on the pad's outer face, at the pad's own station.
+R_HINGE    = pad_hi[1]                     # pad face radius from the axis
+PAD_Z      = midpoint_of(pad_lo, pad_hi, 2)  # fore-aft station of the hinge
+
+# The wing: how big it is, and where its boss sits in its own frame.
+SPAN       = span_of(panel_lo, panel_hi, 0)
+WING_THICK = span_of(panel_lo, panel_hi, 1)
+BOSS_X     = midpoint_of(boss_lo, boss_hi, 0)
+LEADING_Z  = panel_hi[2]                   # the tip's leading edge, near enough
+
+# The pods: their own lengths, so a longer nacelle still mounts flush.
+eng_lo, eng_hi = engines[0].part.bbox_si()
+can_lo, can_hi = cannons[0].part.bbox_si()
+ENG_LENGTH = span_of(eng_lo, eng_hi, 2)
+CAN_LENGTH = span_of(can_lo, can_hi, 2)
+
+# Reach toward the panel. The engine is posed with rz only, so its
+# local +Y maps to the wing's +Y. eng_hi[1] is that side of the bbox,
+# not half its width. bbox_si skips patterns and mirrors and is not a
+# collision test, so a fin patterned onto the nacelle would not move
+# it down.
+ENG_REACH  = eng_hi[1]
+ENG_DROP   = ENG_REACH + float(ENG_STANDOFF.to(meter).magnitude)
+# Outboard of the strake by one reach and the same standoff, so a
+# closed pair does not put a nacelle through the neighbour's strake.
+# Inboard of about 0.22 of the span the hinge boss meets the nacelle.
+# Depends on the wing feature named 'Strake', so a rename fails
+# loudly at ``get_feature``.
+strake_hi  = feature_box(wings[0], 'Strake')[1]
+ENG_SPAN   = (strake_hi[0] + ENG_REACH
+              + float(ENG_STANDOFF.to(meter).magnitude))
+CAN_SPAN   = SPAN * CANNON_SPAN_FRACTION
+ENG_Z      = -ENG_LENGTH / 4.0               # nacelle sits aft of mid-chord
+CAN_Z      = LEADING_Z + CAN_LENGTH / 2.0    # breech at the tip's leading edge
+
+
+def azimuth(i):
+    """Where wing ``i`` points, in radians, at the current S-foil angle.
+
+    Wings 0 and 2 swing one way about their hinge, 1 and 3 the other,
+    so a pair closes onto itself at S_FOIL_ANGLE = 0.
+    """
+    pad   = i * 2.0 * math.pi / N_WINGS
+    sign  = 1.0 if i % 2 == 0 else -1.0
+    swing = (45.0 * degree - S_FOIL_ANGLE).to('radian').magnitude
+    return pad + sign * swing
+
+
+# ── Placement ──────────────────────────────────────────────
+# Each wing's local frame is +X span, +Z chord, +Y thickness, so one
+# rotate about Z aims it; the translation then lands its hinge boss on
+# the hull's hinge line.
+hull.fixed()
+
+for i in range(N_WINGS):
+    theta  = azimuth(i)
+    pad    = i * 2.0 * math.pi / N_WINGS
+    ct, st = math.cos(theta), math.sin(theta)
+    cp, sp = math.cos(pad),   math.sin(pad)
+    theta_q = math.degrees(theta) * degree
+
+    # The wing's boss centre in its own frame has to land on the hinge.
+    boss_local = (BOSS_X, WING_THICK / 2.0, 0.0)
+    tx = R_HINGE * cp - (ct * boss_local[0] - st * boss_local[1])
+    ty = R_HINGE * sp - (st * boss_local[0] + ct * boss_local[1])
+
+    wings[i].set_pose(tx * meter, ty * meter, PAD_Z * meter, rz=theta_q)
+
+    eng_local = (ENG_SPAN, -ENG_DROP, 0.0)
+    engines[i].set_pose(
+        (tx + ct * eng_local[0] - st * eng_local[1]) * meter,
+        (ty + st * eng_local[0] + ct * eng_local[1]) * meter,
+        (PAD_Z + ENG_Z - ENG_LENGTH / 2.0) * meter,
+        rz = theta_q,
+    )
+
+    can_local = (CAN_SPAN, WING_THICK / 2.0, 0.0)
+    cannons[i].set_pose(
+        (tx + ct * can_local[0] - st * can_local[1]) * meter,
+        (ty + st * can_local[0] + ct * can_local[1]) * meter,
+        (PAD_Z + CAN_Z - CAN_LENGTH / 2.0) * meter,
+        rz = theta_q,
+    )
+
+# ── Mates ──────────────────────────────────────────────────
+# Three per wing, two per pod. Each is a statement about the design,
+# and each is satisfied by the placement above — the solver's job here
+# is to hold them when a number changes, not to find the poses from
+# nothing.
+for i in range(N_WINGS):
+    pad    = i * 2.0 * math.pi / N_WINGS
+    cp, sp = math.cos(pad), math.sin(pad)
+
+    hinge      = (R_HINGE * cp, R_HINGE * sp, PAD_Z)
+    boss_local = (BOSS_X, WING_THICK / 2.0, 0.0)
+    pad_normal = (cp, sp, 0.0)
+
+    # 1. The hinge: the wing's boss axis IS the hull's hinge line.
+    #    hull x wing is a real overlap, left in on purpose. The root
+    #    sits 0.90 in inboard of this hinge, inside the pad — the
+    #    example's known interference.
+    assembly.mate_concentric(
+        hull.axis(f'Hinge_{i}', direction=(0.0, 0.0, 1.0), point=hinge),
+        wings[i].axis('HingeBore', direction=(0.0, 0.0, 1.0),
+                      point=boss_local),
+        name = f'wing_{i}_hinge',
+    )
+
+    # 2. The root face sits on the pad. Referenced at the hinge point,
+    #    which lies in the pad's plane, so it holds at every S-foil
+    #    angle — which is what a hinge means (zero-distance point-on-plane).
+    assembly.mate_distance(
+        hull.face(f'WingRoot_{i}', normal=pad_normal, point=hinge),
+        wings[i].face('WingRoot', normal=(1.0, 0.0, 0.0), point=boss_local),
+        distance = 0.0 * meter,
+        name = f'wing_{i}_root',
+    )
+
+    # 3. The S-foil angle itself: the span sits this far off the pad's
+    #    radial line. One value, four wings, straight from the parameter
+    #    at the top of the file.
+    assembly.mate_angle(
+        hull.face(f'WingRootRadial_{i}', normal=pad_normal, point=hinge),
+        wings[i].face('SpanDirection', normal=(1.0, 0.0, 0.0),
+                      point=boss_local),
+        angle = 45.0 * degree - S_FOIL_ANGLE,
+        name  = f'wing_{i}_s_foil',
+    )
+
+    # 4-5. Engine: axis fore-aft, parallel to the hinge, hung ENG_DROP
+    #      (reach toward the panel plus standoff) below the panel,
+    #      outboard of the strake, and at a fixed station along it.
+    assembly.mate_concentric(
+        wings[i].axis('EngineMount', direction=(0.0, 0.0, 1.0),
+                      point=(ENG_SPAN, -ENG_DROP, 0.0)),
+        engines[i].axis('Z', point=(0.0, 0.0, 0.0)),
+        name = f'engine_{i}_axis',
+    )
+    assembly.mate_distance(
+        wings[i].face('EngineStation', normal=(0.0, 0.0, 1.0),
+                      point=(0.0, 0.0, ENG_Z)),
+        engines[i].face('ExhaustFace', normal=(0.0, 0.0, -1.0),
+                        point=(0.0, 0.0, 0.0)),
+        distance = (-ENG_LENGTH / 2.0) * meter,
+        name     = f'engine_{i}_station',
+    )
+
+    # 6-7. Cannon: the same idea, out at the tip.
+    assembly.mate_concentric(
+        wings[i].axis('CannonMount', direction=(0.0, 0.0, 1.0),
+                      point=(CAN_SPAN, WING_THICK / 2.0, 0.0)),
+        cannons[i].axis('Z', point=(0.0, 0.0, 0.0)),
+        name = f'cannon_{i}_axis',
+    )
+    assembly.mate_distance(
+        wings[i].face('CannonStation', normal=(0.0, 0.0, 1.0),
+                      point=(0.0, 0.0, CAN_Z)),
+        cannons[i].face('BreechFace', normal=(0.0, 0.0, -1.0),
+                        point=(0.0, 0.0, 0.0)),
+        distance = (-CAN_LENGTH / 2.0) * meter,
+        name     = f'cannon_{i}_station',
+    )
+
+# ── Solve ──────────────────────────────────────────────────
+# Sparse: an analytic Jacobian and Levenberg-Marquardt. Twenty-eight
+# mates over twelve free instances is where the sparse backend starts
+# to earn its keep over the dense one — and the runner re-solves after
+# this file finishes, with the backend named here.
+solve = assembly.solve(backend='sparse')
+
+if not solve.converged:
+    raise RuntimeError(
+        f'starfighter mates did not converge: residual {solve.residual:.3e} '
+        f'after {solve.n_iter} iterations — {solve.message}'
+    )

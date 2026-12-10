@@ -1,0 +1,68 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_sleeve_aft.kenforma
+# Author:         Kenforma examples
+# Description:    Aft hub sleeve. It sits on the tail,
+#                 between the turbine face and the hot nut.
+#                 Same diameters as the front sleeve, so a
+#                 SHAFT_DIA edit keeps the wall.
+#
+#                 Local frame: +Z aft. WheelFace is the
+#                 forward end. NutFace is the aft end.
+#
+#                 Demonstrates: extrude, cut_extrude.
+#
+#                 Specification: a spacer, not a clamp.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+SHAFT_DIA = 8.0 * mm
+LENGTH    = 4.0 * mm
+BORE      = SHAFT_DIA + 0.4 * mm
+OD        = SHAFT_DIA + 6.0 * mm
+
+part = Part(
+    name='micro_turbojet_sleeve_aft',
+    units=units,
+    material=Material.steel(),
+    registry=ColorRegistry(),
+    color_hue=58.0,
+    part_number='KF-MTJ-0430',
+    description='SLEEVE, HUB, AFT',
+)
+
+@part.sketch(part.XY_plane, name='sk_sleeve')
+def sleeve(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    od = sk.circle(centre, radius=OD / 2.0, name='od')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(od) == OD / 2.0,
+    )
+    return sk
+
+part.extrude(sleeve, depth=LENGTH, name='Sleeve')
+
+top = part.offset_plane(part.XY_plane, offset=LENGTH)
+
+@part.sketch(top, name='sk_bore')
+def bore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=BORE / 2.0, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == BORE / 2.0,
+    )
+    return sk
+
+part.cut_extrude(bore, depth=LENGTH + 1.0 * mm, name='Bore')
+
+part.rename_face('Sleeve.bottom', 'WheelFace')
+part.rename_face('Sleeve.top',    'NutFace')
+part.rename_face('Bore.wall',     'Bore')

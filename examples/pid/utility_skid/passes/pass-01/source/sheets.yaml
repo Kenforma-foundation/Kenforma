@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+paper: ANSI D
+paper_in:
+- 22
+- 34
+orientation: landscape
+min_pt: 8
+overview_min_pt: 4
+numbering: SHEET {n} OF {m}
+title_block:
+  company: Kenforma example
+  project: Demo utility and transfer skid
+  drawn_by: TBD
+  checked_by: TBD
+  approved_by: TBD
+  date: TBD
+  revision: A (PROPOSED)
+sheets:
+- id: '1'
+  role: process
+  size: D
+  title: Feed and filtration
+- id: '2'
+  role: process
+  size: D
+  title: Mix tank and transfer
+- id: '3'
+  role: process
+  size: D
+  title: Cooling water and instrument air
+- id: OV
+  role: overview
+  size: D
+  title: Overview
+  scale: 0.6
+partition:
+  weights:
+    flag: 10.0
+    gamma_len: 1.0
+    len_ref_units: 200
+    move: 0.0
+  capacity:
+    mode: area
+    fill: 0.55
+    margin_pt: 36
+    title_block_pt:
+    - 600
+    - 164
+  pins: {}
+  groups: []
+  seed: 12345

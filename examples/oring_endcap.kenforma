@@ -1,0 +1,53 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           oring_endcap.kenforma
+# Description:    End cap with an AS568-214 face-seal o-ring groove.
+#                 Demonstrates Part.oring_groove() — automatically pulls
+#                 groove dimensions from Parker handbook table for the
+#                 specified o-ring size. Matches a 1.5" bore.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────────────
+OD        = 2.00 * inch        # cap outer diameter
+THICK     = 0.50 * inch        # cap thickness
+ZERO      = 0 * inch
+
+part = Part(
+    name      = 'oring_endcap',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 200.0,
+)
+
+# ── Step 1: cap body — disc shape ──────────────────────────────────
+@part.sketch(part.XY_plane)
+def cap_outline(sk):
+    O = sk.point(ZERO, ZERO, name='O')
+    sk.circle(O, OD / 2, name='outer')
+    return sk
+
+Cap = part.extrude(cap_outline, depth=THICK, name='Cap')
+
+# ── Step 2: o-ring face groove on the +Z face ─────────────────────
+# AS568-214 has CS=0.139", ID=0.984". Default bore_dia centers the
+# groove at the o-ring's midline (1.123" mean diameter). Per Parker
+# handbook the groove is 0.182" wide × 0.104" deep with 0.018"
+# corner radius, giving ~25% squeeze on the o-ring.
+top_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+part.oring_groove(
+    plane     = top_face,
+    spec      = 'AS568-214',
+    seal_type = 'static_axial',
+    name      = 'FaceGroove',
+)

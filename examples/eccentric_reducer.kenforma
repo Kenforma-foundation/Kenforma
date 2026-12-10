@@ -1,0 +1,53 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           eccentric_reducer.kenforma
+# Description:    Flush-wall eccentric reducer — 2" OD → 1" OD
+#                 over 2". The small-end centre is offset by
+#                 R − r so the −X wall stays flush (ASME B16.9
+#                 eccentric spelling). Solid: there is no
+#                 cut_loft, and cut_sweep is coaxial.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg = ColorRegistry()
+
+LARGE_R = 1.0 * inch
+SMALL_R = 0.5 * inch
+LENGTH = 2.0 * inch
+# Flush on −X: small centre sits +(R − r) from the large centre.
+OFFSET = LARGE_R - SMALL_R
+
+part = Part(
+    name='eccentric_reducer_2x1',
+    units=units,
+    material=Material.steel(),
+    registry=reg,
+    color_hue=210,
+)
+
+
+@part.sketch(part.XY_plane, name='large')
+def large(sk):
+    o = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(o, radius=LARGE_R, name='outer')
+    sk.constrain(sk.fixed_point(o))
+    return sk
+
+
+top = part.offset_plane(part.XY_plane, offset=LENGTH)
+
+
+@part.sketch(top, name='small')
+def small(sk):
+    o = sk.point(OFFSET, 0 * inch, name='O')
+    sk.circle(o, radius=SMALL_R, name='outer')
+    sk.constrain(sk.fixed_point(o))
+    return sk
+
+
+part.loft(large, small, name='Reducer')

@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2448 1584" width="2448pt" height="1584pt">
+<defs><clipPath id="view1"><rect x="36" y="36" width="2376" height="1512"/></clipPath></defs>
+<rect x="36" y="36" width="2376" height="1512" fill="none" stroke="black" stroke-width="1.5" data-role="box"/>
+<g data-role="title-block"><rect x="1836" y="1404" width="576" height="144" fill="none" stroke="black"/><text x="1850" y="1430" font-size="12" font-family="DejaVu Sans">Kenforma example</text><text x="1850" y="1530" font-size="10" font-family="DejaVu Sans">SHEET 1 OF 4</text></g>
+<g data-view="1" clip-path="url(#view1)">
+<line x1="1700" y1="1398" x2="2300" y2="1398" stroke="black" stroke-width="1.2" data-role="pipe" data-line="2&quot;-CWS-3101" data-edge="C-0006" data-kind="process"/>
+<polygon points="1892,1392 1908,1404 1908,1392 1892,1404" fill="white" stroke="black" data-role="symbol" data-tag="V-3101" data-kind="isolation_valve"/>
+<text x="1890" y="1401" font-family="DejaVu Sans" font-size="8" fill="black" data-role="tag" data-tag="V-3101">V-3101</text>
+<line x1="1960" y1="1300" x2="1960" y2="1398" stroke="black" stroke-width="1.2" data-role="pipe" data-line="1&quot;-CWS-3102" data-edge="C-0007" data-kind="process"/>
+<text x="1950" y="1392" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="1&quot;-CWS-3102">FLOW</text>
+</g>
+</svg>

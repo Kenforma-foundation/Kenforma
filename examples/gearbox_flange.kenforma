@@ -1,0 +1,98 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           gearbox_flange.kenforma
+# Author:         Kenforma
+# Description:    Gearbox output flange
+#                 Ø8in OD, Ø3in bore, 0.75in thick
+#                 10× Ø0.5in bolt holes on Ø6.5in BCD
+#                 0.75 × 0.375in key slot
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+OD       = 8.0 * inch
+ID       = 3.0 * inch
+THICK    = 0.75 * inch
+BCD      = 6.5 * inch
+BOLT_DIA = 0.5 * inch
+N_BOLTS  = 10
+KEY_W    = 0.75 * inch
+KEY_D    = 0.375 * inch
+
+part = Part(
+    name      = 'gearbox_flange',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 210.0,
+)
+
+# ── Flange body ────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def flange_profile(sk):
+    O = sk.point(0.0 * inch, 0.0 * inch, name='O')
+    sk.circle(O, radius=OD / 2.0, name='outer')
+    sk.circle(O, radius=ID / 2.0, name='bore')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+FlangeBody = part.extrude(flange_profile, depth=THICK, name='FlangeBody')
+
+# ── Top face — the face the cuts enter from ────────────────
+# A cut travels along its sketch plane's *negative* normal, so a
+# cut sketched on XY_plane aims -Z, away from a body extruded +Z
+# from that same plane. Both cuts below enter from the top face.
+top_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+# ── Bolt hole template ─────────────────────────────────────
+@part.sketch(top_face)
+def bolt_template(sk):
+    ctr = sk.point(BCD / 2.0, 0.0 * inch, name='bolt_ctr')
+    sk.circle(ctr, radius=BOLT_DIA / 2.0, name='bolt_hole')
+    sk.constrain(sk.fixed_point(ctr))
+    return sk
+
+BoltCut = part.cut_extrude(bolt_template, depth=THICK, name='BoltCut')
+
+BoltPattern = part.pattern_circular(
+    BoltCut,
+    axis  = part.axis.Z,
+    count = N_BOLTS,
+    angle = 360.0 * degree,
+    name  = 'BoltPattern',
+)
+
+# ── Key slot — fixed_point on corner A to fully constrain ──
+# Sketched on top_face with the bolt holes, so the tool enters the
+# material rather than aiming -Z into thin air. Cutting it splits the
+# bore's cylindrical face in two — the slot is tangent to the bore, so
+# the seam at u = 0 stops being interior — and FlangeBody.lateral_inner
+# is one name over both pieces. That is handled in the binder now
+# rather than avoided here: see docs/face-binding-status.md §4b.
+@part.sketch(top_face)
+def key_slot(sk):
+    KY = ID / 2.0 + KEY_D / 2.0
+    A = sk.point(-KEY_W / 2.0, KY - KEY_D / 2.0, name='A')
+    B = sk.point( KEY_W / 2.0, KY - KEY_D / 2.0, name='B')
+    C = sk.point( KEY_W / 2.0, KY + KEY_D / 2.0, name='C')
+    D = sk.point(-KEY_W / 2.0, KY + KEY_D / 2.0, name='D')
+    L1 = sk.line(A, B, name='L1')
+    L2 = sk.line(B, C, name='L2')
+    L3 = sk.line(C, D, name='L3')
+    L4 = sk.line(D, A, name='L4')
+    sk.constrain(
+        sk.fixed_point(A),        # anchor — removes the 2 translation DOF
+        sk.horizontal(L1), sk.horizontal(L3),
+        sk.vertical(L2),   sk.vertical(L4),
+        sk.length(L1) == KEY_W,
+        sk.length(L2) == KEY_D,
+    )
+    return sk
+
+KeyCut = part.cut_extrude(key_slot, depth=THICK, name='KeyCut')

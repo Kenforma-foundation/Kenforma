@@ -1,0 +1,115 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_compressor.kenforma
+# Author:         Kenforma examples
+# Description:    Compressor wheel. A revolved meridional hub
+#                 and twelve blades out to tip Ø66. The bore
+#                 is SHAFT_DIA plus 0.4 mm. An index hole at
+#                 the same radius as the shaft's clocks the
+#                 roll.
+#
+#                 Local frame: +Z aft. NutFace is the forward
+#                 face. HubRear is the aft face, the one that
+#                 sits on the shaft shoulder. The wheel is
+#                 placed in the intake bell, forward of the
+#                 tunnel flange.
+#
+#                 Demonstrates: revolve, extrude, polyline,
+#                               pattern_circular, cut_extrude.
+#
+#                 Specification: the blades are plain
+#                 extrusions, not airfoils. The mean line
+#                 is straight, so it is 28° from the fixed
+#                 X axis along its whole length. Against
+#                 the local radius that falls from about
+#                 31° at the root to about 14° at the tip.
+#                 The section is about 4.3 mm thick across
+#                 that chord. One tip vertex is at
+#                 WHEEL_DIA / 2.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+SHAFT_DIA = 8.0 * mm
+WHEEL_DIA = 66.0 * mm
+BORE      = SHAFT_DIA + 0.4 * mm
+N_BLADES  = 12
+
+part = Part(
+    name='micro_turbojet_compressor',
+    units=units,
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+    color_hue=30.0,
+    part_number='KF-MTJ-0400',
+    description='WHEEL, COMPRESSOR, 12 BLADE',
+)
+
+@part.sketch(part.XZ_plane, name='sk_hub')
+def hub(sk):
+    bore_r = BORE / 2.0
+    sk.polyline([
+        (bore_r,  0.0 * mm),
+        (11.0 * mm, 0.0 * mm),
+        (14.0 * mm, 3.0 * mm),
+        (16.0 * mm, 6.0 * mm),
+        (15.0 * mm, 9.0 * mm),
+        (12.0 * mm, 12.0 * mm),
+        (bore_r, 12.0 * mm),
+    ], name='meridian')
+    return sk
+
+part.revolve(hub, name='Hub', axis=part.axis.Z)
+
+blade_plane = part.offset_plane(part.XY_plane, offset=2.0 * mm)
+
+# The mean line from (15, -1) to the tip is straight, so
+# it is 28° from the fixed X axis along its whole length.
+# Against the local radius it is about 31° at the root
+# and about 14° at the tip. Measured across that chord
+# the section is about 4.3 mm thick. The tip vertex is
+# scaled onto the circle r = WHEEL_DIA / 2, so a change of
+# WHEEL_DIA moves the tip and a literal 33 does not
+# overshoot that circle.
+_tip_r = float((WHEEL_DIA / 2.0).to('mm').magnitude)
+_ray = math.hypot(32.0, 8.0)
+_tip_x = 32.0 / _ray * _tip_r
+_tip_y = 8.0 / _ray * _tip_r
+
+@part.sketch(blade_plane, name='sk_blade')
+def blade(sk):
+    # Root at r = 15, inside the hub (r = 16).
+    sk.polyline([
+        (_tip_x * mm, _tip_y * mm),
+        (24.0 * mm,  3.0 * mm),
+        (15.0 * mm, -1.0 * mm),
+        (22.0 * mm, -2.2 * mm),
+    ], name='blade')
+    return sk
+
+blade = part.extrude(blade, depth=8.0 * mm, name='Blade')
+part.pattern_circular(
+    blade, axis=part.axis.Z, count=N_BLADES, name='Blades')
+
+aft = part.offset_plane(part.XY_plane, offset=12.0 * mm)
+
+@part.sketch(aft, name='sk_index')
+def index(sk):
+    centre = sk.point(6.2 * mm, 0.0 * mm, name='c')
+    sk.circle(centre, radius=0.7 * mm, name='h')
+    sk.constrain(sk.fixed_point(centre))
+    return sk
+
+part.cut_extrude(index, depth=3.0 * mm, name='Index')
+
+part.rename_face('Hub.lateral_0', 'NutFace')
+part.rename_face('Hub.lateral_5', 'HubRear')
+part.rename_face('Hub.lateral_6', 'HubBore')
+part.rename_face('Index.wall',    'Index')

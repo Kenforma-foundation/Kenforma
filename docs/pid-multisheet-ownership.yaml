@@ -1,0 +1,80 @@
+# File ownership for the P&ID drawing-set work (branch pid-multisheet).
+# Every path added or changed by this work matches exactly one owner glob.
+# fnmatch rules: '*' also crosses '/'. tests/test_pid_multisheet_example.py checks the map.
+# Frozen paths: the owner may fill in bodies, but any change to a public name,
+# signature, dataclass field or constant needs the Lead's approval first.
+owners:
+  KP-1:
+    - kenforma/pid/drawing_set.py
+    - kenforma/pid/sheetset.py
+    - kenforma/pid/build_set.py
+    - kenforma/pid/layoutopt/__init__.py
+    - kenforma/pid/layoutopt/context.py
+    - kenforma/pid/model.py
+    - kenforma/pid/generate.py
+    - kenforma/pid/cli.py
+    - kenforma/pid/dexpi.py
+    - examples/pid/utility_skid/*
+    - docs/pid-multisheet-interfaces.md
+    - docs/pid-multisheet-ownership.yaml
+    - docs/pid-workflow.md
+    - docs/licence-map.json
+    - docs/licence-map.md
+    - GOVERNANCE.md
+    - setup.py
+    - ci/affected_map.txt
+    - tests/test_pid_multisheet_*.py
+    - tests/test_pid_drawing_set*.py
+    - tests/test_pid_sheetset*.py
+    - tests/test_pid_context*.py
+  KP-2:
+    - kenforma/pid/emit/*
+    - tests/test_pid_emit*.py
+    - tests/pid_fixtures/emit/*
+  KP-3:
+    - kenforma/pid/layoutopt/scene/*
+    - kenforma/pid/layoutopt/lrules/*
+    - kenforma/pid/layoutopt/gates.py
+    - kenforma/pid/layoutopt/completeness.py
+    - tests/test_pid_scene*.py
+    - tests/test_pid_lrules*.py
+    - tests/test_pid_gates*.py
+    - tests/test_pid_completeness*.py
+    - tests/pid_fixtures/p0/*
+  KP-4:
+    - kenforma/pid/layoutopt/partopt/*
+    - kenforma/pid/layoutopt/partition.py
+    - kenforma/pid/layoutopt/labels/*
+    - kenforma/pid/layoutopt/svgedit.py
+    - tests/test_pid_partition*.py
+    - tests/test_pid_labels*.py
+    - tests/pid_fixtures/labels/*
+frozen:
+  - kenforma/pid/drawing_set.py
+  - kenforma/pid/sheetset.py
+  - kenforma/pid/layoutopt/context.py
+  - kenforma/pid/emit/__init__.py
+  - kenforma/pid/emit/types.py
+  - kenforma/pid/emit/p0.py
+  - kenforma/pid/emit/source.py
+  - kenforma/pid/emit/sheet.py
+  - kenforma/pid/emit/overview.py
+  - kenforma/pid/emit/pdf.py
+  - kenforma/pid/layoutopt/scene/scene.py
+  - kenforma/pid/layoutopt/lrules/hit.py
+  - kenforma/pid/layoutopt/lrules/run.py
+  - kenforma/pid/layoutopt/gates.py
+  - kenforma/pid/layoutopt/completeness.py
+  - kenforma/pid/layoutopt/partition.py
+  - kenforma/pid/layoutopt/labels/__init__.py
+  - kenforma/pid/layoutopt/svgedit.py
+  - examples/pid/utility_skid/passes/pass-01/source/*
+  - docs/pid-multisheet-interfaces.md
+# Scopes checked for coverage: every file under these must match an owner.
+scopes:
+  - kenforma/pid/emit
+  - kenforma/pid/layoutopt
+  - examples/pid/utility_skid
+  - kenforma/pid/drawing_set.py
+  - kenforma/pid/sheetset.py
+  - kenforma/pid/build_set.py

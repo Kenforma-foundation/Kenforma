@@ -1,0 +1,166 @@
+{
+  "id": "slotted_mount_cadena",
+  "task": "80x40x12 mm slotted mounting plate with rectangular slot cutout and 2 mm fillet.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "base_sk",
+        "kind": "polyline",
+        "name": "base",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            80,
+            0
+          ],
+          [
+            80,
+            40
+          ],
+          [
+            0,
+            40
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "base_sk",
+        "depth": 12,
+        "name": "Mount",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "missing_slot",
+        "depth": 12,
+        "name": "Slot",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "slot_sk",
+        "kind": "polyline",
+        "name": "slot",
+        "unit": "mm",
+        "points": [
+          [
+            20,
+            15
+          ],
+          [
+            60,
+            15
+          ],
+          [
+            60,
+            25
+          ],
+          [
+            20,
+            25
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "slot_sk",
+        "depth": 12,
+        "name": "Slot",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "Mount.top",
+        "radius": 2,
+        "name": "MountFillet",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "cut_extrude",
+      "fillet"
+    ],
+    "feature_names": [
+      "base_sk",
+      "Mount",
+      "slot_sk",
+      "Slot",
+      "MountFillet"
+    ],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Mount.top"
+    ]
+  }
+}

@@ -1,0 +1,159 @@
+# Kenforma manual DPI/font probe (dispatch only)
+# ==============================================
+# Owned by the QA seat. Andrew, 2026-11-23 11:14 CST: "Heavy probes:
+# add a workflow_dispatch probe workflow that runs on the Google
+# runners (no new credentials)". A parallel six-cell probe overloaded
+# a box on 2026-11-23; cells here run serially in one job.
+#
+# Trigger: workflow_dispatch only. No push, pull_request, schedule
+# or workflow_run. Review seats dispatch it; this file does not start
+# itself.
+#
+# Runner: [self-hosted, linux, kf-hw-quick]. That is hardware.yml
+# quick's Google pool (cpu-1, gate-3, gate-4, cpu-2, l4-1, gpu2,
+# gpu-1, quick-5). It never matches aduggleby, aduggleby-cpu-2, or
+# kf-laptop (tests/test_runner_labels.py). [self-hosted, linux, cpu]
+# would also hit the laptop's second runner. The gate label would
+# steal OCC merge-gate machines. Setup is the hardware.yml quick
+# chain: runner_kind.sh, preflight_conda.sh, setup_job_venv.sh.
+#
+# Cells: font set (box = runner default fonts; dv = DejaVu-only
+# fontconfig at ci/probe/dejavu-only.conf) × QT_FONT_DPI 96/120/144,
+# QT_QPA_PLATFORM=offscreen. Same loop as the box script. fonts-dejavu-core
+# is already on those VMs (docs/self-hosted-runner.md §5.3); this job
+# does not apt-install. pytest defaults to -p no:xdist; -n is capped
+# at 4 (ci/probe/run_cells.py). All cells run; the job fails if any
+# cell failed.
+#
+# Inputs reach the shell only through env: (quoted). No new secrets.
+# Default GITHUB_TOKEN, permissions: contents: read.
+
+name: probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or full SHA to test
+        required: true
+        type: string
+      pytest_args:
+        description: 'pytest arguments, e.g. tests/test_ui_foo.py -k bar'
+        required: true
+        type: string
+      cells:
+        description: Comma-separated cells (box|dv + 96|120|144)
+        required: false
+        type: string
+        default: 'box96,box120,box144,dv96,dv120,dv144'
+      patch_b64:
+        description: Base64 unified diff applied with git apply after checkout (empty = none)
+        required: false
+        type: string
+        default: ''
+      label:
+        description: Free text echoed in the step summary
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: probe-${{ inputs.ref }}-${{ inputs.label }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHONNOUSERSITE: '1'
+  PYTHONPATH: ''
+
+jobs:
+  probe:
+    name: serial DPI/font cells
+    runs-on: [self-hosted, linux, kf-hw-quick]
+    timeout-minutes: 60
+    env:
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Apply optional mutant patch
+        shell: bash
+        env:
+          PATCH_B64: ${{ inputs.patch_b64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PATCH_B64}" ]]; then
+            echo "no patch_b64; working tree unchanged"
+            exit 0
+          fi
+          tmp="$RUNNER_TEMP/probe.patch"
+          printf '%s' "${PATCH_B64}" | base64 -d > "$tmp"
+          git apply -- "$tmp"
+
+      - name: Refuse the laptop
+        shell: bash
+        run: |
+          set -euo pipefail
+          runner="${RUNNER_NAME:-unknown}"
+          if [[ "$runner" == aduggleby || "$runner" == aduggleby-cpu-2 ]]; then
+            echo "::error::probe.yml runs on the Google kf-hw-quick pool, not Andrew's laptop runner $runner"
+            exit 1
+          fi
+
+      - name: Runner kind
+        id: kind
+        shell: bash
+        run: bash ci/runner_kind.sh
+
+      - name: Preflight conda
+        shell: bash
+        run: bash ci/preflight_conda.sh
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' -c ci/constraints-qt.txt
+
+      - name: Record Qt and PyOpenGL versions
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/record_qt_pins.py ci/constraints-qt.txt
+
+      - name: Run serial probe cells
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        id: cells
+        shell: bash
+        env:
+          PROBE_CELLS: ${{ inputs.cells }}
+          PYTEST_ARGS: ${{ inputs.pytest_args }}
+          PROBE_LABEL: ${{ inputs.label }}
+          PROBE_REF: ${{ inputs.ref }}
+          PROBE_PYTHON: ${{ runner.temp }}/kf-venv/bin/python
+          DEJAVU_CONF: ${{ github.workspace }}/ci/probe/dejavu-only.conf
+        run: |
+          set -euo pipefail
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/probe/run_cells.py
+
+      - name: Upload probe logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/probe-logs
+            ${{ runner.temp }}/probe-out
+          if-no-files-found: ignore
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv"

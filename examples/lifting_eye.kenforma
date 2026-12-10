@@ -1,0 +1,286 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           lifting_eye.kenforma
+# Description:    Bolted pad eye. One flat rounded-rect base
+#                 plate, one lug, and a hoist bore through
+#                 both cheeks. This is a teaching and FEM
+#                 host part with a light 6 mm plate and four
+#                 M8s, not a rated lifting lug.
+#
+#                 Feature tree:
+#                   1. extrude  Flange, one rounded rect
+#                   2. hole     four M8 clearance holes
+#                   3. extrude  Lug — sharp stem, true
+#                               sk.arc crown, full thickness
+#                   4. cut      hoist bore, one +Y cut
+#                   5. fillet   RootFillet, the 4 Flange.top
+#                               footprint edges (both roots
+#                               and both cheek lines)
+#
+#                 The lug sketch is a sharp stem and a true
+#                 semicircle crown. The 5 mm root rounds are
+#                 a closed 4-edge boss fillet on Flange.top,
+#                 last, same form as open_box.kenforma. The
+#                 flange corner rounds stay chords (0.068 mm
+#                 sagitta). The sketch sits on the −Y cheek
+#                 and the prism runs the full LUG_T. Caps
+#                 are y = ±LUG_T/2. symmetric= is not used:
+#                 the kernel prism and the viewport both
+#                 ignore it on an additive extrude, so a
+#                 centred flag would still be a one-sided
+#                 body.
+#
+#                 RootFillet rounds the plate-to-lug
+#                 footprint, including the cheek lines on
+#                 Flange.top. The vertical cheek faces above
+#                 that blend stay planar.
+#
+#                 Named faces a later FEM study binds to:
+#                   mount_face  Flange.bottom
+#                   bolt_1..4   Bolt1.wall .. Bolt4.wall
+#                   hoist_bore  HoistBore.wall
+#
+#                 The hex mesh in fem/lifting_eye/mesh/ is a
+#                 coarse envelope: the plate as one block of
+#                 height FLANGE_T + PLATFORM_T (PLATFORM_T
+#                 is 0 — there is no raised pad), the lug as
+#                 a rectangle of LUG_W × LUG_T × LUG_H.
+#                 Crown and root rounds are CAD-only. The
+#                 mesh stays 0-origin; this solid is
+#                 pad-centred.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.units import UnitSystem, mm, degree
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+# Literals the FEM mesh generator parses (NAME = number * mm).
+FLANGE_W    = 104.0 * mm
+FLANGE_D    =  72.0 * mm
+FLANGE_T    =   6.0 * mm
+PLATFORM_T  =   0.0 * mm   # no raised pad; the envelope height is the plate
+HOLE_DIA    =   9.0 * mm
+HOLE_INSET  =  10.0 * mm
+N_HOLES     = 2
+LUG_W       =  80.0 * mm   # stem width, and the crown diameter
+LUG_H       =  56.0 * mm   # stem plus crown, above the plate
+LUG_T       =  22.0 * mm
+BORE_DIA    =  20.0 * mm
+BORE_LIFT   =  16.0 * mm   # = STEM_H; bore centre is the crown centre
+OVERSHOOT   =   1.0 * mm
+OVERLAP     =   1.0 * mm   # lug foot buried in the plate, under the top face
+ZERO        =   0.0 * mm
+
+FLANGE_R    =   8.0 * mm   # flange corner radii
+ROOT_R      =   5.0 * mm   # closed 4-edge boss fillet on Flange.top
+CORNER_SEGS =  6
+
+HALF_X   = FLANGE_W / 2
+HALF_Y   = FLANGE_D / 2
+CROWN_R  = LUG_W / 2
+STEM_H   = LUG_H - CROWN_R          # 16 mm of straight cheek under the crown
+Z_SPRING = FLANGE_T + STEM_H        # crown centre / springing line
+HALF_W   = LUG_W / 2
+BORE_X   = ZERO
+BORE_Z   = FLANGE_T + BORE_LIFT
+
+
+def _arc_xy(cx, cy, radius, a0_deg, a1_deg, n):
+    """Polyline chords of a circular arc in an XY / XZ sketch."""
+    cx_m = float(cx.to(mm).magnitude)
+    cy_m = float(cy.to(mm).magnitude)
+    r_m  = float(radius.to(mm).magnitude)
+    pts  = []
+    for i in range(n + 1):
+        t = i / n
+        a = math.radians(a0_deg + (a1_deg - a0_deg) * t)
+        pts.append((
+            (cx_m + r_m * math.cos(a)) * mm,
+            (cy_m + r_m * math.sin(a)) * mm,
+        ))
+    return pts
+
+
+def _rounded_rect(x0, y0, x1, y1, radius, n=CORNER_SEGS):
+    """CCW rounded rectangle. Not four corners."""
+    bl = _arc_xy(x0 + radius, y0 + radius, radius, 180.0, 270.0, n)
+    br = _arc_xy(x1 - radius, y0 + radius, radius, 270.0, 360.0, n)
+    tr = _arc_xy(x1 - radius, y1 - radius, radius,   0.0,  90.0, n)
+    tl = _arc_xy(x0 + radius, y1 - radius, radius,  90.0, 180.0, n)
+    return bl + br + tr + tl
+
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'lifting_eye',
+    units       = units,
+    material    = Material.steel(),
+    registry    = reg,
+    color_hue   = 230.0,
+    part_number = 'KF-LEY-0001',
+    description = 'BOLTED PAD EYE, FLAT FLANGE AND LUG, FEM HOST',
+)
+
+# ── Step 1 — rounded-rect flange on XY, pad-centred ────────
+@part.sketch(part.XY_plane)
+def flange_profile(sk):
+    sk.polyline(
+        _rounded_rect(-HALF_X, -HALF_Y, HALF_X, HALF_Y, FLANGE_R),
+        name='flange_outline',
+    )
+    return sk
+
+Flange = part.extrude(flange_profile, depth=FLANGE_T, name='Flange')
+
+# ── Step 2 — four M8 clearance holes, open on the plate top
+# UV == world on this centred plate. Inset from each edge.
+# No platform: each hole axis is clear above Flange.top.
+# A countersink in a 6 mm plate leaves the head proud. An
+# M8 socket-head counterbore is 8.6 mm deep, deeper than
+# the plate. Simple clearance is Ø9 mm, which is HOLE_DIA,
+# so the mesh hole radius still matches.
+_flange_uv = part.plane_from_face('Flange.top')
+_bolt_uv = (
+    (-HALF_X + HOLE_INSET, -HALF_Y + HOLE_INSET),
+    ( HALF_X - HOLE_INSET, -HALF_Y + HOLE_INSET),
+    (-HALF_X + HOLE_INSET,  HALF_Y - HOLE_INSET),
+    ( HALF_X - HOLE_INSET,  HALF_Y - HOLE_INSET),
+)
+for _i, (_cx, _cy) in enumerate(_bolt_uv, start=1):
+    part.hole(
+        plane   = _flange_uv,
+        center  = (_cx, _cy),
+        kind    = 'simple',
+        size    = 'M8',
+        through = True,
+        name    = f'Bolt{_i}',
+    )
+
+# ── Step 3 — the lug, one prism ────────────────────────────
+# Sketch on the −Y cheek. Depth is the full thickness, so
+# the far cap is the +Y cheek. One body: no second crown,
+# no fuse line across the band.
+lug_plane = part.offset_plane(part.XZ_plane, offset=-LUG_T / 2)
+
+@part.sketch(lug_plane)
+def lug_profile(sk):
+    # Sharp stem; the 5 mm roots are RootFillet, not chords.
+    z_bury = FLANGE_T - OVERLAP
+    bl = sk.point(-HALF_W, z_bury)
+    br = sk.point(HALF_W, z_bury)
+    r_hi = sk.point(HALF_W, Z_SPRING)
+    l_hi = sk.point(-HALF_W, Z_SPRING)
+    sk.line(bl, br)
+    sk.line(br, r_hi)
+    sk.arc(
+        sk.point(ZERO, Z_SPRING), CROWN_R,
+        start_angle=0.0 * degree, sweep_angle=180.0 * degree,
+    )
+    sk.line(l_hi, bl)
+    return sk
+
+Lug = part.extrude(
+    lug_profile,
+    depth     = LUG_T,
+    direction = '+Y',
+    name      = 'Lug',
+)
+
+# ── Step 4 — hoist bore through both cheeks ────────────────
+# One cut from outside the −Y cheek. symmetric= is not used:
+# the kernel prism ignores it, and the viewport honours it
+# on a cut, so the two would disagree by depth/2.
+hoist_plane = part.offset_plane(
+    part.XZ_plane, offset=-(LUG_T / 2 + OVERSHOOT),
+)
+
+@part.sketch(hoist_plane)
+def hoist_profile(sk):
+    centre = sk.point(BORE_X, BORE_Z, name='hoist_centre')
+    sk.circle(centre, radius=BORE_DIA / 2, name='hoist_hole')
+    return sk
+
+HoistBore = part.cut_extrude(
+    hoist_profile,
+    depth     = LUG_T + 2 * OVERSHOOT,
+    direction = '+Y',
+    name      = 'HoistBore',
+)
+
+# ── FEM bind points ────────────────────────────────────────
+part.rename_face('Flange.bottom', 'mount_face')
+part.rename_face('Bolt1.wall', 'bolt_1')
+part.rename_face('Bolt2.wall', 'bolt_2')
+part.rename_face('Bolt3.wall', 'bolt_3')
+part.rename_face('Bolt4.wall', 'bolt_4')
+part.rename_face('HoistBore.wall', 'hoist_bore')
+
+
+def _footprint_edges_on_flange_top():
+    """The 4 Flange.top edges of the lug footprint.
+
+    Identity is the geometry: two stem-root lines at |x| = LUG_W/2
+    and two cheek lines at |y| = LUG_T/2, all on z = FLANGE_T.
+    Index names are the no-OCC fallback only (#3235). The
+    fallback fires only when OpenCASCADE is unavailable. An
+    empty pick while OCC is present fails loudly.
+    """
+    top = part.named_face('Flange.top')
+    reason = top.edges_unavailable_reason()
+    if reason is not None and 'OpenCASCADE is not available' in reason:
+        return [
+            'Flange.top.edge_15',
+            'Flange.top.edge_16',
+            'Flange.top.edge_17',
+            'Flange.top.edge_20',
+        ]
+    edges = top.edges
+    if not edges:
+        raise RuntimeError(
+            'RootFillet: OpenCASCADE is present but Flange.top has '
+            'no edges. The index fallback is only for a missing '
+            'OpenCASCADE.'
+        )
+    half_w = float(HALF_W.to(mm).magnitude)
+    half_t = float((LUG_T / 2).to(mm).magnitude)
+    z_top = float(FLANGE_T.to(mm).magnitude)
+    picked = []
+    for edge in edges:
+        mx, my, mz = edge.midpoint
+        if abs(mz - z_top) > 0.25:
+            continue
+        length = edge.length
+        is_root = (
+            abs(abs(mx) - half_w) <= 0.25
+            and abs(my) <= half_t + 0.25
+            and abs(length - 2.0 * half_t) <= 1.0
+        )
+        is_cheek = (
+            abs(abs(my) - half_t) <= 0.25
+            and abs(mx) <= half_w + 0.25
+            and abs(length - 2.0 * half_w) <= 1.0
+        )
+        if is_root or is_cheek:
+            picked.append(edge)
+    if len(picked) != 4:
+        raise RuntimeError(
+            'RootFillet needs the 4 Flange.top footprint edges '
+            f'(two roots, two cheeks); found {len(picked)}.'
+        )
+    return picked
+
+
+# Last feature. Same form as examples/open_box.kenforma:50.
+part.fillet(
+    _footprint_edges_on_flange_top(),
+    radius=ROOT_R,
+    name='RootFillet',
+)

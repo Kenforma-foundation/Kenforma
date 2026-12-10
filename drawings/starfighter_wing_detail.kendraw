@@ -1,0 +1,142 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        starfighter_wing_detail.kendraw
+# Author:         Andrew Duggleby
+# Description:    The wing's hinge boss at 4:1 — the first shipped
+#                 sheet to carry a DetailView or a DetailCallout.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/starfighter_wing_detail.kendraw
+#
+# Why this sheet exists
+# ---------------------
+# `DetailView` and `DetailCallout` have both existed since D3, are both
+# exported from `kenforma.drawing`, and are both covered by tests — and
+# **no shipped drawing used either**. That is the same gap
+# `gusset_weldment` closed for weld symbols and `sae_manifold` closed
+# for radius callouts, and it closes the same way: a feature whose only
+# coverage is a test module is a feature nobody has looked at. Three
+# defects in the section path were found exactly that way on
+# 2026-09-09, none of them by the suite.
+#
+# The subject is not arbitrary. Measured on `starfighter_wing`'s own
+# top view: the view spans **406.4 mm** and the hinge bore is
+# **17.78 mm** across, 4.4% of it — the boss ⌀40.64 and bore ⌀17.78
+# are concentric circles a reader cannot separate at 1:1 on a C sheet.
+# That is what a detail view is for, and it is the largest ratio on any
+# shipped part.
+#
+# A second sheet rather than a third view on VAS-0003-01
+# ------------------------------------------------------
+# The wing sheet is already two views, a section, a feature control
+# frame and five dimensions on a C sheet. Adding a magnified detail to
+# it would move a released drawing for a reason unrelated to anything
+# on it. **And it is the mistake `sae_manifold` is currently living
+# with**: #384 and #389 both landed, so that part now carries the same
+# section on two drawing numbers with the same two depths on each
+# (`docs/handoffs/seat-drawings-2026-09-09b.md` §6). One sheet, one
+# subject; this sheet magnifies the hinge and dimensions nothing the
+# parent sheet already dimensions.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView, DetailView, BilateralTol,
+)
+from kenforma.drawing.annotation import DetailCallout, DiametralDimension
+
+d = Drawing(
+    sheet = Sheet.C(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Starfighter Wing — Hinge Boss, Detail A',
+        drawing_number = 'VAS-0003-02',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 9),
+        notes          = 'Al 7075-T6. DETAIL A at 4:1. Hinge bore per VAS-0003-01. Sheet 2 of 2.',
+    ),
+)
+
+# ── Load the part ───────────────────────────────────────────
+part = d.load_part(
+    __file__,
+    '../examples/starfighter_wing.kenforma',
+)
+
+# ── The hinge, in part coordinates ──────────────────────────
+# From `examples/starfighter_wing.kenforma`: the boss is sketched on an
+# XY plane and extruded along +Z, so the hinge line runs fore-aft at
+# span station BOSS_X and mid-thickness. Written here in mm, because
+# `DetailView.center_3d` is mm in part world coordinates — the same
+# convention as `SectionView.cutting_plane_point`, and not the SI
+# metres `Part.bbox_si()` returns.
+#
+#   BOSS_X      0.90 in  ->  22.86 mm   (span station of the hinge)
+#   WING_THICK  0.55 in  ->  13.97 mm   (mid-thickness is 6.985)
+#   BOSS_DIA    1.60 in  ->  40.64 mm
+#   BORE_DIA    0.70 in  ->  17.78 mm
+HINGE_AXIS_X  = 22.86
+HINGE_AXIS_Y  = 6.985
+
+# Radius of the magnified region. The boss is ⌀40.64, so 20.32 reaches
+# its wall exactly and would clip the silhouette it is meant to show;
+# 26.0 leaves 5.68 mm of panel around it, which is what makes the
+# detail readable as a boss *on* a panel rather than as a free circle.
+DETAIL_RADIUS = 26.0
+
+# ── The parent view: the whole wing, 1:1 ────────────────────
+# Top, because that is the view where the boss and bore project as
+# concentric circles. In `front` the boss is a rectangle and there is
+# nothing a magnification would clarify.
+plan = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = (280.0, 300.0),
+))
+
+# ── Detail A: the hinge boss at 4:1 ─────────────────────────
+# `label='A'` names this region, not this sheet. `DetailView` emits
+# `DETAIL A` under the view and `SCALE 4:1` on the line under that.
+# 4:1 rather than 2:1 or 10:1. At 2:1 the bore is 35.6 mm on the sheet
+# and still crowded by the boss wall; at 10:1 the detail is 520 mm
+# across and does not fit a C sheet beside its parent.
+#
+# **The position is measured, not chosen by eye.** At 4:1 the clipped
+# region draws 195.44 x 162.56 mm on the sheet, so the view spans
+# pos +/- 97.72 and +/- 81.28. The 190 mm block sits on the 12.7 mm
+# format border, so its left edge is 356.1 on a C sheet. (263, 150)
+# put the ink's right edge at 360.72, 4.62 mm into that block.
+# (255, 150) puts that right edge at 352.72, 3.38 mm clear.
+detail = d.view(DetailView(
+    part       = part,
+    projection = 'top',
+    center_3d  = (HINGE_AXIS_X, HINGE_AXIS_Y, 0.0),
+    radius_3d  = DETAIL_RADIUS,
+    scale      = 4.0,
+    label      = 'A',
+    pos        = (255.0, 150.0),
+))
+
+# ── The callout on the parent ───────────────────────────────
+# No `pos`: the callout's circle is derived from the detail's own
+# `center_3d` through the parent's projector, so it lands on the
+# feature rather than where an author guessed. The 2026-09-27 top view
+# is the previous picture rotated 180°, so the leader points up and
+# left, toward the detail view below it on the sheet.
+d.annotate(DetailCallout(
+    detail_view      = detail,
+    parent_view      = plan,
+    label            = 'A',
+    leader_direction = (-1.0, 1.0),
+))
+
+# ── What the detail is for: the bore, dimensioned where it reads ──
+# The parent sheet (VAS-0003-01) carries the hinge bore's position
+# tolerance. This one carries its size, and only its size — the
+# dimension a reader cannot place at 1:1 because the two circles are
+# 4.4% of the view.
+d.annotate(DiametralDimension(
+    circle    = detail.circle(part.named_face('HingeBore')),
+    pos       = (95.0, 65.0),
+    tolerance = BilateralTol(0.050),
+))

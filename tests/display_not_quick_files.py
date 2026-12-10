@@ -1,0 +1,262 @@
+"""
+tests/display_not_quick_files.py
+================================
+Display-marked test files that hardware quick's xvfb step does NOT
+collect, on purpose (#3726, Lead 2 ruling Nov 27 2026).
+
+Every test file with the display mark must be either in
+:func:`tests.gl_viewport_files.quick_xvfb_files` or in
+:data:`NOT_QUICK`. The set was seeded with the 208 unlisted files
+on main f1cc2b43 and is frozen: a NEW display-marked file must be
+classified (add it to the quick list, or add it here in the same PR
+with a reviewer's OK). Remove an entry when its file is deleted, loses
+its display mark, or moves onto the quick list.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from tests.gl_viewport_files import has_display_marker, quick_xvfb_files
+
+REPO = Path(__file__).resolve().parents[1]
+
+#: Frozen at 208 files on main f1cc2b43 (Nov 27 2026). Do not grow
+#: it to silence the guard; classify the new file instead.
+NOT_QUICK_SEED_SIZE = 208
+
+NOT_QUICK: frozenset[str] = frozenset({
+    'tests/test_clash_responsiveness.py',
+    'tests/test_drawing_preview.py',
+    'tests/test_drawing_preview_fit.py',
+    'tests/test_drawing_rebuild_report.py',
+    'tests/test_editor_replace_span.py',
+    'tests/test_named_face_panel.py',
+    'tests/test_real_display_focus_group.py',
+    'tests/test_shortcut_conflicts.py',
+    'tests/test_shortcut_sheet.py',
+    'tests/test_ui_aa_dialog.py',
+    'tests/test_ui_aar_dialog.py',
+    'tests/test_ui_afl_dialog.py',
+    'tests/test_ui_al_dialog.py',
+    'tests/test_ui_alias_dialog.py',
+    'tests/test_ui_ao_dialog.py',
+    'tests/test_ui_apm_dialog.py',
+    'tests/test_ui_app.py',
+    'tests/test_ui_aro_dialog.py',
+    'tests/test_ui_ars_dialog.py',
+    'tests/test_ui_assembly_tree.py',
+    'tests/test_ui_auto_explode_runtime_rollback.py',
+    'tests/test_ui_avg_dialog.py',
+    'tests/test_ui_bas_dialog.py',
+    'tests/test_ui_boundary_emit.py',
+    'tests/test_ui_bsl_dialog.py',
+    'tests/test_ui_btw_dialog.py',
+    'tests/test_ui_btwe_dialog.py',
+    'tests/test_ui_cb_dialog.py',
+    'tests/test_ui_cf_dialog.py',
+    'tests/test_ui_cfc_dialog.py',
+    'tests/test_ui_cfh_dialog.py',
+    'tests/test_ui_chf_dialog.py',
+    'tests/test_ui_chn_dialog.py',
+    'tests/test_ui_color_dialog.py',
+    'tests/test_ui_configuration_add_document_switch.py',
+    'tests/test_ui_configuration_compact_actions.py',
+    'tests/test_ui_configuration_name_recovery.py',
+    'tests/test_ui_configuration_panel.py',
+    'tests/test_ui_configuration_wiring.py',
+    'tests/test_ui_cr_dialog.py',
+    'tests/test_ui_crl_dialog.py',
+    'tests/test_ui_cs_dialog.py',
+    'tests/test_ui_datum_dialog.py',
+    'tests/test_ui_dc_dialog.py',
+    'tests/test_ui_dia_dialog.py',
+    'tests/test_ui_dimension_dialog.py',
+    'tests/test_ui_dlf_dialog.py',
+    'tests/test_ui_dln_dialog.py',
+    'tests/test_ui_dmmc_dialog.py',
+    'tests/test_ui_dp_dialog.py',
+    'tests/test_ui_drawing_context.py',
+    'tests/test_ui_drv_dialog.py',
+    'tests/test_ui_dsz_dialog.py',
+    'tests/test_ui_dtt_dialog.py',
+    'tests/test_ui_env_dialog.py',
+    'tests/test_ui_eqsp_dialog.py',
+    'tests/test_ui_fav_dialog.py',
+    'tests/test_ui_fba_dialog.py',
+    'tests/test_ui_fdv_dialog.py',
+    'tests/test_ui_feature_dag_panel.py',
+    'tests/test_ui_feature_suppress.py',
+    'tests/test_ui_feature_timeline_strip.py',
+    'tests/test_ui_frf_dialog.py',
+    'tests/test_ui_frf_wiring.py',
+    'tests/test_ui_fs_dialog.py',
+    'tests/test_ui_fs_wiring.py',
+    'tests/test_ui_ftl_dialog.py',
+    'tests/test_ui_ftl_wiring.py',
+    'tests/test_ui_ftp_dialog.py',
+    'tests/test_ui_ftp_wiring.py',
+    'tests/test_ui_fub_dialog.py',
+    'tests/test_ui_fub_wiring.py',
+    'tests/test_ui_fud_dialog.py',
+    'tests/test_ui_fud_wiring.py',
+    'tests/test_ui_fudo_dialog.py',
+    'tests/test_ui_fudo_wiring.py',
+    'tests/test_ui_hcs_dialog.py',
+    'tests/test_ui_hcs_wiring.py',
+    'tests/test_ui_hole_dialog.py',
+    'tests/test_ui_hole_wiring.py',
+    'tests/test_ui_hour_path_panel.py',
+    'tests/test_ui_ind_dialog.py',
+    'tests/test_ui_ind_wiring.py',
+    'tests/test_ui_insert_part_dialog.py',
+    'tests/test_ui_interference_panel.py',
+    'tests/test_ui_interference_pool.py',
+    'tests/test_ui_interference_wiring.py',
+    'tests/test_ui_jarvis_panel.py',
+    'tests/test_ui_jarvis_wiring.py',
+    'tests/test_ui_l12_annotation_numeric_text.py',
+    'tests/test_ui_l12_numeric_text_followups.py',
+    'tests/test_ui_l17_mate_hinge_midplane.py',
+    'tests/test_ui_l33_harness_pins.py',
+    'tests/test_ui_le_dialog.py',
+    'tests/test_ui_le_wiring.py',
+    'tests/test_ui_library_face_panel.py',
+    'tests/test_ui_library_receiver_scope.py',
+    'tests/test_ui_lim_dialog.py',
+    'tests/test_ui_lim_wiring.py',
+    'tests/test_ui_lnf_dialog.py',
+    'tests/test_ui_lnf_wiring.py',
+    'tests/test_ui_lsp_dialog.py',
+    'tests/test_ui_lsp_wiring.py',
+    'tests/test_ui_mainwindow.py',
+    'tests/test_ui_mate_chrome.py',
+    'tests/test_ui_mate_overlay_wiring.py',
+    'tests/test_ui_mate_palette.py',
+    'tests/test_ui_mdt_dialog.py',
+    'tests/test_ui_mdt_wiring.py',
+    'tests/test_ui_mmc_dialog.py',
+    'tests/test_ui_mmc_wiring.py',
+    'tests/test_ui_msz_dialog.py',
+    'tests/test_ui_msz_wiring.py',
+    'tests/test_ui_named_face_hud.py',
+    'tests/test_ui_named_view_animation.py',
+    'tests/test_ui_named_views.py',
+    'tests/test_ui_new_document.py',
+    'tests/test_ui_nts_dialog.py',
+    'tests/test_ui_nts_wiring.py',
+    'tests/test_ui_numeric_entry_ruling.py',
+    'tests/test_ui_numeric_text.py',
+    'tests/test_ui_nx_dialog.py',
+    'tests/test_ui_nx_wiring.py',
+    'tests/test_ui_oah_dialog.py',
+    'tests/test_ui_oah_wiring.py',
+    'tests/test_ui_odn_dialog.py',
+    'tests/test_ui_odn_wiring.py',
+    'tests/test_ui_ofs_dialog.py',
+    'tests/test_ui_ofs_wiring.py',
+    'tests/test_ui_open_document_tree.py',
+    'tests/test_ui_ori_dialog.py',
+    'tests/test_ui_ors_dialog.py',
+    'tests/test_ui_ors_wiring.py',
+    'tests/test_ui_pm_dialog.py',
+    'tests/test_ui_pm_wiring.py',
+    'tests/test_ui_pmi_panel.py',
+    'tests/test_ui_pmi_wiring.py',
+    'tests/test_ui_present_dialog.py',
+    'tests/test_ui_present_wiring.py',
+    'tests/test_ui_presentation_wiring.py',
+    'tests/test_ui_primary_chrome.py',
+    'tests/test_ui_prj_dialog.py',
+    'tests/test_ui_prj_wiring.py',
+    'tests/test_ui_product_command_loader.py',
+    'tests/test_ui_product_design_tables.py',
+    'tests/test_ui_product_extrude_conditions.py',
+    'tests/test_ui_product_properties.py',
+    'tests/test_ui_product_properties_discard_prompt.py',
+    'tests/test_ui_quick_mates_wiring.py',
+    'tests/test_ui_rad_dialog.py',
+    'tests/test_ui_rad_wiring.py',
+    'tests/test_ui_radial_menu.py',
+    'tests/test_ui_radial_menu_wiring.py',
+    'tests/test_ui_ref_dialog.py',
+    'tests/test_ui_ref_wiring.py',
+    'tests/test_ui_right_button.py',
+    'tests/test_ui_rml_dialog.py',
+    'tests/test_ui_rml_wiring.py',
+    'tests/test_ui_rounding_wiring.py',
+    'tests/test_ui_run_buffer.py',
+    'tests/test_ui_safe_camera.py',
+    'tests/test_ui_sf_dialog.py',
+    'tests/test_ui_sf_wiring.py',
+    'tests/test_ui_shortcuts.py',
+    'tests/test_ui_sketch_dimension_wiring.py',
+    'tests/test_ui_sketch_draw_persist.py',
+    'tests/test_ui_sketch_overlay_screen_pins_display.py',
+    'tests/test_ui_sketch_power_trim.py',
+    'tests/test_ui_sl_dialog.py',
+    'tests/test_ui_sl_wiring.py',
+    'tests/test_ui_slo_dialog.py',
+    'tests/test_ui_slo_wiring.py',
+    'tests/test_ui_sos_dialog.py',
+    'tests/test_ui_sos_wiring.py',
+    'tests/test_ui_sph_dialog.py',
+    'tests/test_ui_sph_wiring.py',
+    'tests/test_ui_sq_dialog.py',
+    'tests/test_ui_sq_wiring.py',
+    'tests/test_ui_st_dialog.py',
+    'tests/test_ui_st_wiring.py',
+    'tests/test_ui_sth_dialog.py',
+    'tests/test_ui_sth_wiring.py',
+    'tests/test_ui_thr_dialog.py',
+    'tests/test_ui_thr_wiring.py',
+    'tests/test_ui_tld_dialog.py',
+    'tests/test_ui_tld_wiring.py',
+    'tests/test_ui_tolerance_dialog.py',
+    'tests/test_ui_tolerance_wiring.py',
+    'tests/test_ui_tp_dialog.py',
+    'tests/test_ui_tp_wiring.py',
+    'tests/test_ui_tpl_dialog.py',
+    'tests/test_ui_tpl_wiring.py',
+    'tests/test_ui_trl_dialog.py',
+    'tests/test_ui_trl_wiring.py',
+    'tests/test_ui_typ_dialog.py',
+    'tests/test_ui_typ_wiring.py',
+    'tests/test_ui_u2_emphasis.py',
+    'tests/test_ui_ub_dialog.py',
+    'tests/test_ui_ub_wiring.py',
+    'tests/test_ui_udo_dialog.py',
+    'tests/test_ui_udo_wiring.py',
+    'tests/test_ui_udp_dialog.py',
+    'tests/test_ui_udp_wiring.py',
+    'tests/test_ui_unbuilt_wiring.py',
+    'tests/test_ui_view_drag_wiring.py',
+    'tests/test_ui_viewcube.py',
+    'tests/test_ui_viewport.py',
+    'tests/test_ui_w380_mate_focus.py',
+})
+
+
+def display_marked_files(repo: Path | None = None) -> tuple[str, ...]:
+    """Every ``tests/**/test_*.py`` that has the display mark."""
+    root = REPO if repo is None else repo
+    out = []
+    for path in (root / 'tests').rglob('test_*.py'):
+        if has_display_marker(path.read_text(encoding='utf-8')):
+            out.append(path.relative_to(root).as_posix())
+    return tuple(sorted(out))
+
+
+def unclassified_display_files(
+    repo: Path | None = None,
+    not_quick: frozenset[str] = NOT_QUICK,
+    quick: frozenset[str] | None = None,
+) -> list[str]:
+    """Display-marked files in neither the quick list nor ``not_quick``.
+
+    ``quick`` defaults to :func:`quick_xvfb_files` on the real repo.
+    """
+    if quick is None:
+        quick = frozenset(quick_xvfb_files())
+    return [rel for rel in display_marked_files(repo)
+            if rel not in quick and rel not in not_quick]

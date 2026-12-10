@@ -1,0 +1,112 @@
+{
+  "id": "dome_cap_housing_cadena",
+  "task": "Revolved tapered pressure cap.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "cap_sk",
+        "kind": "polyline",
+        "name": "cap_prof",
+        "unit": "mm",
+        "points": [
+          [
+            6,
+            0
+          ],
+          [
+            30,
+            0
+          ],
+          [
+            28,
+            14
+          ],
+          [
+            18,
+            24
+          ],
+          [
+            6,
+            24
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "revolve_sketch",
+      "arguments": {
+        "sketch": "bad_cap",
+        "angle": 360,
+        "axis": "Y",
+        "name": "DomeCap",
+        "unit": "degree"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "revolve_sketch",
+      "arguments": {
+        "sketch": "cap_sk",
+        "angle": 360,
+        "axis": "Y",
+        "name": "DomeCap",
+        "unit": "degree"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "revolve"
+    ],
+    "feature_names": [
+      "cap_sk",
+      "DomeCap"
+    ],
+    "min_n_features": 2,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": []
+  }
+}

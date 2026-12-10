@@ -1,0 +1,1767 @@
+# Kenforma hardware tier
+# ======================
+# Owned by the QA seat (docs/team-plan.md §2, seat Q; §3 item 1, third
+# job). full runs on the GCP L4 VM kf-runner-gpu-1 (g2-standard-16,
+# NVIDIA L4, 16 vCPU / 62 GiB, RUNNING; label kf-hw-full). Tests that
+# need a real X session (DISPLAY=:1), TeX, or wall-clock timing stay
+# on the laptop runner aduggleby as laptop-display (kf-laptop). The
+# laptop is the only machine that has CUDA, a real display, an
+# OpenGL/Qt stack and a conda pythonocc environment at once;
+# kf-runner-gpu-1 is headless (xvfb) with CUDA and the micromamba OCC
+# cache. quick also runs on kf-runner-gpu-1 and the
+# GCE CPU VM kf-runner-cpu-1 (e2-standard-8, no GPU; xvfb, xcb
+# and Mesa installed; no real display), which is also an occ gate
+# runner. Since 2026-10-31, hardware.yml quick prefers the cloud
+# kf-hw-quick pool (cpu-1, gate-3, gate-4, cpu-2, l4-1, gpu2, gpu-1,
+# quick-5) and does not ask for the laptop. gate-3/gate-4 got
+# kf-hw-quick back on 2026-11-01 (conda PATH + display libs). fem
+# asks for kf-fem (MOOSE+gmsh; cpu-1 only), not kf-hw-quick. Setup,
+# the runner table and operating notes: docs/self-hosted-runner.md.
+#
+# The runner is launched by hand with ./run.sh, so it is online only while
+# that terminal is open. A job that arrives while it is offline waits as a
+# pending check; it does not fail. That is expected — do not "fix" a
+# pending hardware check by deleting this workflow.
+#
+# Nothing here pip-installs into the shared conda env or into ~/.local.
+# That env is also the maintainer's working env. quick/fem run
+# ci/preflight_conda.sh first: it reuses or creates the micromamba
+# env at ~/.cache/kf-occ-envs (same cache-key as the occ-gate tier
+# jobs) and writes KF_OCC_PREFIX. ci/setup_job_venv.sh then
+# bootstraps a clean venv at $RUNNER_TEMP/kf-venv from that
+# interpreter. full (gpu-1) uses that same micromamba prefix. laptop-display
+# still selects kenforma-801 when `conda env list` has it, otherwise
+# kenforma, writes KF_CONDA_ENV, and later `conda activate "$KF_CONDA_ENV"`.
+# pip, ruff, pytest and
+# every later python use that venv, with --no-user and PYTHONNOUSERSITE=1.
+# The script appends the venv bin to GITHUB_PATH. The ui extra
+# is what asks pip for PyQt6 and PyOpenGL; without it,
+# -c ci/constraints-qt.txt constrains nothing. After pip finishes, a
+# .pth file exposes the conda site-packages for imports (pythonocc,
+# osqp) behind the venv, so pip cannot uninstall those packages.
+# jax is not among them: the laptop's CUDA jax sits in ~/.local, which
+# PYTHONNOUSERSITE=1 hides, so full pip-installs 'jax[cuda12]==0.10.0'
+# (the laptop's version) into the venv. tests/test_hardware_full_jax.py.
+# ci/record_qt_pins.py then fails the job unless those wheels and every
+# mapped libQt6 come from the venv. A set LD_LIBRARY_PATH, QT_PLUGIN_PATH
+# or QT_QPA_PLATFORM_PLUGIN_PATH fails the job too. PyQt6.QtGui is
+# imported before /proc/self/maps is read so libQt6DBus is part of that
+# check. The venv is removed at job end.
+#
+# Everything moved here, since 2026-09-07 (Andrew's decision): the
+# hosted-runner quota for the month ran out, and rather than pay for more
+# of it, every gate but gitleaks (.github/workflows/ci.yml) now runs
+# on this machine under pytest-xdist. Since 2026-09-25 ci.yml itself
+# (the secret scan and the targeted subset) runs on self-hosted runners
+# too. ci.yml asks for [self-hosted, linux, cpu], so the cpu
+# runners kf-runner-cpu-2, aduggleby-cpu-2 and kf-runner-gpu-1
+# take it, never this laptop's main runner aduggleby. full asks for `kf-hw-full` (kf-runner-gpu-1 only).
+# laptop-display asks for `kf-laptop` (aduggleby only). quarantine still
+# asks for `gpu` (aduggleby only). quick asks for `kf-hw-quick` (cloud
+# pool). fem asks for `kf-fem` (MOOSE+gmsh; cpu-1 only; MOOSE on
+# gpu-1 is a later follow-up). Labels are AND-ed, so full cannot match gpu2
+# (t4 + cloud-gpu, no kf-hw-full). Each job's first step after checkout
+# is ci/runner_kind.sh: it sets KF_RUNNER_KIND=laptop|cloud-gpu from the
+# runner name, and full passes `full` (kf-runner-gpu-1 only).
+# Under cloud-gpu, tests/conftest.py skips `timing` tests and the
+# real_display_focus group with a reason; the gpu tier runs on
+# kf-runner-gpu-1 and skips on other cloud-gpu runners. Under laptop
+# it skips nothing. Andrew has
+# 14 cores and works on this laptop at the same time, so every
+# invocation below is pinned at
+# `-n 8`, never `-n auto` — the number is a deliberate ceiling, not a
+# measurement of the machine. kf-runner-gpu2 (g2-standard-16 L4, 16 vCPU)
+# keeps the same -n 8: its first quick run is the measurement, and the
+# VM is resized if quick goes over its 20-minute cap there.
+# kf-runner-gpu-1 (g2-standard-16 L4, 16 vCPU / 62 GiB, RUNNING) is the
+# full runner. Timeouts were measured on the old T4/laptop-full path;
+# re-measure on this L4 is a follow-up.
+#
+#   quick   pull_request. ruff, then the pure-Python tier (`not occ and
+#           not gpu and not display and not latex`) under -n 8. What used
+#           to be ci.yml's `python` job. Then the xvfb display files
+#           (tests.gl_viewport_files.quick_xvfb_files: real-GL
+#           constructors, display-marked stubbed-GL importers, and
+#           QUICK_XVFB_EXTRA)
+#           under xvfb + xcb + llvmpipe, serial, when those packages
+#           are installed. On CPU runners that step is continue-on-error
+#           (CI-tier quarantine #3579: cpu-runner display tier native segfault (Qt/llvmpipe);
+#           docs/ci-quarantine.md). Pure-Python
+#           stays blocking. GPU/laptop display is unchanged. The xvfb
+#           step budget is 25 minutes (was 15;
+#           #3498 run 39940048602 hit the 15:00 cap twice, 1347 passed
+#           in 904 s; #3499 took 12:28). Was 10; 900 s was ~50%
+#           headroom over 592 s. #3437 @a6433499 hw
+#           run 38990843257 passed 1287 tests in 592 s then the
+#           10:00 cap killed the step; #3434 took 554 s on the same
+#           tier. Suites grew past the 10-minute stopgap (was 6,
+#           Lead 2026-10-04 #3190). kf-runner-cpu-1 (cloud-gpu)
+#           finished 1115 passed in 362.51 s then the 6:00 cap
+#           killed the step (run 37769649839). Laptop is still
+#           ~2:21. A two-shard trial was slower
+#           than serial (2:15 vs 1:55); that run also isolated
+#           XDG_CACHE_HOME per shard, so the gap is not a clean
+#           CPU-contention result. Re-test sharding only with a warm
+#           shared Mesa cache. Do not set XDG_CACHE_HOME.
+#   full    push to main, nightly schedule (09:00 UTC = 03:00
+#           America/Chicago during CST), workflow_dispatch on any
+#           branch, or the hw-full label on a same-repo PR
+#           (Andrew, 2026-10-11; nightly 2026-10-31). Per-PR
+#           synchronize does not start full. The
+#           environment manifest (`--check cloud-gpu`), ruff, then the
+#           pure + occ tiers together under -n 8 (`not gpu and not
+#           display and not latex`), then gpu/display *serially*
+#           (`gpu or display`) — a GL widget or a CUDA test does not
+#           share the one card with seven siblings — even when the
+#           pure+occ tier failed. Timing, latex, isolated paint,
+#           #3458 session-GL and real-display focus are
+#           laptop-display. The serial step is offscreen and unsets
+#           DISPLAY/XAUTHORITY so a leftover session DISPLAY cannot
+#           inherit gdm `:1` (#3478 / #3481). Then the same xvfb real-GL
+#           files, then the mate-solver benchmark.
+#   laptop-display
+#           workflow_dispatch only (Andrew 2026-11-21; run when a
+#           laptop proof is truly needed). Real X, TeX, timing.
+#           continue-on-error. kf-laptop (aduggleby).
+#   quarantine
+#           workflow_dispatch only (Andrew 2026-11-21; run when a
+#           laptop proof is truly needed). laptop (`gpu`) so display
+#           nodes are not skipped. ``-m quarantine`` with
+#           KENFORMA_QUARANTINE_REPORT=1 so the tests run as real
+#           results, not xfail. The job is continue-on-error: it
+#           reports and never blocks full or a merge.
+#           docs/ci-quarantine.md.
+#
+#   fem     pull_request, kf-fem (MOOSE+gmsh). StudyMesh + the MOOSE
+#           lifting-eye solve and the Timoshenko cantilever. A preflight
+#           fails fast if MOOSE or gmsh is missing. Installs the `fem`
+#           extra, sets MOOSE_DIR, runs the 17 occ/gmsh tests. None are
+#           gpu- or display-marked. full asks for `kf-hw-full`
+#           (kf-runner-gpu-1 only). Do not move hw-full here (overlap
+#           with #3564). MOOSE on gpu-1 is a later follow-up; fem
+#           stays on cpu-1.
+#
+#   tests/test_repo_path_length.py (tracked path length, 200 characters)
+#   is part of both pytest invocations below. ci.yml also runs that
+#   file on every pull request: a docs-only change does not start this
+#   job, and that is where an over-long path would land.
+#
+# Python 3.11 is dropped, not merely unhosted (see ci.yml's header):
+# this workflow runs the chosen OCC env's 3.12, which is now the
+# project's floor, not one of two supported versions. Kenforma supports
+# only OCC 8.0+ (Andrew). full requires OCC.VERSION == ci/tiers.conf
+# OCC_VERSION; quick warns on a mismatch.
+
+name: hardware
+
+on:
+  # Allowlist on `pull_request` only. These are the paths pytest
+  # collects from, or that this job itself reads (ruff, setup, the
+  # workflow, ci/constraints-qt.txt). A PR that touches none of them
+  # does not need the laptop — docs-only included. A pins-only change
+  # under ci/** does wake quick: that job installs with the file.
+  #
+  # This is an allowlist, not paths-ignore, so the collected path is
+  # the paths that can change a test result. The old ignore list
+  # (`docs/**`, `**/*.md`, …) also skipped `skills/**`, which the
+  # suite pins. ci.yml is deliberately unfiltered: docs-only
+  # PRs still run gitleaks. Do not copy this list there.
+  #
+# Pushes to main stay unconditional: main's hardware result is the
+# record of what that machine thinks of the tree. The nightly cron
+# is the same: full on the tip. The quarantine report job is
+# workflow_dispatch only (Andrew, 2026-11-21, #4238).
+# The list itself is pinned by tests/test_hardware_path_filter.py
+# — no suite count.
+#
+# PR runs start only once a PR is ready for review (Andrew's CI cost
+# cut, 2026-09-26): the types below plus the draft test in each job's
+# `if`. Undrafting fires ready_for_review. `labeled` is the hw-full
+# opt-in (Andrew, 2026-10-11): full runs when that label is added, the
+# head repo is this repo, and the PR is not a draft. Per-PR
+# synchronize/open never starts full (2026-10-31). quick and fem
+# skip labeled. The paths allowlist still applies. Forks are refused
+# in the job `if`, not here. tests/test_ci_triggers.py.
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+    paths:
+      - 'kenforma/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'drawings/**'
+      - 'scripts/**'
+      - 'skills/**'
+      - 'setup.py'
+      - 'pytest.ini'
+      - 'ruff.toml'
+      - 'kenforma.toml'
+      - 'ci/**'
+      - '.github/workflows/hardware.yml'
+  push:
+    branches: [main]
+  # 03:00 America/Chicago = 09:00 UTC during CST (winter). CDT would
+  # be 08:00 UTC; the cron is 09:00 so winter stays 03:00 local
+  # (Lead 2 / QA2, 2026-10-31). Runs `full` on the tip of main. The
+  # quarantine report is dispatch-only since #4238.
+  schedule:
+    - cron: '0 9 * * *'
+  # Runs `full` on any branch, so a change to this file or to its
+  # install can be proven on the laptop before it merges. `quick`
+  # stays pull_request only. tests/test_ci_triggers.py.
+  workflow_dispatch:
+
+# PR runs share hw-pr-<number> so a new head cancels the stale one.
+# Only adding the hw-full label uses hw-pr-<number>-full (a second
+# hw-full label cancels the first; a synchronize does not). Any
+# other label gets hw-<run_id> so it cannot cancel a running
+# hw-full. Main, nightly and dispatch each get hw-<run_id>.
+# Pinned by tests/test_ci_concurrency.py. The `full` job has its
+# own job-level group on top of this one.
+concurrency:
+  group: hw-${{ github.event.action == 'labeled' && github.event.label.name == 'hw-full' && format('pr-{0}-full', github.event.pull_request.number) || github.event.action != 'labeled' && github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Workflow default: probe warns and the xvfb step is skipped. full
+# overrides this to '1' so a missing xvfb/xcb/Mesa stack fails that
+# job. Do not flip this default; it would change quick and the other
+# jobs.
+env:
+  KENFORMA_REQUIRE_XVFB: '0'
+  # Job-wide. ~/.local must not satisfy imports or pip.
+  PYTHONNOUSERSITE: '1'
+  # Job-wide. A PYTHONPATH the runner was started with comes ahead of
+  # the job venv in every child python (hardware full 36377867529 drew
+  # with ~/kenforma-pr2602-15f1). Python ignores an empty PYTHONPATH.
+  PYTHONPATH: ''
+
+jobs:
+
+  # ── Pull requests: the pure-Python tier only ────────────────────────
+  quick:
+    name: quick (pytest -n 8, pure-Python)
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    # `kf-hw-quick` is on the cloud pool: kf-runner-cpu-1, gate-3,
+    # gate-4, cpu-2, l4-1, gpu2, gpu-1 (RUNNING L4) and quick-5. Not on
+    # the laptop aduggleby (gpu, kf-laptop) and not on
+    # aduggleby-cpu-2. gate-3/gate-4 got kf-hw-quick back on
+    # 2026-11-01. quick needs conda and the display stack, not CUDA.
+    # tests/test_runner_labels.py pins who matches.
+    runs-on: [self-hosted, linux, kf-hw-quick]
+    # Lead ruling 2026-09-27: 20, measured on kf-runner-gpu2 (the L4,
+    # the primary cloud GPU) after #2728's rewrite cache pre-warm: quick
+    # took 10m50s there (run 36350338782). It was 30 while the T4 collected
+    # cold (7m36s and 8m22s of 19m55s and 21m04s, #2720). Raised to 45
+    # (Lead 2, Oct 8) after cpu-1 spent ~22 min Pure-Python + ~5 min
+    # display + ~4 min setup. Display is now 25 (#3498 / #3499). Worst
+    # budget: setup ~4 + Pure-Python ~22 + pre-warm 5 + display 25 =
+    # ~56, over 45. Raised to 60; margin ~4 min.
+    timeout-minutes: 60
+    env:
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # First, before the install. Sets KF_RUNNER_KIND (laptop or
+      # cloud-gpu) for every later step; an unknown runner fails here.
+      # tests/test_runner_kind.py.
+      - name: Runner kind
+        id: kind
+        shell: bash
+        run: bash ci/runner_kind.sh
+
+      # Reuse or create the micromamba OCC env at ~/.cache/kf-occ-envs
+      # (same cache as pr-tier / checkpoint / release). No named
+      # kenforma conda env. Fails only if provisioning fails or
+      # OCC.VERSION < 8 (gate-4 job 124732174590).
+      # tests/test_hardware_preflight.py.
+      - name: Preflight conda
+        shell: bash
+        run: bash ci/preflight_conda.sh
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' 'ruff==0.15.8' -c ci/constraints-qt.txt
+
+      # Andrew: Kenforma supports only OCC 8.0+. quick warns when
+      # OCC.VERSION != ci/tiers.conf OCC_VERSION so gpu2/cpu-1 stay
+      # green until kenforma-801 is rebuilt from the lock.
+      - name: Check pythonocc-core version
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: bash ci/check_occ_version.sh warn
+
+      - name: Record Qt and PyOpenGL versions
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          # Runner resources, so a slow or cancelled run shows its size.
+          echo "nproc: $(nproc)"
+          echo "free -g:"; free -g
+          echo "df -h \$GITHUB_WORKSPACE:"; df -h "$GITHUB_WORKSPACE"
+          echo "lscpu:"; lscpu | grep -E 'Model name|Thread|Core|MHz'
+          echo "lsblk:"; lsblk -d -o NAME,ROTA,SIZE,MODEL
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/record_qt_pins.py ci/constraints-qt.txt
+
+      # Pinned, same reasoning ci.yml's old lint job carried: an
+      # unpinned ruff turns the tree red the day it adds a rule, on a PR
+      # that has nothing to do with it.
+      #
+      # Changed Python files only. `ruff check .` over the whole tree
+      # exits on a pre-existing backlog (mostly F841 in tests) and used
+      # to skip the pure-Python tier, so the job reported no test
+      # result. This step stays blocking: a finding in a file this PR
+      # touches fails the job. No changed Python file is a clean skip,
+      # not a failure. The repo-wide cleanup is a separate backlog item;
+      # do not widen this step back to `.`.
+      - name: ruff check
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Checkout above is depth 1, so the merge base is not here yet.
+          # Name origin/$BASE_REF explicitly: `git fetch origin "$BASE_REF"`
+          # on a single-branch refspec only updates FETCH_HEAD, and that
+          # depth has no merge base for the three-dot diff. Unshallow
+          # when the base is still missing.
+          git fetch --no-tags origin \
+            "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          if ! git merge-base "origin/${BASE_REF}" HEAD >/dev/null 2>&1; then
+            git fetch --no-tags --unshallow origin
+            git fetch --no-tags origin \
+              "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          fi
+          # Quoted '*.py' is a git pathspec, not a shell glob: it
+          # matches nested Python files, not only the repo root.
+          # -z and quotePath=false: a non-ASCII name must reach ruff as
+          # the raw path, not a C-quoted string (false E902).
+          # Capture the diff first. A process substitution swallows a
+          # failing git diff, and the step would then print "skipped"
+          # and exit 0 on a bad ref.
+          diff_status=0
+          diff_out="$(mktemp)"
+          git -c core.quotePath=false diff -z --name-only --diff-filter=ACMR "origin/${BASE_REF}...HEAD" -- '*.py' > "$diff_out" || diff_status=$?
+          if [[ "$diff_status" -ne 0 ]]; then
+            rm -f "$diff_out"
+            echo "git diff failed (exit ${diff_status}); not treating that as an empty change list."
+            exit "$diff_status"
+          fi
+          mapfile -d '' -t files < "$diff_out"
+          rm -f "$diff_out"
+          cleaned=()
+          for path in "${files[@]+"${files[@]}"}"; do
+            if [[ -n "$path" ]]; then
+              cleaned+=("$path")
+            fi
+          done
+          if [[ ${#cleaned[@]} -eq 0 ]]; then
+            echo "No changed Python files against origin/${BASE_REF}; ruff check skipped."
+            exit 0
+          fi
+          echo "ruff check on changed Python files:"
+          printf '%s\n' "${cleaned[@]}"
+          "$RUNNER_TEMP/kf-venv/bin/ruff" check -- "${cleaned[@]}"
+
+      # Advisory count for the backlog. continue-on-error so it cannot
+      # fail the job. The install gate keeps it off a failed checkout
+      # or install; a red changed-file check above does not hide the
+      # count. The tier below is the test signal.
+      - name: ruff check (advisory, full tree)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/kf-venv/bin/ruff" check . --statistics
+
+      # Rewrite each test module's asserts once, before the tier. Under
+      # -n 8 every xdist worker collects all of tests/ and rewrites every
+      # module itself; nothing is shared, so the T4 spent 7m36s and 8m22s
+      # of quick collecting (#2720: run 36329835701 attempt 3, run
+      # 36334003258; the collection report's findings (a) and (d) are in
+      # #2728). Here 8 collect-only processes each take every 8th file
+      # (round-robin: the 266 adjacent test_gpu_1m_*_polish modules and
+      # the two import-time example builds spread out) and leave pytest's
+      # rewritten pyc, __pycache__/*.<cache tag>-pytest-<version>.pyc, in
+      # the checkout. The workers read it: pytest checks the source's
+      # mtime and size, which nothing changes between the two steps.
+      # Bytecode writing must be on here, so PYTHONDONTWRITEBYTECODE is
+      # unset; the tier below must not set it, pass -B or --assert=plain,
+      # or move PYTHONPYCACHEPREFIX. Nothing from this step reaches the
+      # tier's arguments, so selection and ids are unchanged.
+      # Non-fatal on purpose: the tier re-collects every file with the
+      # same interpreter, rootdir, pytest.ini and conftest, so a
+      # collection error here is reported there and fails the job. A
+      # failed or timed-out pre-warm only costs time.
+      # tests/test_runner_kind.py pins this step.
+      - name: Pre-warm the assertion-rewrite cache
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          unset PYTHONDONTWRITEBYTECODE
+          echo "pre-warm start: $(date -u +%H:%M:%S.%N)"
+          prewarm="$RUNNER_TEMP/prewarm"
+          rm -rf "$prewarm"
+          mkdir -p "$prewarm"
+          find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) -not -path '*/__pycache__/*' -print0 | sort -z > "$prewarm/files"
+          mapfile -d '' -t files < "$prewarm/files"
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::warning::pre-warm found no test files under tests/"
+            exit 1
+          fi
+          for i in "${!files[@]}"; do
+            printf '%s\0' "${files[i]}" >> "$prewarm/chunk$(( i % 8 ))"
+          done
+          status=0
+          # One bash per chunk; $0 and $1 are that bash's, not this one's.
+          # shellcheck disable=SC2016
+          printf '%s\0' "$prewarm"/chunk? | xargs -0 -n 1 -P 8 bash -c \
+            'mapfile -d "" -t chunk < "$1"; "$0" -m pytest --collect-only -q -p no:xdist -p no:cacheprovider "${chunk[@]}" > "$1.log" 2>&1' \
+            "$RUNNER_TEMP/kf-venv/bin/python" || status=$?
+          for log in "$prewarm"/chunk?.log; do
+            echo "${log##*/}: $(tail -n 1 "$log")"
+          done
+          tag="$("$RUNNER_TEMP/kf-venv/bin/python" -c 'import sys, pytest; print(f"{sys.implementation.cache_tag}-pytest-{pytest.__version__}")')"
+          warmed="$(find tests -path "*/__pycache__/*.${tag}.pyc" | wc -l)"
+          echo "pre-warm end: $(date -u +%H:%M:%S.%N); ${warmed} rewritten pyc (${tag}) for ${#files[@]} test files"
+          if [[ "$status" -ne 0 ]]; then
+            for log in "$prewarm"/chunk?.log; do
+              echo "::group::${log##*/}"
+              tail -n 40 "$log"
+              echo "::endgroup::"
+            done
+            echo "::warning::pre-warm exit ${status}; the Pure-Python tier still runs and reports any collection error itself."
+            exit "$status"
+          fi
+
+      # After a red ruff step, still. Not after a failed install: that
+      # would test the previous conda env. A cancelled run still skips.
+      # EGL_PLATFORM=surfaceless: no DISPLAY here, so the llvmpipe EGL
+      # children cannot open EGL_DEFAULT_DISPLAY on a headless runner
+      # (24 EGL_NOT_INITIALIZED on the T4, run 36327290660).
+      # PYTHONUNBUFFERED and the UTC markers put real timestamps on
+      # pytest's start-up lines; worksteal lets idle workers take the
+      # slow example builds one worker was left holding.
+      # The workers read the pre-warmed rewrite cache: no
+      # PYTHONDONTWRITEBYTECODE, -B or --assert=plain here.
+      # Compute PR-scoped plain-tier test targets and whether UI/display
+      # paths changed (full 2,111-file sweep runs in checkpoint.yml every
+      # 5 merges + nightly, and in full on push/schedule/hw-full).
+      - name: Select PR plain-tier and display scope
+        id: scope
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          out_file="$RUNNER_TEMP/quick_plain_files.txt"
+          rm -f "$out_file"
+          if [[ "$EVENT_NAME" != "pull_request" || -z "${BASE_SHA:-}" ]]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "run_xvfb=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "::notice::Base commit $BASE_SHA unavailable; running full plain-tier and xvfb"
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "run_xvfb=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mapfile -t changed < <(git diff --name-only --no-renames "$BASE_SHA" HEAD)
+          if [[ ${#changed[@]} -eq 0 ]]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "run_xvfb=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          run_xvfb="false"
+          force_full="false"
+          for f in "${changed[@]}"; do
+            case "$f" in
+              tests/conftest.py|pytest.ini|setup.py|.github/workflows/hardware.yml)
+                force_full="true"
+                run_xvfb="true"
+                ;;
+              kenforma/ui/*|tests/test_ui_*|tests/test_*display*|tests/gl_viewport_files.py|ci/constraints-qt.txt)
+                run_xvfb="true"
+                ;;
+            esac
+          done
+          echo "run_xvfb=$run_xvfb" >> "$GITHUB_OUTPUT"
+          if [[ "$force_full" == "true" ]]; then
+            echo "::notice::Core test config changed; running full plain-tier suite"
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          plain_list=$("$RUNNER_TEMP/kf-venv/bin/python" ci/affected.py --changed "${changed[@]}" --plain)
+          if [[ -z "$plain_list" ]]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s\n' $plain_list > "$out_file"
+          echo "mode=affected" >> "$GITHUB_OUTPUT"
+          echo "::notice::PR-scoped quick plain-tier selected $(wc -l < "$out_file") files (run_xvfb=$run_xvfb). checkpoint.yml covers full 2,111-file sweep."
+
+      - name: Pure-Python tier
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          EGL_PLATFORM: surfaceless
+          PYTHONUNBUFFERED: "1"
+          QUICK_SCOPE_MODE: ${{ steps.scope.outputs.mode }}
+        run: |
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          echo "import probe start: $(date -u +%H:%M:%S.%N)"
+          "$RUNNER_TEMP/kf-venv/bin/python" -X importtime \
+            -c 'import kenforma, OCC.Core.BRepPrimAPI, PyQt6.QtWidgets' \
+            2> "$RUNNER_TEMP/importtime.txt"
+          echo "import probe end: $(date -u +%H:%M:%S.%N)"
+          awk -F'|' '$3 ~ /^ [^ ]/ { total += $2 } END { printf "import probe: %.2f s cumulative, top-level imports\n", total / 1e6 }' "$RUNNER_TEMP/importtime.txt"
+          echo "import probe: top 15 cumulative [us]:"
+          sort -t'|' -k2 -n "$RUNNER_TEMP/importtime.txt" | tail -15
+          trap 'echo "pytest end: $(date -u +%H:%M:%S.%N)"' EXIT
+          echo "pytest start: $(date -u +%H:%M:%S.%N)"
+          # A hung test fails in <=5 min with a stack instead of eating
+          # the 60-min job cap; quick's Pure-Python pytest had none.
+          if [[ "${QUICK_SCOPE_MODE:-full}" == "affected" && -s "$RUNNER_TEMP/quick_plain_files.txt" ]]; then
+            mapfile -t quick_targets < "$RUNNER_TEMP/quick_plain_files.txt"
+            echo "Running PR-scoped plain-tier (${#quick_targets[@]} files)"
+            "$RUNNER_TEMP/kf-venv/bin/python" -m pytest "${quick_targets[@]}" -v -rfE --durations=25 --tb=short -n 8 --dist worksteal \
+              --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \
+              -m "not occ and not gpu and not display and not latex" \
+              -p no:cacheprovider
+          else
+            echo "Running full plain-tier (tests/)"
+            "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -v -rfE --durations=25 --tb=short -n 8 --dist worksteal \
+              --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \
+              -m "not occ and not gpu and not display and not latex" \
+              -p no:cacheprovider
+          fi
+
+      # Missing packages warn and skip the next step while
+      # KENFORMA_REQUIRE_XVFB is 0. The warning text is the install
+      # command, so the log says what to apt-get. On kf-runner-cpu-1,
+      # which has the packages (QA, 2026-09-28), a skip fails the job
+      # instead: it would be lost coverage. tests/test_runner_kind.py.
+      - name: Probe xvfb and xcb libraries
+        id: xvfb
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.scope.outputs.run_xvfb == 'true' }}
+        shell: bash
+        run: |
+          apt_install='sudo apt-get install -y xvfb libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-xkb1 libgl1-mesa-dri libegl1 libegl-mesa0'
+          missing=()
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            missing+=(xvfb-run)
+          fi
+          check_pkg() {
+            local pkg="$1"
+            local soname="$2"
+            local ok=1
+            if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+              ok=0
+            fi
+            # grep -q on a pipe trips pipefail: grep exits at the first
+            # hit and ldconfig dies with SIGPIPE. Read the cache first.
+            if [[ -n "$soname" ]] && ! grep -F -q -- "$soname" < <(/sbin/ldconfig -p); then
+              ok=0
+            fi
+            if [[ "$ok" -eq 0 ]]; then
+              missing+=("$pkg")
+            fi
+          }
+          check_pkg libxcb-cursor0 libxcb-cursor.so.0
+          check_pkg libxkbcommon-x11-0 libxkbcommon-x11.so.0
+          check_pkg libxcb-icccm4 libxcb-icccm.so.4
+          check_pkg libxcb-keysyms1 libxcb-keysyms.so.1
+          check_pkg libxcb-xkb1 libxcb-xkb.so.1
+          check_pkg libegl1 libEGL.so.1
+          check_pkg libegl-mesa0 libEGL_mesa.so.0
+          if ! dpkg -s libgl1-mesa-dri >/dev/null 2>&1; then
+            missing+=(libgl1-mesa-dri)
+          elif ! compgen -G '/usr/lib/*/dri/swrast_dri.so' >/dev/null \
+              && ! compgen -G '/usr/lib/*/dri/kms_swrast_dri.so' >/dev/null; then
+            missing+=(libgl1-mesa-dri)
+          fi
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            if [[ "${RUNNER_NAME:-}" == kf-runner-cpu-1 ]]; then
+              echo "::error::Quick display tier would be skipped on runner ${RUNNER_NAME}, which should have xvfb/xcb/Mesa; missing (${missing[*]}). ${apt_install}"
+              echo 'ready=false' >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
+            echo "::warning::Quick display tier skipped; xvfb/xcb/Mesa missing (${missing[*]}). ${apt_install}"
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            if [[ "${KENFORMA_REQUIRE_XVFB}" == '1' ]]; then
+              echo "KENFORMA_REQUIRE_XVFB=1 and the xvfb stack is missing."
+              exit 1
+            fi
+            exit 0
+          fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
+      # Software GL only. xvfb-run assigns DISPLAY; the step clears any
+      # inherited value first, rejects :1, and checks the one xvfb set.
+      # ``-s '-screen 0 1920x1080x24 +extension GLX +render -noreset'``
+      # is the cpu-1 display server (a09d85ae leftover 16 ms tween
+      # abort 134 / segv 139). PYTHONFAULTHANDLER=1 and
+      # KENFORMA_VIEW_ANIM_MS=0 are on this step; a red run uploads
+      # xvfb.log (stderr, including faulthandler), xvfb-pytest.log,
+      # and any core file. #3579 (cpu-runner native segfault, Qt/llvmpipe)
+      # is a CI-tier quarantine (docs/ci-quarantine.md): continue-on-
+      # error on CPU names only so Pure-Python still gates the job.
+      # GPU/laptop display paths are unchanged.
+      # llvmpipe advertises GL 4.5, which covers the viewport's 3.3
+      # request, so MESA_GL_VERSION_OVERRIDE is not set. __GLX and
+      # __EGL point glvnd at Mesa so an NVIDIA laptop does not pick
+      # the hardware vendor. One serial xvfb-run (Lead 2026-10-04:
+      # two shards were slower than serial, 2:15 vs 1:55, but that
+      # comparison also used a per-shard XDG_CACHE_HOME; shader
+      # compile, not just llvmpipe CPU, explains the gap). The step
+      # budget is 25 minutes (was 15; #3498 run 39940048602 hit the
+      # 15:00 cap twice, 1347 passed in 904 s; #3499 took 12:28).
+      # 900 s was ~50% headroom over 592 s:
+      # #3437 @a6433499 hw run 38990843257 passed 1287 tests in
+      # 592 s then the 10:00 cap killed the step; #3434 took 554 s
+      # on the same tier. Suites grew past the 10-minute stopgap
+      # (was 6, Lead 2026-10-04 #3190; gpu2 serial 3:52 of the old
+      # 4:00; run 37769649839: 1115 passed in 362.51 s). tee still
+      # keeps pytest visible if the cap kills the step. Do not set
+      # XDG_CACHE_HOME: a per-run cache cold-compiled Mesa shaders
+      # and timed out at 6:00 (~6:27 projected, run 37198734887).
+      # --basetemp stays.
+      - name: Quick display tier (xvfb, llvmpipe)
+        id: xvfb_display
+        # CI-tier quarantine #3579 (docs/ci-quarantine.md):
+        # cpu-runner display tier native segfault (Qt/llvmpipe).
+        # Non-blocking on CPU runners only. Pure-Python and other
+        # tiers stay required. GPU/laptop display paths are unchanged.
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.record.outcome == 'success' && steps.xvfb.outputs.ready == 'true' }}
+        continue-on-error: ${{ runner.name == 'kf-runner-cpu-1' || runner.name == 'kf-runner-cpu-2' || runner.name == 'kf-runner-gate-3' || runner.name == 'kf-runner-gate-4' || runner.name == 'kf-runner-quick-5' }}
+        timeout-minutes: 25
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: xcb
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+          __GLX_VENDOR_LIBRARY_NAME: mesa
+          __EGL_VENDOR_LIBRARY_FILENAMES: /usr/share/glvnd/egl_vendor.d/50_mesa.json
+          PYTHONFAULTHANDLER: '1'
+          KENFORMA_VIEW_ANIM_MS: '0'
+        run: |
+          set -o pipefail
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          ulimit -c unlimited || true
+          mkdir -p "$RUNNER_TEMP/xvfb/pt" "$RUNNER_TEMP/xvfb-cores"
+          stamp="$RUNNER_TEMP/xvfb-cores/.stamp"
+          : > "$stamp"
+          # Never write kernel.core_pattern here (host-wide, not restored).
+          # One-time host setup: docs/self-hosted-runner.md §5.2.
+          unset DISPLAY
+          xvfb_rc=0
+          xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX +render -noreset' bash -c "$(cat <<'XVFB'
+          set -euo pipefail
+          echo "DISPLAY=${DISPLAY-}"
+          "$RUNNER_TEMP/kf-venv/bin/python" - <<'PY'
+          import os, sys
+          display = os.environ.get('DISPLAY') or ''
+          number = display[1:].split('.', 1)[0] if display.startswith(':') else ''
+          # :1 is the laptop session display. Only the server xvfb-run
+          # just started is allowed.
+          if number == '1':
+              sys.exit('DISPLAY :1 is rejected; only the xvfb display this step started is allowed: ' + repr(display))
+          if not number.isdigit():
+              sys.exit("DISPLAY is not xvfb's: " + repr(display))
+          print("DISPLAY is xvfb's:", display)
+          PY
+          "$RUNNER_TEMP/kf-venv/bin/python" - <<'PY'
+          import os, sys
+          from PyQt6.QtWidgets import QApplication
+          from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+          from OpenGL import GL
+
+          class _Probe(QOpenGLWidget):
+              renderer = ''
+
+              def initializeGL(self):
+                  value = GL.glGetString(GL.GL_RENDERER)
+                  if isinstance(value, bytes):
+                      value = value.decode()
+                  _Probe.renderer = value or ''
+
+          app = QApplication([])
+          widget = _Probe()
+          widget.resize(64, 64)
+          widget.show()
+          app.processEvents()
+          renderer = _Probe.renderer
+          print('GL_RENDERER', renderer)
+          widget.hide()
+          if 'llvmpipe' not in renderer:
+              print('::warning::GL_RENDERER does not contain llvmpipe: ' + repr(renderer))
+              if os.environ.get('KENFORMA_REQUIRE_XVFB') == '1':
+                  sys.exit('KENFORMA_REQUIRE_XVFB=1 and GL_RENDERER is not llvmpipe: ' + repr(renderer))
+          PY
+          # A process substitution would hide a failing import, and an
+          # empty argv makes pytest collect all of tests/. Capture the
+          # list in a command whose exit status is checked.
+          files_status=0
+          files_out="$(mktemp)"
+          "$RUNNER_TEMP/kf-venv/bin/python" -c 'from tests.gl_viewport_files import quick_xvfb_files; print("\n".join(quick_xvfb_files()))' > "$files_out" || files_status=$?
+          if [[ "$files_status" -ne 0 ]]; then
+            rm -f "$files_out"
+            echo "gl viewport file list failed (exit ${files_status}); not running pytest on tests/."
+            exit "$files_status"
+          fi
+          mapfile -t files < "$files_out"
+          rm -f "$files_out"
+          cleaned=()
+          for path in "${files[@]+"${files[@]}"}"; do
+            if [[ -n "$path" ]]; then
+              cleaned+=("$path")
+            fi
+          done
+          if [[ ${#cleaned[@]} -eq 0 ]]; then
+            echo "quick_xvfb_files is empty; refusing to let pytest collect tests/."
+            exit 1
+          fi
+          log="$RUNNER_TEMP/xvfb-pytest.log"
+          rc=0
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest -p no:xdist -m 'display and not occ and not gpu' \
+            -v -rfEs --durations=25 --kf-profile-fixtures --tb=short -p no:cacheprovider \
+            --basetemp="$RUNNER_TEMP/xvfb/pt" -- "${cleaned[@]}" 2>&1 | tee "$log" || rc=$?
+          if [[ "$rc" -eq 0 ]]; then
+            exit 0
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" scripts/rerun_known_worker_crashes.py \
+            --log "$log" --rc "$rc" \
+            --python "$RUNNER_TEMP/kf-venv/bin/python" -- \
+            -m 'display and not occ and not gpu' \
+            --basetemp="$RUNNER_TEMP/xvfb/pt"
+          XVFB
+          )" 2>&1 | tee "$RUNNER_TEMP/xvfb.log" || xvfb_rc=$?
+          # Faulthandler is on stderr (xvfb.log). Copy it and harvest
+          # cores after a native crash so continue-on-error still
+          # leaves an artifact (cpu-runner Qt/llvmpipe segfault).
+          if [[ -f "$RUNNER_TEMP/xvfb.log" ]]; then
+            cp -f -- "$RUNNER_TEMP/xvfb.log" "$RUNNER_TEMP/xvfb-faulthandler.txt"
+          fi
+          set +e
+          # This job's cores only: cwd / RUNNER_TEMP, names core or
+          # core.<pid>, newer than the step stamp. Not /tmp, not core.py.
+          find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" \
+            -xdev -path "$RUNNER_TEMP/xvfb-cores" -prune -o \
+            -type f \( -name 'core' -o -name 'core.[0-9]*' \) \
+            -newer "$stamp" -print0 2>/dev/null \
+            | while IFS= read -r -d '' core; do
+                cp -n -- "$core" "$RUNNER_TEMP/xvfb-cores/"
+              done
+          set -e
+          exit "$xvfb_rc"
+
+      # C2: a 6:00 kill of the step above still prints pytest here
+      # (timeout is a failure). Live lines also go to the job log via
+      # tee. Skip the dump on a green run so the same lines are not
+      # printed twice. Include steps.xvfb_display.outcome so a
+      # continue-on-error CPU crash still prints and uploads.
+      - name: Print xvfb log
+        if: failure() || cancelled() || steps.xvfb_display.outcome == 'failure'
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/xvfb.log"
+          if [[ ! -f "$log" ]]; then
+            echo "no xvfb log at $log"
+            exit 0
+          fi
+          echo "::group::xvfb.log"
+          cat -- "$log"
+          echo "::endgroup::"
+
+      # PYTHONFAULTHANDLER dumps to stderr, which is teed into xvfb.log
+      # and copied to xvfb-faulthandler.txt. xvfb-pytest.log is the
+      # inner pytest stream. Upload those plus any core on a
+      # red/cancelled display step so an abort 134 / segv 139 keeps a
+      # native stack (cpu-1 jobs 124634486919, 124622341578,
+      # 124880881969).
+      - name: Upload xvfb crash logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xvfb-faulthandler-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/xvfb.log
+            ${{ runner.temp }}/xvfb-pytest.log
+            ${{ runner.temp }}/xvfb-faulthandler.txt
+            ${{ runner.temp }}/xvfb-cores
+          if-no-files-found: ignore
+
+      # #4188 N3 / #4207 B1: no other pull-request job installs jax, so
+      # the JAX pins in tests/test_assembly_angle_align.py (#4171 /
+      # #4188) and tests/test_assembly_path_mate.py skipped on every
+      # gate. CPU jax at full's version (0.10.0, also
+      # ci/release_extras.txt), installed into this job venv only after
+      # the Pure-Python and display tiers, so they still run jax-free as
+      # before. Angle-align JAX nodes (-k jax) plus the whole path-mate
+      # file run here. KENFORMA_REQUIRE_JAX=1 makes a missing jax fail
+      # those nodes instead of skipping them.
+      - name: JAX pins (CPU jax)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 10
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          KENFORMA_REQUIRE_JAX: '1'
+        run: |
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pip install --no-user 'jax==0.10.0'
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests/test_assembly_angle_align.py \
+            tests/test_assembly_path_mate.py \
+            -k "jax or test_assembly_path_mate" \
+            -v -rfEs --tb=short -p no:cacheprovider -p no:xdist
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv"
+
+  # ── kf-runner-gpu-1 start (cpu runner; does not block full) ────────
+  # Docs never shipped the 2026-09-27 starter. This job is that starter:
+  # a cpu-hosted pre-job that runs ci/start_kf_runner_gpu_1.sh (gcloud
+  # ADC if the runner has it; otherwise prints the exact Start command).
+  # continue-on-error: a missing gcloud must not skip full. full needs
+  # this job so it only queues after the start was attempted. Same `if`
+  # as full, so a skipped start-t4 skips full too (no always()).
+  start-t4:
+    name: start kf-runner-gpu-1
+    if: (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'hw-full' && github.event.pull_request.head.repo.full_name == github.repository)) && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 10
+    continue-on-error: true
+    env:
+      PYTHONNOUSERSITE: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Start kf-runner-gpu-1 if stopped
+        shell: bash
+        run: bash ci/start_kf_runner_gpu_1.sh
+
+  # ── Push to main: everything ────────────────────────────────────────
+  full:
+    name: full (pytest -n 8 + serial GPU/display)
+    needs: start-t4
+    if: (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'hw-full' && github.event.pull_request.head.repo.full_name == github.repository)) && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: [self-hosted, linux, kf-hw-full]
+    # Measured on dispatch 36308098077 (2026-09-27): setup 3m50s (about
+    # 2m of it a checkout-action download timeout), pure+occ 15m34s,
+    # the serial GPU/display tier then about 22m. Recent full
+    # serial runtimes: 2035 s (33m55s) on hw full 38307246241
+    # @29bfa994, 2283 s (38m03s) on #3410 38402676441. The 40-minute
+    # step timed out with 0 test failures on #3426 38379706849
+    # attempt 1 and #3424 38390795090. The 90-minute job cap then
+    # cancelled three later runs with tests passing when killed: main
+    # 38936607886 @7d895114, #3438 38951710042, and #3434
+    # 38951727757 (~90.5 min each). Pure-Python is now ~30 min
+    # (was ~24), so the serial step starts ~31 min in and the old
+    # 60-minute step budget is cut at ~59 min (94–96% done). Time
+    # inside tests is flat (~1,150 s) and so is the count (~3.7k);
+    # between-test gaps grew from ~915 s (Oct 12) to ~2,350 s
+    # (Oct 16). The 90-minute serial step then timed out at
+    # 5409.9 s on 1d00715a in run 39810847194 (job
+    # 119936351914), so the known-crash rerun
+    # (test_ui_extrude_place gw0 segfault) never ran. Green at
+    # b797e528 was 87.4 min. Step budget is 130 minutes so the
+    # serial tier plus that isolated rerun fit; earlier steps are
+    # about 25 min of untimed pre-steps, so timeout-minutes: 180
+    # (job >= sum of step budgets + 25: 151 + 25 = 176). Pinned
+    # by tests/test_hardware_full_jax.py and
+    # tests/test_hardware_full_serial_tier.py.
+    timeout-minutes: 180
+    # Lead, 2026-09-27: one full job in the group at a time and only
+    # the newest one pending, so a merge burst does not stack 45-minute
+    # full jobs ahead of every PR's quick run on kf-runner-gpu-1
+    # (quick can also run on the kf-hw-quick pool).
+    # A newer main push replaces the pending one (that run shows as
+    # cancelled); a running job is never cancelled. A workflow_dispatch
+    # gets its own group per ref, so a main push never drops a proof
+    # dispatch and a dispatch never drops a main push. Nightly uses
+    # `hw-full-nightly` so it does not share the main-push group. A
+    # hw-full label gets `hw-full-label-<ref>`, so it never shares the
+    # dispatch, nightly or main-push group. The workflow-level group
+    # is `hw-<PR or ref>` and does not cancel main or nightly.
+    # `quick` and ci.yml have no job-level group.
+    # Pinned by tests/test_ci_concurrency.py.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'hw-full-main' || github.event_name == 'schedule' && 'hw-full-nightly' || github.event_name == 'workflow_dispatch' && format('hw-full-dispatch-{0}', github.ref) || format('hw-full-label-{0}', github.ref) }}
+      cancel-in-progress: false
+    env:
+      PYTHONNOUSERSITE: '1'
+      KENFORMA_REQUIRE_XVFB: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Labeled hw-full must test the PR head, not the merge
+          # commit (workflow_dispatch checks out the branch tip).
+          # push and dispatch have no pull_request payload, so this
+          # falls through to github.sha. tests/test_ci_triggers.py.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # First, before the long install: full runs on kf-runner-gpu-1 only.
+      # gpu2 (also t4) fails here in about a second.
+      # tests/test_runner_kind.py.
+      - name: Runner kind
+        id: kind
+        shell: bash
+        run: bash ci/runner_kind.sh full
+
+      # kf-runner-gpu-1 (and cpu-1) have no named kenforma-801. Same
+      # micromamba cache as quick/fem.
+      # tests/test_hardware_preflight.py.
+      - name: Preflight conda
+        shell: bash
+        run: bash ci/preflight_conda.sh
+
+      # jax comes from this pip install, not from the laptop: the CUDA
+      # jax there is in ~/.local, and PYTHONNOUSERSITE=1 hides it.
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: |
+          bash ci/setup_job_venv.sh -e '.[dev,ui,fem]' 'ruff==0.15.8' 'jax[cuda12]==0.10.0' -c ci/constraints-qt.txt
+          "$RUNNER_TEMP/kf-venv/bin/python" -c 'import sys, jax; devices = jax.devices(); print("jax devices:", devices); gpu = [d for d in devices if getattr(d, "platform", None) == "gpu"];
+          if not gpu:
+              sys.exit("jax.devices() has no GPU: %r" % (devices,))'
+          "$RUNNER_TEMP/kf-venv/bin/python" -c "import OCC; print('pythonocc-core', OCC.VERSION)"
+
+      # Hard-fail unless OCC.VERSION equals ci/tiers.conf OCC_VERSION.
+      - name: Check pythonocc-core version
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: bash ci/check_occ_version.sh fail
+
+      - name: Record Qt and PyOpenGL versions
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          # Runner resources, so a slow or cancelled run shows its size.
+          echo "nproc: $(nproc)"
+          echo "free -g:"; free -g
+          echo "df -h \$GITHUB_WORKSPACE:"; df -h "$GITHUB_WORKSPACE"
+          echo "lscpu:"; lscpu | grep -E 'Model name|Thread|Core|MHz'
+          echo "lsblk:"; lsblk -d -o NAME,ROTA,SIZE,MODEL
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/record_qt_pins.py ci/constraints-qt.txt
+
+      # One list, two readers. tests/hardware_manifest.py names every
+      # optional package a tier is gated on, pytest-xdist included since
+      # 2026-09-07; this step fails the job when an enforced one is
+      # absent, and tests/test_hardware_manifest.py checks the same list
+      # against pytest.ini's markers so the two cannot drift.
+      #
+      # Why fail rather than print: every package here gates a *skip* or
+      # a silent fallback to serial, so losing one either turns tests
+      # into skips or makes the job quietly slow, both with it staying
+      # green. Reasoning backwards from a skip count is how this seat got
+      # the laptop's skip list wrong once already (docs/hardware-runner-
+      # audit-2026-09-06.md §4).
+      - name: Environment manifest
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${MOOSE_DIR:=$HOME/projects/moose}"
+          export MOOSE_DIR
+          if [[ -z "${KENFORMA_MOOSE_EXE:-}" ]]; then
+            export KENFORMA_MOOSE_EXE="$MOOSE_DIR/modules/solid_mechanics/solid_mechanics-opt"
+          fi
+          echo "MOOSE_DIR=$MOOSE_DIR" >> "$GITHUB_ENV"
+          echo "KENFORMA_MOOSE_EXE=$KENFORMA_MOOSE_EXE" >> "$GITHUB_ENV"
+          echo "MOOSE_DIR=$MOOSE_DIR"
+          echo "KENFORMA_MOOSE_EXE=$KENFORMA_MOOSE_EXE"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m tests.hardware_manifest --check cloud-gpu
+
+      # Advisory. Full-tree `ruff check .` currently fails on a
+      # pre-existing backlog (mostly F841 in tests). continue-on-error
+      # keeps that from failing the job. The pure+occ tier below has no
+      # extra `if`, so a failed environment manifest still skips it. The
+      # GPU/display tier and the benchmark do not: their `if` is
+      # the install outcome only, so they still run after a failed
+      # manifest or a red tier. Pin matches the quick job (ruff==0.15.8).
+      - name: ruff check
+        continue-on-error: true
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          "$RUNNER_TEMP/kf-venv/bin/ruff" check .
+
+      # Pure-Python + occ together: occ needs no GPU, so it shares the
+      # eight workers fine. The advisory ruff above does not skip this.
+      # Same known-crash recovery as the serial tier, through
+      # scripts/rerun_known_worker_crashes.py (not a second bash copy):
+      # a registered worker crash is rerun once in a fresh process even
+      # when the step also has other non-crash FAILED lines. The step
+      # goes green only when every red was a recovered known crash;
+      # other reds keep it red and the log says the crashes recovered.
+      - name: Pure-Python and occ tiers
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COLUMNS: '400'
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          log="$RUNNER_TEMP/pure-occ-tier.log"
+          rc=0
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -q --tb=short -rA -n 8 \
+            -m "not gpu and not display and not latex" \
+            -p no:cacheprovider 2>&1 | tee "$log" || rc=$?
+          if [[ "$rc" -eq 0 ]]; then
+            exit 0
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" scripts/rerun_known_worker_crashes.py \
+            --log "$log" --rc "$rc" \
+            --python "$RUNNER_TEMP/kf-venv/bin/python" -- \
+            -m "not gpu and not display and not latex"
+
+      # Serial, deliberately: a GL widget test and a CUDA test do not
+      # get to share the one card across eight worker processes the way
+      # the tier above shares CPU. -rfEs so a skip's reason still prints —
+      # this is the tier addopts = -rs was written for.
+      #
+      # Gated on the install step, not on the pure+occ tier above. A
+      # red pure+occ step used to skip this one (about 148 display
+      # tests) for every subsequent main push.
+      #
+      # One xdist worker, so still one test process at a time. A segfault
+      # (the #427 family: 36377867529, 36379113946, and the serial-tier
+      # offscreen sightings in docs/flake-register.md §1) then kills only
+      # the worker: xdist reports the running test as FAILED ("worker 'gw0'
+      # crashed while running '<id>'"), starts a fresh worker and runs the
+      # rest of the tier. worksteal, not the default: tests/conftest.py turns
+      # load into loadgroup, and loadgroup hangs after a crash (xdist
+      # 3.8.0); loadfile reruns the crashed test.
+      # --max-worker-restart 5: about one crash a run so far, each
+      # restart costs about a minute of collection, and the job cap is
+      # 180 minutes. A sixth crash stops the tier; xdist says so in one
+      # line only (and only without -q), so the step checks for that
+      # line and fails with an explicit error instead of a quiet summary.
+      # -rfE and COLUMNS keep the FAILED lines whole for
+      # scripts/classify_worker_crash.py.
+      #
+      # After pytest, scripts/rerun_known_worker_crashes.py reads that
+      # log (the same classifier, not a second one). Known-crash nodeids
+      # are rerun once in a fresh process even when the step also has
+      # other non-crash FAILED lines. The step goes green only when every
+      # red was a recovered known crash. Other real FAILEDs still fail
+      # the step, and the output says the known crashes were recovered.
+      # Timeouts, OOM, a failed isolated rerun, more than MAX_RECOVERED
+      # crashes, or the restart cap still refuse the rerun. Nothing is
+      # skipped, xfailed, or deselected.
+      #
+      # Fail fast, with a name and a stack, instead of hanging to the job
+      # cap. Since #2793 (-n 1) every main full run stalled silently
+      # somewhere in items 393-784 of this tier and was cancelled at 60
+      # minutes with no test name and no traceback (progress dots only,
+      # no per-test timeout: conftest only marks occ tests). -v prints a
+      # "[gw0] ... PASSED <id>" line per test, so the last one started is
+      # in the log. --timeout 300 --timeout-method thread dumps every
+      # thread's stack and ends the worker; xdist reports that test as
+      # crashed and a fresh worker runs the rest (the restart cap below
+      # still applies). occ tests keep their own conftest timeout marker,
+      # which overrides the command line. faulthandler_timeout=240 dumps
+      # the stacks at 240 s, before the kill at 300 s, so the log has a
+      # stack even if the kill itself goes wrong. The step cap keeps a stall
+      # from eating the xvfb step and the benchmark. Recent full
+      # serial runtimes: 2035 s (33m55s) on 38307246241, 2283 s
+      # (38m03s) on 38402676441. The 40-minute cap timed out with 0
+      # test failures on 38379706849 attempt 1 and 38390795090. The
+      # 90-minute job cap then cancelled the serial step at ~59 min
+      # (94–96% done, tests passing when killed) on main 38936607886 @7d895114,
+      # #3438 38951710042 and #3434 38951727757. The 90-minute
+      # step then timed out at 5409.9 s on 1d00715a (run
+      # 39810847194, job 119936351914); the known-crash rerun
+      # never ran. Green serial was 87.4 min at b797e528. Step
+      # budget is 130 minutes so the serial tier plus that
+      # isolated rerun fit; job cap is 180
+      # (tests/test_hardware_full_serial_tier.py).
+      - name: GPU and display tiers
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 130
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COLUMNS: '400'
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          # #3478: the laptop runner carries DISPLAY=:1 and the gdm
+          # XAUTHORITY. Offscreen plus that session display is the
+          # TestTheLaunchPath / no-OpenGL-display crash (#3481). The
+          # xvfb steps already unset DISPLAY; this offscreen step
+          # must too. Do not point this pytest at :1.
+          unset DISPLAY
+          unset XAUTHORITY
+          log="$RUNNER_TEMP/serial-tier.log"
+          rc=0
+          # FU-2 GL-context pins (#4008) need a current DISPLAY. This
+          # step unsets it (#3478/#3481); they run on this job's xvfb
+          # display step (xcb). A display marker still matches this
+          # -m, so deselect the four nodeids here rather than skip.
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -v --tb=short -rfEs \
+            -m "gpu or display" \
+            --deselect tests/test_ui_l33_harness_pins.py::test_fu2_release_current_gl_context_drops_a_current_context \
+            --deselect tests/test_ui_l33_harness_pins.py::test_fu2_leftover_context_does_not_break_stub_load_part \
+            --deselect tests/test_ui_hole_emit.py::test_fu2_release_current_gl_context_drops_a_current_context \
+            --deselect tests/test_ui_hole_emit.py::test_fu2_leftover_context_does_not_break_stub_load_part \
+            -n 1 --dist worksteal --max-worker-restart 5 \
+            --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \
+            -p no:cacheprovider 2>&1 | tee "$log" || rc=$?
+          if grep -Eq '^maximum crashed workers reached: [0-9]+' "$log"; then
+            last=$(sed -nE "s/.*crashed while running '([^']+)'.*/\1/p" "$log" | tail -n 1)
+            echo "::error::serial tier: worker restart cap (5) reached, last crash in ${last:-an unnamed test}; the tests after it did not run"
+            exit 1
+          fi
+          if [[ "$rc" -eq 0 ]]; then
+            exit 0
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" scripts/rerun_known_worker_crashes.py \
+            --log "$log" --rc "$rc" \
+            --python "$RUNNER_TEMP/kf-venv/bin/python" -- \
+            --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \
+            -m "gpu or display" \
+            --deselect tests/test_ui_l33_harness_pins.py::test_fu2_release_current_gl_context_drops_a_current_context \
+            --deselect tests/test_ui_l33_harness_pins.py::test_fu2_leftover_context_does_not_break_stub_load_part \
+            --deselect tests/test_ui_hole_emit.py::test_fu2_release_current_gl_context_drops_a_current_context \
+            --deselect tests/test_ui_hole_emit.py::test_fu2_leftover_context_does_not_break_stub_load_part
+
+      # Same probe and xvfb step as quick. This job sets
+      # KENFORMA_REQUIRE_XVFB=1 so a missing xvfb/xcb/Mesa stack fails
+      # instead of silently skipping.
+      - name: Probe xvfb and xcb libraries
+        id: xvfb
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          apt_install='sudo apt-get install -y xvfb libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-xkb1 libgl1-mesa-dri libegl1 libegl-mesa0'
+          missing=()
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            missing+=(xvfb-run)
+          fi
+          check_pkg() {
+            local pkg="$1"
+            local soname="$2"
+            local ok=1
+            if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+              ok=0
+            fi
+            # grep -q on a pipe trips pipefail: grep exits at the first
+            # hit and ldconfig dies with SIGPIPE. Read the cache first.
+            if [[ -n "$soname" ]] && ! grep -F -q -- "$soname" < <(/sbin/ldconfig -p); then
+              ok=0
+            fi
+            if [[ "$ok" -eq 0 ]]; then
+              missing+=("$pkg")
+            fi
+          }
+          check_pkg libxcb-cursor0 libxcb-cursor.so.0
+          check_pkg libxkbcommon-x11-0 libxkbcommon-x11.so.0
+          check_pkg libxcb-icccm4 libxcb-icccm.so.4
+          check_pkg libxcb-keysyms1 libxcb-keysyms.so.1
+          check_pkg libxcb-xkb1 libxcb-xkb.so.1
+          check_pkg libegl1 libEGL.so.1
+          check_pkg libegl-mesa0 libEGL_mesa.so.0
+          if ! dpkg -s libgl1-mesa-dri >/dev/null 2>&1; then
+            missing+=(libgl1-mesa-dri)
+          elif ! compgen -G '/usr/lib/*/dri/swrast_dri.so' >/dev/null \
+              && ! compgen -G '/usr/lib/*/dri/kms_swrast_dri.so' >/dev/null; then
+            missing+=(libgl1-mesa-dri)
+          fi
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            echo "::warning::Full display tier skipped; xvfb/xcb/Mesa missing (${missing[*]}). ${apt_install}"
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            if [[ "${KENFORMA_REQUIRE_XVFB}" == '1' ]]; then
+              echo "KENFORMA_REQUIRE_XVFB=1 and the xvfb stack is missing."
+              exit 1
+            fi
+            exit 0
+          fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
+      - name: Quick display tier (xvfb, llvmpipe)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.record.outcome == 'success' && steps.xvfb.outputs.ready == 'true' }}
+        timeout-minutes: 4
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: xcb
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+          __GLX_VENDOR_LIBRARY_NAME: mesa
+          __EGL_VENDOR_LIBRARY_FILENAMES: /usr/share/glvnd/egl_vendor.d/50_mesa.json
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          unset DISPLAY
+          xvfb-run -a bash -c "$(cat <<'XVFB'
+          set -euo pipefail
+          echo "DISPLAY=${DISPLAY-}"
+          "$RUNNER_TEMP/kf-venv/bin/python" - <<'PY'
+          import os, sys
+          display = os.environ.get('DISPLAY') or ''
+          number = display[1:].split('.', 1)[0] if display.startswith(':') else ''
+          # :1 is the laptop session display. Only the server xvfb-run
+          # just started is allowed.
+          if number == '1':
+              sys.exit('DISPLAY :1 is rejected; only the xvfb display this step started is allowed: ' + repr(display))
+          if not number.isdigit():
+              sys.exit("DISPLAY is not xvfb's: " + repr(display))
+          print("DISPLAY is xvfb's:", display)
+          PY
+          "$RUNNER_TEMP/kf-venv/bin/python" - <<'PY'
+          import os, sys
+          from PyQt6.QtWidgets import QApplication
+          from PyQt6.QtOpenGLWidgets import QOpenGLWidget
+          from OpenGL import GL
+
+          class _Probe(QOpenGLWidget):
+              renderer = ''
+
+              def initializeGL(self):
+                  value = GL.glGetString(GL.GL_RENDERER)
+                  if isinstance(value, bytes):
+                      value = value.decode()
+                  _Probe.renderer = value or ''
+
+          app = QApplication([])
+          widget = _Probe()
+          widget.resize(64, 64)
+          widget.show()
+          app.processEvents()
+          renderer = _Probe.renderer
+          print('GL_RENDERER', renderer)
+          widget.hide()
+          if 'llvmpipe' not in renderer:
+              print('::warning::GL_RENDERER does not contain llvmpipe: ' + repr(renderer))
+              if os.environ.get('KENFORMA_REQUIRE_XVFB') == '1':
+                  sys.exit('KENFORMA_REQUIRE_XVFB=1 and GL_RENDERER is not llvmpipe: ' + repr(renderer))
+          PY
+          # A process substitution would hide a failing import, and an
+          # empty argv makes pytest collect all of tests/. Capture the
+          # list in a command whose exit status is checked.
+          files_status=0
+          files_out="$(mktemp)"
+          "$RUNNER_TEMP/kf-venv/bin/python" -c 'from tests.gl_viewport_files import GL_VIEWPORT_FILES; print("\n".join(GL_VIEWPORT_FILES))' > "$files_out" || files_status=$?
+          if [[ "$files_status" -ne 0 ]]; then
+            rm -f "$files_out"
+            echo "gl viewport file list failed (exit ${files_status}); not running pytest on tests/."
+            exit "$files_status"
+          fi
+          mapfile -t files < "$files_out"
+          rm -f "$files_out"
+          cleaned=()
+          for path in "${files[@]+"${files[@]}"}"; do
+            if [[ -n "$path" ]]; then
+              cleaned+=("$path")
+            fi
+          done
+          if [[ ${#cleaned[@]} -eq 0 ]]; then
+            echo "GL_VIEWPORT_FILES is empty; refusing to let pytest collect tests/."
+            exit 1
+          fi
+          log="$RUNNER_TEMP/xvfb-pytest.log"
+          rc=0
+          # FU-2 GL-context pins (#4008): deselected from the offscreen
+          # GPU/display step (unset DISPLAY). They need xcb + DISPLAY;
+          # this xvfb step is that host in the full job. Not on
+          # GL_VIEWPORT_FILES, so pass the four nodeids here.
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest -p no:xdist -m 'display and not occ and not gpu' \
+            -q --tb=short -rs -p no:cacheprovider -- "${cleaned[@]}" \
+            tests/test_ui_l33_harness_pins.py::test_fu2_release_current_gl_context_drops_a_current_context \
+            tests/test_ui_l33_harness_pins.py::test_fu2_leftover_context_does_not_break_stub_load_part \
+            tests/test_ui_hole_emit.py::test_fu2_release_current_gl_context_drops_a_current_context \
+            tests/test_ui_hole_emit.py::test_fu2_leftover_context_does_not_break_stub_load_part \
+            2>&1 | tee "$log" || rc=$?
+          if [[ "$rc" -eq 0 ]]; then
+            exit 0
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" scripts/rerun_known_worker_crashes.py \
+            --log "$log" --rc "$rc" \
+            --python "$RUNNER_TEMP/kf-venv/bin/python" -- \
+            -m 'display and not occ and not gpu'
+          XVFB
+          )"
+
+      # The eight @pytest.mark.occ display pins in
+      # tests/test_gl_loft_viewport_coverage.py. The xvfb step above
+      # selects `not occ`; the serial GPU/display tier and the
+      # pr-tier occ jobs run offscreen, where _display_available()
+      # skips them. This step is the proof they PASSED (Lead 2
+      # 6067887156 / GPU r2 MG1(a)). Pytest treats a skip as green;
+      # tests.occ_display_pins --check-log fails the step if any of
+      # the eight is SKIPPED. Quick's 45-min / 15-min budget is
+      # untouched. Pinned by tests/test_occ_display_pins.py and
+      # tests/test_hardware_path_filter.py.
+      - name: OCC display pins (xvfb, llvmpipe)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.record.outcome == 'success' && steps.xvfb.outputs.ready == 'true' }}
+        timeout-minutes: 12
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: xcb
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+          __GLX_VENDOR_LIBRARY_NAME: mesa
+          __EGL_VENDOR_LIBRARY_FILENAMES: /usr/share/glvnd/egl_vendor.d/50_mesa.json
+        run: |
+          set -o pipefail
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          unset DISPLAY
+          log="$RUNNER_TEMP/occ-display.log"
+          xvfb-run -a bash -c "$(cat <<'XVFB'
+          set -euo pipefail
+          echo "DISPLAY=${DISPLAY-}"
+          "$RUNNER_TEMP/kf-venv/bin/python" - <<'PY'
+          import os, sys
+          display = os.environ.get('DISPLAY') or ''
+          number = display[1:].split('.', 1)[0] if display.startswith(':') else ''
+          if number == '1':
+              sys.exit('DISPLAY :1 is rejected; only the xvfb display this step started is allowed: ' + repr(display))
+          if not number.isdigit():
+              sys.exit("DISPLAY is not xvfb's: " + repr(display))
+          print("DISPLAY is xvfb's:", display)
+          PY
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest -p no:xdist \
+            -m 'display and occ' \
+            -v --tb=short -rs -p no:cacheprovider \
+            -- tests/test_gl_loft_viewport_coverage.py
+          XVFB
+          )" 2>&1 | tee "$log"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m tests.occ_display_pins --check-log "$log"
+
+      # The mate solver's timing on real hardware (PR #37 §7). The sparse
+      # rows total about half a second; the dense backend is deliberately
+      # not run here — its XLA compilation costs ~25 minutes at N=1000.
+      # Gated like the GPU tier (Lead, 2026-09-27): a red tier above
+      # used to skip it, so main never recorded a timing. Pinned by
+      # tests/test_hardware_full_jax.py.
+      - name: Assembly mate solver benchmark
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          "$RUNNER_TEMP/kf-venv/bin/python" scripts/run_benchmark.py --suite assembly \
+            --assembly-n 10 100 1000 --assembly-topology grouped chain \
+            --assembly-backend sparse
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv"
+
+  # ── Laptop-only: real display, TeX, timing bounds ────────────────
+  # Manual-only per Andrew 2026-11-21: workflow_dispatch when a laptop
+  # proof is truly needed. continue-on-error: advisory and non-gating
+  # (Lead 2, 2026-10-02: nothing gates on laptop timing). A red laptop
+  # job must not block gpu-1 full / fem. Label kf-laptop is aduggleby
+  # only. Tests that gpu-1 cannot host.
+  laptop-display:
+    name: laptop-display (real X, TeX, timing)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, kf-laptop]
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Runner kind
+        id: kind
+        shell: bash
+        run: bash ci/runner_kind.sh laptop
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' 'ruff==0.15.8' -c ci/constraints-qt.txt
+
+      - name: Check pythonocc-core version
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: bash ci/check_occ_version.sh fail
+
+      - name: Record Qt and PyOpenGL versions
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          echo "nproc: $(nproc)"
+          echo "free -g:"; free -g
+          echo "df -h \$GITHUB_WORKSPACE:"; df -h "$GITHUB_WORKSPACE"
+          echo "lscpu:"; lscpu | grep -E 'Model name|Thread|Core|MHz'
+          echo "lsblk:"; lsblk -d -o NAME,ROTA,SIZE,MODEL
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/record_qt_pins.py ci/constraints-qt.txt
+
+      - name: Environment manifest
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${MOOSE_DIR:=$HOME/projects/moose}"
+          export MOOSE_DIR
+          if [[ -z "${KENFORMA_MOOSE_EXE:-}" ]]; then
+            export KENFORMA_MOOSE_EXE="$MOOSE_DIR/modules/solid_mechanics/solid_mechanics-opt"
+          fi
+          echo "MOOSE_DIR=$MOOSE_DIR" >> "$GITHUB_ENV"
+          echo "KENFORMA_MOOSE_EXE=$KENFORMA_MOOSE_EXE" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m tests.hardware_manifest --check laptop
+
+      # Wall-clock 50-dim overlay pin and the 1k-bracket CPU-ratio
+      # pins. Under -n 8 the paint median reads 2.2–2.5 ms against a
+      # 2.0 ms budget (main full, #3376, #3413), and the threefold
+      # refit mutant has only ~1.44× headroom so contended compile/BVH
+      # can swallow it (hw full 38990830226). Both skip on xdist
+      # workers; this step runs them alone. Gated on install, not on
+      # the -n 8 tier: a red pure+occ step must not drop the pins.
+      # Quick is -n 8, so those two tests are collected then SKIPPED.
+      # full (main or hw-full) is the only job that runs them.
+      - name: Isolated paint and CPU-ratio timing
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest \
+            tests/test_ui_sketch_dimension_paint_timing.py \
+            tests/test_gl_render_benchmark.py::TestTheScaleSuite::test_one_thousand_brackets_report_cpu_times \
+            tests/test_gl_render_benchmark.py::TestTheScaleSuite::test_a_threefold_refit_still_fails_the_cpu_budget \
+            -v --tb=short -p no:xdist -p no:cacheprovider
+
+      # #3458: the serial step above is offscreen on purpose — most
+      # GL-widget files skip there and pass in the xvfb steps below.
+      # Four nodes skip under offscreen and no later xvfb step selects
+      # them: loft's blade-row budget is gpu-marked and skips
+      # llvmpipe (a hardware number), face_pick's alpha-boundary is
+      # gpu-marked, and the radial-menu pair is display-marked but
+      # not on GL_VIEWPORT_FILES. This step runs only those nodeids
+      # under xcb on the laptop session display so the card can host
+      # the budget and the other three get a real GL widget. It does
+      # not re-run the rest of the serial tier. DISPLAY stays
+      # inherited here; the serial step unsets it.
+      # Reusing gdm :1 is not the #3481 risk. That crash is offscreen
+      # QPA plus the inherited session display (the mix the serial
+      # step just isolated). This step is xcb on the real session
+      # card on purpose: hardware GL for the blade-row budget, not
+      # that offscreen-plus-:1 pattern.
+      # Pytest treats a skip as green; --check-log fails the step
+      # unless all four nodeids printed PASSED.
+      # tests/test_hardware_full_serial_display.py.
+      - name: Offscreen-skip GL widgets (xcb, session display)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 5
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: xcb
+          COLUMNS: '400'
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          # Real GPU host. Do not unset DISPLAY or force llvmpipe.
+          if [[ -z "${DISPLAY-}" ]]; then
+            echo "::error::offscreen-skip GL step needs the session DISPLAY (laptop :1); it was empty"
+            exit 1
+          fi
+          log="$RUNNER_TEMP/offscreen-skip-gl.log"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest \
+            -p no:xdist -v --tb=short -rfEs -p no:cacheprovider -- \
+            tests/test_gl_loft_viewport_coverage.py::test_blade_row_frame_budget \
+            tests/test_gpu_face_pick.py::test_alpha_boundary_walks_through_0_998_only \
+            tests/test_ui_radial_menu_wiring.py::test_a_right_click_on_the_gl_widget_becomes_a_signal \
+            tests/test_ui_radial_menu_wiring.py::test_qts_own_context_menu_event_is_swallowed \
+            2>&1 | tee "$log"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m tests.test_hardware_full_serial_display --check-log "$log"
+
+      - name: Latex tier
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -v --tb=short -rfEs \
+            -m latex \
+            -p no:xdist -p no:cacheprovider
+
+      - name: Timing tier (serial)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -v --tb=short -rfEs \
+            -m timing \
+            -p no:xdist -p no:cacheprovider
+
+      - name: Real-display focus
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 40
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: xcb
+          COLUMNS: '400'
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          if [[ -z "${DISPLAY-}" ]]; then
+            echo "::error::real-display focus needs the session DISPLAY (laptop :1); it was empty"
+            exit 1
+          fi
+          files_out="$(mktemp)"
+          "$RUNNER_TEMP/kf-venv/bin/python" -c 'from tests.real_display_focus import focus_test_ids; print("\n".join(focus_test_ids()))' > "$files_out"
+          mapfile -t ids < "$files_out"
+          rm -f "$files_out"
+          cleaned=()
+          for path in "${ids[@]+"${ids[@]}"}"; do
+            if [[ -n "$path" ]]; then
+              cleaned+=("$path")
+            fi
+          done
+          if [[ ${#cleaned[@]} -eq 0 ]]; then
+            echo "focus_test_ids() is empty; refusing to let pytest collect tests/."
+            exit 1
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest -p no:xdist -v --tb=short -rfEs \
+            -p no:cacheprovider -- "${cleaned[@]}"
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv"
+
+  # ── Pull requests: StudyMesh + MOOSE (kf-fem) ─────────────
+  fem:
+    name: fem (StudyMesh + MOOSE)
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    # kf-fem = MOOSE+gmsh installed. cpu-1 only (2026-11-01).
+    # tests/test_runner_labels.py pins who matches.
+    runs-on: [self-hosted, linux, kf-fem]
+    timeout-minutes: 30
+    env:
+      PYTHONNOUSERSITE: '1'
+      KENFORMA_FEM_HW: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check FEM diff
+        id: fem_scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "pull_request" || -z "${BASE_SHA:-}" ]]; then
+            echo "run_fem=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+          fi
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "run_fem=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mapfile -t changed < <(git diff --name-only --no-renames "$BASE_SHA" HEAD)
+          run_fem="false"
+          for f in "${changed[@]}"; do
+            case "$f" in
+              kenforma/fem/*|tests/test_fem*|ci/preflight_fem.sh|setup.py|.github/workflows/hardware.yml)
+                run_fem="true"
+                ;;
+            esac
+          done
+          echo "run_fem=$run_fem" >> "$GITHUB_OUTPUT"
+          if [[ "$run_fem" != "true" ]]; then
+            echo "::notice::No FEM paths changed; skipping StudyMesh/MOOSE on this PR."
+          fi
+
+      - name: Runner kind
+        id: kind
+        if: ${{ steps.fem_scope.outputs.run_fem == 'true' }}
+        shell: bash
+        run: bash ci/runner_kind.sh
+
+      - name: Preflight MOOSE and gmsh
+        if: ${{ steps.fem_scope.outputs.run_fem == 'true' }}
+        shell: bash
+        run: bash ci/preflight_fem.sh
+
+      - name: Preflight conda
+        if: ${{ steps.fem_scope.outputs.run_fem == 'true' }}
+        shell: bash
+        run: bash ci/preflight_conda.sh
+
+      - name: Install kenforma and the test tools
+        id: install
+        if: ${{ steps.fem_scope.outputs.run_fem == 'true' }}
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,fem]'
+
+      - name: Check pythonocc-core version
+        if: ${{ !cancelled() && steps.fem_scope.outputs.run_fem == 'true' && steps.install.outcome == 'success' }}
+        shell: bash
+        run: bash ci/check_occ_version.sh fail
+
+      - name: FEM StudyMesh and MOOSE
+        if: ${{ !cancelled() && steps.fem_scope.outputs.run_fem == 'true' && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          KENFORMA_FEM_HW: '1'
+        run: |
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          : "${MOOSE_DIR:=$HOME/projects/moose}"
+          export MOOSE_DIR
+          echo "MOOSE_DIR=$MOOSE_DIR"
+          if ! "$RUNNER_TEMP/kf-venv/bin/python" -c 'import gmsh; print("gmsh", getattr(gmsh, "GMSH_API_VERSION", "ok"))'; then
+            echo "::error::gmsh is not installed. Install extras_require.fem (gmsh). The hw FEM lane fails, it does not skip."
+            exit 1
+          fi
+          if [[ -z "${KENFORMA_MOOSE_EXE:-}" ]]; then
+            export KENFORMA_MOOSE_EXE="$MOOSE_DIR/modules/solid_mechanics/solid_mechanics-opt"
+          fi
+          if [[ ! -x "$KENFORMA_MOOSE_EXE" ]] && ! command -v "$KENFORMA_MOOSE_EXE" >/dev/null 2>&1; then
+            echo "::error::MOOSE is not installed. Expected $KENFORMA_MOOSE_EXE (MOOSE_DIR defaults to \$HOME/projects/moose). The hw FEM lane fails, it does not skip."
+            exit 1
+          fi
+          echo "MOOSE $KENFORMA_MOOSE_EXE"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest \
+            tests/test_fem_study_mesh.py::test_study_mesh_sidesets_and_quality_on_a_box \
+            tests/test_fem_study_mesh.py::test_lifting_eye_aliases_map_to_nonempty_sidesets \
+            tests/test_fem_linear_static.py::test_lifting_eye_deck_consumes_studymesh_sidesets \
+            tests/test_fem_linear_static.py::test_hw_runner_moose_solve_lifting_eye \
+            tests/test_fem_study_mesh.py::test_squashed_linear_tet_is_refused_despite_good_sj \
+            tests/test_fem_study_mesh.py::test_folded_tet10_midedge_is_refused_despite_good_corners \
+            tests/test_fem_study_mesh.py::test_missing_live_gmsh_quality_is_refused \
+            tests/test_fem_study_mesh.py::test_prefer_required_names_refuses_distinct_face_sets \
+            tests/test_fem_study_mesh.py::test_prefer_required_names_refuses_shared_face \
+            tests/test_fem_study_mesh.py::test_occ_area_tol_accepts_5e_5_and_refuses_2e_4 \
+            tests/test_fem_study_mesh.py::test_lifting_eye_live_minsicn_clears_the_floor \
+            tests/test_fem_study_mesh.py::test_root_fillet_selects_the_flange_top_footprint \
+            tests/test_fem_study_mesh.py::test_lifting_eye_fallback_index_names_equal_geometric_pick \
+            tests/test_fem_study_mesh.py::test_lifting_eye_empty_pick_with_occ_fails_loudly \
+            tests/test_fem_cantilever_verification.py::test_cantilever_timoshenko_10mm \
+            tests/test_fem_cantilever_verification.py::test_cantilever_timoshenko_5mm \
+            tests/test_fem_cantilever_verification.py::test_cantilever_mesh_converges \
+            -v -rA --tb=short -p no:cacheprovider -p no:pytest-qt -m occ
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv"
+
+  # ── Manual: quarantined flakes, report only ─────────────────────────
+  # Manual-only per Andrew 2026-11-21: workflow_dispatch when a laptop
+  # proof is truly needed. docs/ci-quarantine.md.
+  # KENFORMA_QUARANTINE_REPORT=1 turns off the non-strict xfail so the
+  # log is the real pass/fail. continue-on-error on the job: a red
+  # flake does not fail the workflow or block full.
+  quarantine:
+    name: quarantine (dispatch report, non-blocking)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, gpu]
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      PYTHONNOUSERSITE: '1'
+      KENFORMA_QUARANTINE_REPORT: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Runner kind
+        id: kind
+        shell: bash
+        run: bash ci/runner_kind.sh laptop
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' 'ruff==0.15.8' -c ci/constraints-qt.txt
+
+      - name: Record Qt and PyOpenGL versions
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          echo "nproc: $(nproc)"
+          echo "free -g:"; free -g
+          echo "df -h \$GITHUB_WORKSPACE:"; df -h "$GITHUB_WORKSPACE"
+          echo "lscpu:"; lscpu | grep -E 'Model name|Thread|Core|MHz'
+          echo "lsblk:"; lsblk -d -o NAME,ROTA,SIZE,MODEL
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/record_qt_pins.py ci/constraints-qt.txt
+
+      - name: Quarantine report
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          KENFORMA_QUARANTINE_REPORT: '1'
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          echo "### Quarantine report" >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -v -rfE --tb=short \
+            -m quarantine \
+            -p no:cacheprovider
+          rc=$?
+          echo "pytest exit ${rc}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::notice::quarantine report is advisory (docs/ci-quarantine.md); exit ${rc} does not fail the workflow."
+          exit "$rc"
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv"

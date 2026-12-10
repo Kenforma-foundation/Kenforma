@@ -1,0 +1,14 @@
+# The PR tier's fixed smoke set: run on every PR head, whatever changed.
+# <area> <test file>. Every file carries the occ marker and runs on the
+# gate's Qt-less 8.0.1.2 env; tests/test_pr_tier.py pins this exact list,
+# the five areas, and that each file has a test that passes there
+# (the tier's summary fails a smoke file with no passed test, so a
+# smoke file cannot quietly skip). Measured on gate run 36475385295:
+# about 14 s of test time in total at -n 4.
+file-open tests/test_runner_drawing.py
+file-open tests/test_step_import_s1.py
+sketch tests/test_sketch_to_face_loops.py
+extrude tests/test_symmetric_extrude_occ.py
+drawing-export tests/test_drawing_backend_dxf.py
+render tests/test_viewport_step_parity_loops.py
+render tests/test_render_sheets_script.py

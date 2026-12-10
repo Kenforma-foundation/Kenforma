@@ -1,0 +1,111 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           sae_manifold.kenforma
+# Description:    Aluminum manifold block with three SAE J1926-1
+#                 hydraulic ports — one SAE-08 inlet on the +Z face,
+#                 two SAE-04 outlets on the +X face. Demonstrates
+#                 Part.sae_port() with full port geometry: counterbore
+#                 + threaded section + tap-drill bore, all per the
+#                 SAE J1926 reference table. Also the first shipped
+#                 example carrying a whole-face fillet (Phase K1).
+#
+#                 The o-ring belongs to the FITTING — not the port.
+#                 The seal happens at the flat bottom of the
+#                 counterbore where the fitting's o-ring face seats.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Block dimensions ──────────────────────────────────────────────
+WIDTH  = 3.00 * inch
+DEPTH  = 2.00 * inch
+HEIGHT = 1.50 * inch
+ZERO   = 0 * inch
+
+part = Part(
+    name      = 'sae_manifold',
+    units     = units,
+    material  = Material.aluminum(),
+    registry  = reg,
+    color_hue = 200.0,
+)
+
+# ── Step 1: solid block ───────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def block_outline(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, DEPTH),
+        (ZERO,  DEPTH),
+    ], name='outline')
+    return sk
+
+Block = part.extrude(block_outline, depth=HEIGHT, name='Block')
+
+# ── Step 2: SAE-08 inlet port on +Z face ──────────────────────────
+# 3/4-16 UNF thread, Ø 0.875" counterbore, Ø 0.391" tap drill.
+# Center of the block in X-Y, port enters from the top face.
+top_face = part.offset_plane(part.XY_plane, offset=HEIGHT)
+
+part.sae_port(
+    plane  = top_face,
+    center = (1.5, 1.0) * inch,   # block center
+    spec   = 'SAE-08',
+    name   = 'InletPort',
+)
+
+# ── Step 3: SAE-04 outlet ports on +X face ────────────────────────
+# Two 7/16-20 UNF ports, side by side, on the +X face of the block.
+# Sketch plane is YZ_plane offset to x = WIDTH; ports sit at two
+# different (Y, Z) coordinates on that face.
+#
+# NOTE: v1 of sae_port only supports XY-plane / offset XY-plane
+# entries. The two -X face ports below would need YZ_plane support
+# to model correctly; for now they appear as a TODO comment.
+#
+# TODO when sae_port gains YZ-plane support:
+#   right_face = part.offset_plane(part.YZ_plane, offset=WIDTH)
+#   part.sae_port(plane=right_face, center=(0.5, 0.75),
+#                 spec='SAE-04', name='OutletA')
+#   part.sae_port(plane=right_face, center=(1.5, 0.75),
+#                 spec='SAE-04', name='OutletB')
+
+
+# ── Step 4: break the mounting-face edges (Phase K1) ──────────────
+# The first shipped example to carry a rounding, so a drawing can
+# finally hang a radius callout on a real part rather than on a test
+# fixture (`tests/test_drawing_radial_on_fillet.py` says as much).
+#
+# R1/8 all round the bottom face — the face this block bolts down on.
+# A radius there is what stops a burr from holding the block off its
+# mounting surface, which is why it is the edge a machinist breaks
+# first.
+#
+# **The bottom face and not the top**, and the reason is worth
+# recording. Whole-face rounding takes every edge of the named face.
+# `Block.top` has five: the four outline edges *and the SAE-08 inlet
+# port's rim*. OCC rounds the rim into a torus, and the `side_<i>`
+# naming scheme has no name for it — so filleting the top would build
+# five rounding faces and name four, the same naming-vs-building
+# disagreement closed in #302, #310 and #322. `Block.bottom` has no
+# port, so four are built and four are named.
+#
+# It sits last because `kenforma/build_order.py` requires it: a
+# feature after a rounding changes the solid the rounding was applied
+# to. The SDF viewport agrees since #345 — it finds the host by name
+# and refuses only when an intervening feature reaches the seam.
+EDGE_BREAK = 0.125 * inch   # R1/8
+
+EdgeBreak = part.fillet(
+    part.named_face('Block.bottom'),
+    radius = EDGE_BREAK,
+    name   = 'EdgeBreak',
+)

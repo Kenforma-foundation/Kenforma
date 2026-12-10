@@ -1,0 +1,37 @@
+# Custom self-hosted runner labels, so actionlint does not flag them.
+# gpu: the laptop runner aduggleby only (hardware.yml quarantine asks
+#   for it). The cloud GPU runners kf-runner-gpu-1 and kf-runner-gpu2
+#   must never carry it.
+# kf-hw-full: hardware.yml full. On kf-runner-gpu-1 (T4) only. Never
+#   on aduggleby or gpu2 (gpu2 also carries t4).
+# kf-laptop: hardware.yml laptop-display. aduggleby only.
+# kf-hw-quick: the cloud pool (cpu-1, gate-3, gate-4, cpu-2, l4-1,
+#   gpu2, gpu-1, quick-5). hardware.yml quick asks for it. Not on
+#   the laptop aduggleby.
+# kf-fem: MOOSE+gmsh installed. hardware.yml fem asks for it. On
+#   kf-runner-cpu-1 (2026-11-01). T4 may gain it after MOOSE (operator
+#   action). Not on the laptop, l4-1, gpu2, quick-5, cpu-2 or gate-3/gate-4.
+# cpu: kf-runner-cpu-2 and the laptop's second runner
+# aduggleby-cpu-2 (ci.yml asks for [self-hosted, linux, cpu]).
+# l4 / gpu-cloud: kf-runner-l4-1 only (GCP L4). No workflow asks for
+#   them; they ride along with kf-hw-quick. Never `gpu`.
+# kf-occ-gate: kf-runner-gpu2, kf-runner-cpu-1, kf-runner-gate-3 and
+#   kf-runner-gate-4 only (the OCC jobs of pr-tier.yml, checkpoint.yml and
+#   release.yml ask for it; Andrew applies it on the runner).
+#   render-benchmark.yml and render-examples.yml also ask for it, with
+#   t4, so only gpu2 matches. No hardware.yml or ci.yml job may.
+# t4: kf-runner-gpu-1 and kf-runner-gpu2. Combined with kf-occ-gate
+#   it is gpu2-only (render-benchmark.yml, render-examples.yml).
+# The runner table is tests/test_runner_labels.py RUNNERS.
+self-hosted-runner:
+  labels:
+    - gpu
+    - kf-hw-full
+    - kf-laptop
+    - kf-hw-quick
+    - kf-fem
+    - cpu
+    - kf-occ-gate
+    - t4
+    - l4
+    - gpu-cloud

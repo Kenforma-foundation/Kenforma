@@ -1,0 +1,7 @@
+# CHANGES pass-02
+
+Added tags: TI-1002
+Status changes:
+- FI-1001: PROPOSED -> RETIRED
+Changelog append:
+- 003 (2026-11-27): Retired FI-1001 (number never reused for prefix FI) and added TI-1002 on the exchanger inlet.

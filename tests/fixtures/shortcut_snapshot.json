@@ -1,0 +1,98 @@
+[
+  [
+    "Ctrl+N",
+    "New"
+  ],
+  [
+    "Ctrl+O",
+    "Open"
+  ],
+  [
+    "Ctrl+W",
+    "Close"
+  ],
+  [
+    "Ctrl+S",
+    "Save"
+  ],
+  [
+    "Ctrl+Shift+S",
+    "Save As"
+  ],
+  [
+    "Ctrl+Q",
+    "Exit"
+  ],
+  [
+    "Ctrl+K",
+    "Command palette"
+  ],
+  [
+    "Ctrl+Shift+G",
+    "Commit\u2026"
+  ],
+  [
+    "F5",
+    "Run"
+  ],
+  [
+    "F6",
+    "Run with Solve"
+  ],
+  [
+    "Ctrl+\\",
+    "Toggle Viewport"
+  ],
+  [
+    "Ctrl+E",
+    "Show Code Editor"
+  ],
+  [
+    "Ctrl+Shift+8",
+    "Normal To"
+  ],
+  [
+    "Ctrl+M",
+    "Mate Two Faces"
+  ],
+  [
+    "Ctrl+Shift+F",
+    "Named Faces"
+  ],
+  [
+    "Ctrl+Shift+E",
+    "Feature DAG"
+  ],
+  [
+    "Ctrl+Shift+J",
+    "JARVIS"
+  ],
+  [
+    "Ctrl+Shift+I",
+    "Interference"
+  ],
+  [
+    "Ctrl+Shift+T",
+    "PMI"
+  ],
+  [
+    "Ctrl+Shift+3",
+    "Presentation PMI"
+  ],
+  [
+    "Ctrl+Shift+4",
+    "Mate distances"
+  ],
+  [
+    "Ctrl+Shift+H",
+    "Hole Wizard"
+  ],
+  [
+    "Ctrl+Shift+D",
+    "Suggest dimensions\u2026"
+  ],
+  [
+    "Ctrl+?",
+    "Keyboard Shortcuts"
+  ]
+]

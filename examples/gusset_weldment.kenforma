@@ -1,0 +1,149 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           gusset_weldment.kenforma
+# Author:         Kenforma
+# Description:    Gusseted corner weldment — base plate, upright
+#                 web, one gusset. Three welded joints: one groove
+#                 weld at the corner, two fillet welds at the
+#                 gusset. Built for the weldment drawing sheet.
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+#
+# WHY THIS PART EXISTS
+# --------------------
+# `WeldSymbol` shipped in D5.9 and no shipped drawing carried one, so
+# its coverage lived only in the test module. A weld symbol needs a
+# welded part to point at; this is the smallest one that exercises
+# both symbol families the drawings seat needs — a groove weld and a
+# fillet weld — without any geometry that is interesting for its own
+# sake.
+#
+# THE JOINTS, AND WHAT EACH WELD ATTACHES TO
+# ------------------------------------------
+# Three separate extrudes fuse into one solid, which is what a
+# weldment is: pieces that were separate until someone welded them.
+# The joints are where those pieces meet.
+#
+#   1. GROOVE WELD — corner joint, web to base plate.
+#      The base plate's end face and the web's inboard face are
+#      coincident on the plane x = 0, over the plate's thickness
+#      only — the web carries on up past it. That coincident patch
+#      fuses into an interior face and cannot be pointed at, so the
+#      seam to draw is the line where `WebInner` meets `BaseTop`,
+#      and the leader anchors on either.
+#
+#   2, 3. FILLET WELDS — gusset to base plate and web, one per side.
+#      `GussetNear` (-Y) and `GussetFar` (+Y) are the gusset's two
+#      large faces. Each has a root running along the base plate's
+#      top and up the web's face; that L-shaped root is the fillet.
+#
+# Named rather than left to the propagator's `side_N` indices on
+# purpose. `side_N` is ordered by geometry, so re-authoring the
+# profile renumbers it and silently moves every leader anchored to
+# it — which is the whole reason the alias system exists.
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+ZERO       = 0.0 * inch
+
+BASE_LEN   = 6.0 * inch     # base plate, along X
+BASE_WID   = 4.0 * inch     # base plate, along Y
+BASE_THK   = 0.5 * inch     # base plate thickness
+
+WEB_HGT    = 5.0 * inch     # upright web height, along Z
+WEB_THK    = 0.5 * inch     # upright web thickness, along X
+
+GUSSET_RUN  = 2.5 * inch    # gusset reach along the base plate
+GUSSET_RISE = 3.0 * inch    # gusset reach up the web
+GUSSET_THK  = 0.375 * inch  # gusset plate thickness, along Y
+
+# The gusset stands on the weldment's centreline.
+GUSSET_Y0  = (BASE_WID - GUSSET_THK) / 2.0
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name     = 'gusset_weldment',
+    units    = units,
+    material = Material.steel(),
+    registry = reg,
+    color_hue = 28.0,
+    part_number = 'KF-WLD-0001',
+    description = 'WELDMENT, GUSSETED CORNER, A36',
+)
+
+# ── Piece 1: base plate ────────────────────────────────────
+# Occupies x 0..6, y 0..4, z 0..0.5.
+@part.sketch(part.XY_plane)
+def base_profile(sk):
+    sk.polyline([
+        (ZERO,     ZERO),
+        (BASE_LEN, ZERO),
+        (BASE_LEN, BASE_WID),
+        (ZERO,     BASE_WID),
+    ], name='base_outline')
+    return sk
+
+Base = part.extrude(base_profile, depth=BASE_THK, name='Base')
+
+# ── Piece 2: upright web ───────────────────────────────────
+# Occupies x -0.5..0, y 0..4, z 0..5. Its +X face is coincident
+# with the base plate's -X end face over z 0..0.5 — that shared
+# plane is the corner joint the groove weld closes.
+@part.sketch(part.XZ_plane)
+def web_profile(sk):
+    sk.polyline([
+        (-WEB_THK, ZERO),
+        (ZERO,     ZERO),
+        (ZERO,     WEB_HGT),
+        (-WEB_THK, WEB_HGT),
+    ], name='web_outline')
+    return sk
+
+Web = part.extrude(web_profile, depth=BASE_WID, name='Web')
+
+# ── Piece 3: gusset ────────────────────────────────────────
+# A right triangle in the inside corner: along the base plate's top
+# for GUSSET_RUN, up the web's face for GUSSET_RISE. Sketched on an
+# XZ plane offset to the centreline so the gusset is centred across
+# the width rather than sitting against one edge.
+gusset_plane = part.offset_plane(part.XZ_plane, offset=GUSSET_Y0)
+
+@part.sketch(gusset_plane)
+def gusset_profile(sk):
+    sk.polyline([
+        (ZERO,       BASE_THK),
+        (GUSSET_RUN, BASE_THK),
+        (ZERO,       BASE_THK + GUSSET_RISE),
+    ], name='gusset_outline')
+    return sk
+
+Gusset = part.extrude(gusset_profile, depth=GUSSET_THK, name='Gusset')
+
+# ── Weld-joint face names ──────────────────────────────────
+# The handles the weld symbols anchor to. See the header for which
+# weld goes with which name.
+# Every one of these was measured rather than guessed — `side_N` is
+# ordered by geometry, not by the order the profile was written, and
+# the first draft of this file had `Web.side_0` down as the web's -X
+# flank when it is in fact the underside. A weld symbol anchored to
+# that would have pointed at the wrong face on a real drawing.
+part.rename_face('Web.side_1',    'WebInner')     # +X at x=0; meets the base plate's end
+part.rename_face('Web.side_3',    'WebOuter')     # -X at x=-0.5; the exposed back
+part.rename_face('Base.top',      'BaseTop')      # fillet roots run along this
+part.rename_face('Gusset.bottom', 'GussetNear')   # -Y face of the gusset
+part.rename_face('Gusset.top',    'GussetFar')    # +Y face of the gusset
+
+# ── Datum reference frame ──────────────────────────────────
+# A is the face the weldment is set down on and measured from; the
+# two flanks follow. Declared on the part so two drawings of this
+# weldment cannot disagree about them, the same rule bracket.kenforma
+# follows (docs/phase-d5-gdt-design.md D5-3).
+part.named_face('Base.bottom').as_datum('A')
+part.named_face('WebOuter').as_datum('B')
+part.named_face('Base.side_0').as_datum('C')

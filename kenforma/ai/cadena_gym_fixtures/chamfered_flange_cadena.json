@@ -1,0 +1,149 @@
+{
+  "id": "chamfered_flange_cadena",
+  "task": "60 mm diameter circular flange with a 2 mm top chamfer and 6-bolt circular pattern.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "disc_sk",
+        "kind": "circle",
+        "name": "disc",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 30
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "disc_sk",
+        "depth": 10,
+        "name": "Flange",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "BadFace.top",
+        "distance": 2,
+        "name": "TopChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "Flange.top",
+        "distance": 2,
+        "name": "TopChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "bolt_sk",
+        "kind": "circle",
+        "name": "bolt",
+        "unit": "mm",
+        "cx": 22,
+        "cy": 0,
+        "radius": 3
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "bolt_sk",
+        "depth": 10,
+        "name": "BoltHole",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "pattern_circular",
+      "arguments": {
+        "feature": "BoltHole",
+        "count": 6,
+        "axis": "Z",
+        "name": "BoltCircle"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "chamfer",
+      "cut_extrude",
+      "pattern_circular"
+    ],
+    "feature_names": [
+      "disc_sk",
+      "Flange",
+      "TopChamfer",
+      "bolt_sk",
+      "BoltHole",
+      "BoltCircle"
+    ],
+    "min_n_features": 6,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Flange.top",
+      "BoltHole.wall"
+    ]
+  }
+}

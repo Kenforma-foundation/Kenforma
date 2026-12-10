@@ -1,0 +1,29 @@
+# gitleaks allowlist — QA seat (docs/team-plan.md §2, seat Q)
+#
+# One entry, and it should stay the only one. Format is
+# <commit>:<file>:<rule>:<line>, produced by gitleaks itself; the
+# fingerprint is a pointer into git history, not the secret.
+#
+# c7ad8bc, 2026-05-02: HANDOFF.md shipped a GitHub personal access token
+# inside an example `git push` URL. (An earlier version of this file named
+# d4617bc: that was the boundary commit of a shallow clone, not the commit
+# that introduced the line. Sandbox clones are shallow; anything that
+# depends on history must `git fetch --unshallow` first.) Recorded as risk 4 in
+# docs/team-plan.md §1. Andrew revoked every GitHub token on 2026-09-06
+# and the section was rewritten, so the string in that old commit is
+# dead. It is still reachable in history, which is why the CI job — which
+# scans the full history on every PR so nothing new slips in — needs this
+# entry to be green.
+#
+# Removing the string from history means a rewrite of main and a
+# force-push that invalidates every existing clone. That is Andrew's call
+# to make, not CI's; until he makes it, this line is the record.
+c7ad8bc1f51df5a51ec2c5151730de307a71f76f:HANDOFF.md:github-pat:36
+#
+# 1748af20, 2026-10-02: #3082's nested-controller pin used the test
+# string parent-live-37047806579 as a KENFORMA_GPU_EDGE_RUN key.
+# generic-api-key flagged that literal (not a credential). Do not
+# rewrite 1748af20; this fingerprint is the record.
+1748af2025f7ec02c081dc744b2ed3888b041075:tests/test_gpu_edge_numbering_guard.py:generic-api-key:119
+# #3838: SYNTH_KEY is a synthetic command identifier in loader tests, not a credential.
+08ac17823548013498af71f6df88122a5a4a19a7:tests/test_ui_product_command_loader.py:generic-api-key:60

@@ -1,0 +1,20 @@
+pattern: '^(?P<prefix>[A-Z]+)-(?P<number>\d{4})$'
+loop_digits: 4
+description: >
+  Prefix by function, then a hyphen and a four-digit loop number.
+  Retired tags keep their prefix+number; that pair is never reused.
+prefixes:
+  OS: off-sheet connector
+  TK: tank
+  P: pump
+  V: isolation or block valve
+  FE: flow element
+  FI: flow indicator
+  FT: flow transmitter
+  HX: heat exchanger
+  TE: temperature element
+  TT: temperature transmitter
+  TSHH: temperature switch high-high
+  TI: temperature indicator
+  PSV: pressure safety valve
+  VENT: vent

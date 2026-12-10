@@ -1,0 +1,28 @@
+# Classification: UNCONTROLLED
+"""20 mm cube used by the AssemblyView title-block sheet fixture."""
+
+from kenforma.color import ColorRegistry
+from kenforma.part import Material, Part
+from kenforma.units import UnitSystem, mm
+
+side = 20.0 * mm
+zero = 0.0 * mm
+
+part = Part(
+    name='pad',
+    units=UnitSystem('mm', 'degree'),
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+)
+
+
+@part.sketch(part.XY_plane)
+def outline(sk):
+    sk.polyline(
+        [(zero, zero), (side, zero), (side, side), (zero, side)],
+        name='outline',
+    )
+    return sk
+
+
+part.extrude(outline, depth=side, name='Pad')

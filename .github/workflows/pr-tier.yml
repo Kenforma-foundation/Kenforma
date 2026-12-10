@@ -1,0 +1,614 @@
+# Kenforma PR tier: the OCC part of the merge requirement
+# =======================================================
+# Owned by the QA seat. Andrew's three-tier test plan (2026-09-27 12:10),
+# approved for 8.0.1.2 only (Lead 2, 2026-09-28 20:52 CT). It replaces the
+# per-PR occ gate (its label trigger is gone). Tiers: this one on every ready
+# PR head; checkpoint.yml on main (full -m occ and the quick suite, every
+# CHECKPOINT_EVERY_MERGES merges and nightly); release.yml before a tag.
+# docs/self-hosted-runner.md section 0.1.
+#
+# Head side: the PR head merged onto the pinned main sha with
+# ci/occ-gate/merge.sh (#2794's deterministic merge; never the raw head,
+# never refs/pull/N/merge, which GitHub rebuilds asynchronously). The
+# select job tries that merge on cpu first: a conflict is NOT RUN (red
+# pr-tier check run, sticky comment) and never holds a gate runner. The
+# occ job rebuilds it and refuses (INFRA) unless sha and tree match.
+#
+# What runs: `-m occ` on pythonocc-core 8.0.1.2 over the test files
+# ci/affected.py selects from that merge's diff against main: the affected
+# tests, their import neighbours (PR_TIER_NEIGHBOUR_HOPS in
+# ci/tiers.conf) and the fixed smoke set (ci/pr_tier_smoke.txt). No full
+# run on the final head; the checkpoint catches what the selection
+# misses and names the mapping edge to add (ci/affected_map.txt).
+# Merge needs ci, hardware quick and this tier on the head, each named in
+# the PR body's CI table (ci/check_pr_body_ci.py).
+#
+# Baseline: only files that fail on the head are run again on main
+# (run.sh recheck). A failure there too is shared, not the PR's; a clean
+# head runs nothing on main. A smoke file with no passed test fails.
+# A test failure is never rerun to green, skipped or quarantined, except
+# rule 3 (Andrew, 2026-10-02): a flaky test failing on main is quarantined
+# the same day with a marker and a ticket. A lost
+# runner or a shutdown cancellation is INFRA, and one rerun is allowed.
+# The occ job's last step is red on a FAIL or INFRA verdict (TIMEOUT and
+# teardown hang included) or no summary, as #2817 does for the occ gate.
+#
+# No-OCC shard (job noocc, cpu, Python-only venv, no pythonocc): exactly
+# ci/no_occ_tests.txt, the tests that skip wherever OCC is installed;
+# each must pass (ci/no_occ_shard.py). The same job also runs the fixed
+# no-OCC pins tests/test_no_occ_shard.py and tests/test_pr_tier.py on
+# the merge (a stale list is red there). No affected_map rule. A red
+# shard or pin makes pr-tier red.
+#
+# Runners: select, noocc and report on [self-hosted, linux, cpu]; the occ tests on
+# [self-hosted, linux, kf-occ-gate] (kf-runner-gpu2, kf-runner-cpu-1, kf-runner-gate-3, kf-runner-gate-4),
+# one job each at a time; `bash gatetools/ci/runner_kind.sh occ-gate`
+# fails on any other runner. A push to the PR cancels the run on the old
+# head (one group per PR). A PR opened before this workflow reached main
+# gets a run on its next push, or by workflow_dispatch with its number.
+# Helpers: ci/affected.py, ci/occ-gate/merge.sh, ci/occ-gate/prep.sh,
+# ci/occ-gate/run.sh, ci/occ_gate.py, ci/no_occ_shard.py.
+# Pins: tests/test_pr_tier.py, tests/test_occ_gate_workflow.py,
+# tests/test_no_occ_shard.py.
+
+name: pr-tier
+
+on:
+  # The same allowlist as hardware.yml (a docs-only PR runs no tests),
+  # with this workflow in place of hardware.yml.
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - 'kenforma/**'
+      - 'tests/**'
+      - 'examples/**'
+      - 'drawings/**'
+      - 'scripts/**'
+      - 'skills/**'
+      - 'setup.py'
+      - 'pytest.ini'
+      - 'ruff.toml'
+      - 'kenforma.toml'
+      - 'ci/**'
+      - '.github/workflows/pr-tier.yml'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        required: true
+        type: string
+      workers:
+        description: pytest -n (OCC_GATE_WORKERS)
+        required: false
+        default: '8'
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  PYTHONNOUSERSITE: '1'
+  OCC_GATE_WORKERS: ${{ inputs.workers || '8' }}
+
+jobs:
+
+  select:
+    name: select (merge onto main, affected, neighbours, smoke)
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 10  # includes the blobless clone and the trial merge
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ready: ${{ steps.pick.outputs.ready }}
+      pr: ${{ steps.pin.outputs.pr }}
+      head: ${{ steps.pin.outputs.head }}
+      base: ${{ steps.pin.outputs.base }}
+      merged: ${{ steps.merge.outputs.merged }}
+      tree: ${{ steps.merge.outputs.tree }}
+      merge_ok: ${{ steps.merge.outputs.ok }}
+      why: ${{ steps.merge.outputs.why }}
+      files: ${{ steps.merge.outputs.files }}
+      targets: ${{ steps.pick.outputs.targets }}
+    steps:
+      # The head as the event (or the PR, on dispatch) names it, and
+      # main's tip now. Both sides share that one main sha.
+      - name: Pin the head and main
+        id: pin
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr || github.event.pull_request.number }}
+        with:
+          script: |
+            const repo = context.repo;
+            const number = parseInt(process.env.PR_NUMBER, 10);
+            const {data: pr} = await github.rest.pulls.get({...repo, pull_number: number});
+            const head = context.eventName === 'pull_request' ? context.payload.pull_request.head.sha : pr.head.sha;
+            const {data: main} = await github.rest.repos.getBranch({...repo, branch: pr.base.ref});
+            core.setOutput('pr', String(number));
+            core.setOutput('head', head);
+            core.setOutput('base', main.commit.sha);
+            core.info(`PR #${number} head ${head} main ${main.commit.sha}`);
+
+      - name: Check out the gate tools
+        uses: actions/checkout@v5
+        with:
+          path: gatetools
+          sparse-checkout: ci
+
+      - name: Check out the pinned main for the merge
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.pin.outputs.base }}
+          path: tree
+          fetch-depth: 0
+          filter: blob:none
+
+      # The head side is the head merged onto the pinned main
+      # (ci/occ-gate/merge.sh). Tried here, on cpu, so a conflict never
+      # holds a gate runner: exit 2 is NOT RUN, anything else INFRA.
+      - name: Merge the head onto main (a conflict is NOT RUN)
+        id: merge
+        shell: bash
+        env:
+          BASE_SHA: ${{ steps.pin.outputs.base }}
+          HEAD_SHA: ${{ steps.pin.outputs.head }}
+        run: |
+          set -uo pipefail
+          rc=0; out=$(bash gatetools/ci/occ-gate/merge.sh tree "$BASE_SHA" "$HEAD_SHA") || rc=$?
+          echo "$out"
+          case $rc in
+            0) echo "$out" | grep -E '^(merged|tree)=' >> "$GITHUB_OUTPUT"
+               echo "ok=true" >> "$GITHUB_OUTPUT" ;;
+            2) { echo "ok=false"; echo "why=conflict"
+                 echo "files=$(echo "$out" | sed -n 's/^conflict=//p' | tr '\n' ' ')"; } >> "$GITHUB_OUTPUT" ;;
+            *) { echo "ok=false"; echo "why=infra"; } >> "$GITHUB_OUTPUT"
+               echo "::error::merge of the head onto main failed (exit $rc)"; exit 1 ;;
+          esac
+
+      # The pinned CPython ci.yml uses: a cpu runner's system python3 is
+      # not relied on.
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted' && steps.merge.outputs.ok == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        if: steps.merge.outputs.ok == 'true'
+        shell: bash
+        run: bash gatetools/ci/fetch_python.sh
+
+      # ./tree is now the merge: first parent main, second parent the
+      # head. Its diff against the first parent is exactly what the PR
+      # changes on today's main.
+      - name: Select the test files
+        id: pick
+        if: steps.merge.outputs.ok == 'true'
+        shell: bash
+        env:
+          PY: ${{ steps.python.outputs.python-path }}
+          BASE_SHA: ${{ steps.pin.outputs.base }}
+          PR_NUMBER: ${{ steps.pin.outputs.pr }}
+          HEAD_SHA: ${{ steps.pin.outputs.head }}
+        run: |
+          set -euo pipefail
+          cd tree
+          [[ "$(git rev-parse HEAD^1)" == "$BASE_SHA" ]] || { echo "::error::the merge's first parent is not main $BASE_SHA"; exit 1; }
+          "$PY" ci/occ_gate.py check-workers "$OCC_GATE_WORKERS"
+          targets=$("$PY" ci/affected.py --base "$BASE_SHA" --head HEAD \
+            --json "$RUNNER_TEMP/selection.json" --markdown "$RUNNER_TEMP/selection.md")
+          [[ -n "$targets" ]] || { echo "::error::empty selection; the smoke set alone is never empty"; exit 1; }
+          "$PY" - "$RUNNER_TEMP/selection.json" <<'PY'
+          import json, sys
+          sel = json.load(open(sys.argv[1], encoding='utf-8'))
+          if sel.get('capped_from_hops') is not None:
+              print(
+                  f"::notice::PR-tier OCC hops={sel['capped_from_hops']} fanned out to "
+                  f"{sel['uncapped_occ_count']} files (> PR_TIER_OCC_CAP={sel['occ_cap']}); "
+                  f"fell back to hops=0 direct importers + smoke ({len(sel['targets'])} files). "
+                  "checkpoint.yml (batch-of-5 + auto-bisect) covers the full OCC sweep."
+              )
+          PY
+          cat "$RUNNER_TEMP/selection.md" >> "$GITHUB_STEP_SUMMARY"
+          { echo "targets=$targets"; echo "ready=true"; } >> "$GITHUB_OUTPUT"
+          echo "PR #$PR_NUMBER head $HEAD_SHA merged onto main $BASE_SHA: $(wc -w <<< "$targets") files"
+
+      - name: Upload the selection
+        if: steps.pick.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-tier-selection-pr${{ steps.pin.outputs.pr }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/selection.*
+          retention-days: 30
+
+      - name: Remove job-local Python
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-python"
+
+  # The tests that only run WITHOUT pythonocc (ci/no_occ_tests.txt), on
+  # the same merge, plus the fixed no-OCC pins (list vs tree, this
+  # workflow). A Python-only venv on a cpu runner: no conda, no
+  # pythonocc, never a gate runner. Each listed test must pass.
+  noocc:
+    name: pr-tier no-OCC shard (Python-only venv, no pythonocc)
+    needs: select
+    if: needs.select.outputs.ready == 'true'
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: pr-tier-noocc-pr-${{ needs.select.outputs.pr }}
+      cancel-in-progress: true
+    env:
+      HEAD_SHA: ${{ needs.select.outputs.head }}
+      BASE_SHA: ${{ needs.select.outputs.base }}
+      MERGED_SHA: ${{ needs.select.outputs.merged }}
+      MERGED_TREE: ${{ needs.select.outputs.tree }}
+    steps:
+      - name: Check out the gate tools
+        uses: actions/checkout@v5
+        with:
+          path: gatetools
+          sparse-checkout: ci
+
+      - name: Check out the pinned main
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.select.outputs.base }}
+          path: tree
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Merge the head onto main (as the select job built it)
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0; out=$(bash gatetools/ci/occ-gate/merge.sh tree "$BASE_SHA" "$HEAD_SHA") || rc=$?
+          echo "$out"
+          [[ $rc -eq 0 ]] || { echo "::error::INFRA: merge failed (exit $rc) after a clean select merge"; exit 1; }
+          got=$(echo "$out" | sed -n 's/^merged=//p'); tree=$(echo "$out" | sed -n 's/^tree=//p')
+          [[ "$got" == "$MERGED_SHA" && "$tree" == "$MERGED_TREE" ]] \
+            || { echo "::error::INFRA: merge $got (tree $tree) is not the select job's $MERGED_SHA (tree $MERGED_TREE)"; exit 1; }
+
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash gatetools/ci/fetch_python.sh
+
+      - name: Python-only job venv (core deps and the dev extra; no pythonocc)
+        shell: bash
+        working-directory: tree
+        env:
+          KF_BOOTSTRAP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: bash ci/setup_job_venv.sh -e '.[dev]'
+
+      - name: Fixed no-OCC pins (list vs tree, this workflow)
+        shell: bash
+        working-directory: tree
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/pr-tier-noocc"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest \
+            tests/test_no_occ_shard.py tests/test_pr_tier.py \
+            tests/test_solver_hinge_as_drawn.py \
+            tests/test_hinge_corpus_parity.py \
+            -p no:cacheprovider -p no:pytest-qt -q --tb=short \
+            --junitxml="$RUNNER_TEMP/pr-tier-noocc/fixed.xml"
+
+      - name: No-OCC shard (every listed test must pass without OCC)
+        shell: bash
+        working-directory: tree
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/pr-tier-noocc"
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/no_occ_shard.py run --list ci/no_occ_tests.txt \
+            --junit "$RUNNER_TEMP/pr-tier-noocc/noocc.xml" 2>&1 | tee "$RUNNER_TEMP/pr-tier-noocc/noocc.log"
+
+      - name: Upload junit and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-tier-noocc-pr${{ needs.select.outputs.pr }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr-tier-noocc/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove job-local Python and venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/kf-python"
+
+  occ:
+    name: pr-tier occ (8.0.1.2 affected + neighbours + smoke)
+    needs: select
+    if: needs.select.outputs.ready == 'true'
+    runs-on: [self-hosted, linux, kf-occ-gate]
+    # Head side capped at 45, the recheck on main at 45, plus env prep
+    # and the teardown watchdog's grace.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    concurrency:
+      group: pr-tier-pr-${{ needs.select.outputs.pr }}
+      cancel-in-progress: true
+    env:
+      HEAD_SHA: ${{ needs.select.outputs.head }}
+      BASE_SHA: ${{ needs.select.outputs.base }}
+      MERGED_SHA: ${{ needs.select.outputs.merged }}
+      MERGED_TREE: ${{ needs.select.outputs.tree }}
+      TARGETS: ${{ needs.select.outputs.targets }}
+      PR_NUMBER: ${{ needs.select.outputs.pr }}
+    outputs:
+      status: ${{ steps.summary.outputs.status }}
+    steps:
+      - name: Check out the gate tools
+        uses: actions/checkout@v5
+        with:
+          path: gatetools
+          sparse-checkout: ci
+
+      - name: Runner kind (occ-gate runners only)
+        shell: bash
+        run: bash gatetools/ci/runner_kind.sh occ-gate
+
+      # ./head holds the head side: the pinned main, then the head merged
+      # onto it. Never the raw head, never refs/pull.
+      - name: Check out the pinned main for the head side
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.select.outputs.base }}
+          path: head
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Runner resources and the knob
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "OUT=$RUNNER_TEMP/occ-gate" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/occ-gate"
+          echo "runner: $RUNNER_NAME  nproc: $(nproc)"; free -g; df -h "$RUNNER_TEMP" 2>/dev/null || true
+          python3 gatetools/ci/occ_gate.py check-workers "$OCC_GATE_WORKERS"
+          echo "head $HEAD_SHA  base main $BASE_SHA  PR #$PR_NUMBER  -n $OCC_GATE_WORKERS"
+
+      - name: Merge the head onto main (the head side, as the select job built it)
+        shell: bash
+        run: |
+          set -uo pipefail
+          infra() { echo "$1" > "$OUT/infra.txt"; echo "::error::INFRA: $1"; exit 3; }
+          rc=0; out=$(bash gatetools/ci/occ-gate/merge.sh head "$BASE_SHA" "$HEAD_SHA") || rc=$?
+          echo "$out"
+          [[ $rc -eq 0 ]] || infra "merge of head onto main failed on the gate runner (exit $rc) after a clean select merge"
+          got=$(echo "$out" | sed -n 's/^merged=//p'); tree=$(echo "$out" | sed -n 's/^tree=//p')
+          [[ "$got" == "$MERGED_SHA" && "$tree" == "$MERGED_TREE" ]] \
+            || infra "merge $got (tree $tree) is not the select job's $MERGED_SHA (tree $MERGED_TREE)"
+          echo "head side: $MERGED_SHA = head $HEAD_SHA merged onto main $BASE_SHA"
+
+      - name: Locked env and job venv (8.0.1.2)
+        shell: bash
+        run: bash gatetools/ci/occ-gate/prep.sh head
+
+      - name: 8.0.1.2 selected -m occ set on the head merged onto main
+        shell: bash
+        env:
+          OCC_GATE_SIDE_MINUTES: '45'
+        run: |
+          set -euo pipefail
+          read -r -a files <<< "$TARGETS"
+          # No fallback to the full suite: run.sh with no targets runs all of tests/.
+          (( ${#files[@]} )) || { echo "::error::no selected files; the PR tier never runs the full suite"; exit 1; }
+          bash gatetools/ci/occ-gate/run.sh side 8.0.1.2 head head "$OCC_VENV" "${files[@]}"
+          bash gatetools/ci/occ-gate/run.sh gap 8.0.1.2 head base "$OCC_VENV"
+
+      - name: Files that failed on the head side
+        id: failed
+        shell: bash
+        run: |
+          n=$(python3 gatetools/ci/occ_gate.py failed-files --out "$OUT" | wc -l)
+          echo "count=$n" >> "$GITHUB_OUTPUT"; echo "$n failing files on the head"
+
+      - name: Check out base main
+        if: steps.failed.outputs.count != '0'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.select.outputs.base }}
+          path: base
+
+      - name: Recheck the failing files on main
+        shell: bash
+        env:
+          OCC_GATE_SIDE_MINUTES: '45'
+        run: bash gatetools/ci/occ-gate/run.sh recheck 8.0.1.2 base "$OCC_VENV"
+
+      - name: Summary
+        id: summary
+        if: always()
+        shell: bash
+        run: |
+          reason=""; [[ -f "$OUT/infra.txt" ]] && reason=$(cat "$OUT/infra.txt")
+          python3 gatetools/ci/occ_gate.py summary --tier pr-tier --out "$OUT" \
+            --require-pass gatetools/ci/pr_tier_smoke.txt \
+            --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" --workers "$OCC_GATE_WORKERS" \
+            --attempt "$GITHUB_RUN_ATTEMPT" --runner "$RUNNER_NAME" \
+            --job-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --infra-reason "$reason" | tee -a "$GITHUB_OUTPUT"
+          echo "- Head side: merge \`$MERGED_SHA\` (tree \`$MERGED_TREE\`) of head \`$HEAD_SHA\` onto main \`$BASE_SHA\` (ci/occ-gate/merge.sh)" >> "$OUT/summary.md"
+          cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload junit, logs and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-tier-pr${{ needs.select.outputs.pr }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/occ-gate/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Remove job-local venvs
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/venv-8.0.1.2" "$RUNNER_TEMP"/bt-* "$RUNNER_TEMP"/home-* "$RUNNER_TEMP/mamba-pkgs" "$RUNNER_TEMP/mamba-root"
+
+      # Last on purpose (#2817's rule for the occ gate): the summary, the
+      # artifact and the cleanup come first, and the report job still
+      # posts from the artifact. FAIL and INFRA (TIMEOUT and teardown hang
+      # included) and a missing summary exit 1, so the job's conclusion
+      # matches the verdict; PASS and incomplete exit 0.
+      - name: Red job on a FAIL, INFRA or TIMEOUT verdict
+        if: always()
+        shell: bash
+        run: |
+          status=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("status", "infra"))' "$OUT/summary.json" 2>/dev/null) || status=""
+          case "$status" in
+            pass|incomplete) echo "verdict ${status^^}: the pr-tier occ job passes" ;;
+            fail) echo "::error::verdict FAIL on $HEAD_SHA: the pr-tier occ job fails; the summary, artifact, sticky comment and check run are posted regardless"; exit 1 ;;
+            infra) echo "::error::verdict INFRA (TIMEOUT and teardown hang included) on $HEAD_SHA: the pr-tier occ job fails"; exit 1 ;;
+            *) echo "::error::no summary.json was written (status '${status}'): INFRA, the pr-tier occ job fails"; exit 1 ;;
+          esac
+
+  # The sticky comment and the `pr-tier` check run, including when the
+  # occ job never reported (runner lost, shutdown cancellation): INFRA.
+  # #3407: download only this run's artifact (run-id + pattern, not an
+  # attempt-keyed name). A report-only rerun is attempt 2; occ's upload
+  # stays attempt 1. Do not merge-multiple: attempt 1 INFRA and attempt 2
+  # PASS both match the pattern (QA2 B1); pick the highest attempt dir.
+  # Leftover art/ on a self-hosted runner is wiped. A summary whose
+  # head_sha is not this run and the live PR head is INFRA, not STALE.
+  report:
+    name: report (sticky comment and check run)
+    needs: [select, occ, noocc]
+    if: always() && needs.select.outputs.pr != '' && needs.select.outputs.head != ''
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      issues: write
+      checks: write
+    steps:
+      # Self-hosted workspaces can keep art/ from the previous job
+      # (PR #3401 report posted PR #3402's PASS after a failed download).
+      - name: Forget leftover summary files
+        shell: bash
+        run: rm -rf art
+
+      - name: Fetch the summary
+        if: needs.select.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          # This run only. Pattern, not github.run_attempt: a report-only
+          # rerun is attempt N while occ's artifact is still attempt 1.
+          # merge-multiple is false so attempt dirs stay separate; the
+          # script picks the highest attempt (QA2 B1 on #3407).
+          pattern: pr-tier-pr${{ needs.select.outputs.pr }}-attempt*
+          path: art
+          merge-multiple: false
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+
+      - name: Sticky comment and check run
+        uses: actions/github-script@v7
+        env:
+          OCC_RESULT: ${{ needs.occ.result }}
+          NOOCC_RESULT: ${{ needs.noocc.result }}
+          READY: ${{ needs.select.outputs.ready }}
+          MERGE_OK: ${{ needs.select.outputs.merge_ok }}
+          WHY: ${{ needs.select.outputs.why }}
+          FILES: ${{ needs.select.outputs.files }}
+          MERGED_SHA: ${{ needs.select.outputs.merged }}
+          PR_NUMBER: ${{ needs.select.outputs.pr }}
+          HEAD_SHA: ${{ needs.select.outputs.head }}
+          BASE_SHA: ${{ needs.select.outputs.base }}
+        with:
+          script: |
+            const fs = require('fs');
+            const repo = context.repo;
+            const number = parseInt(process.env.PR_NUMBER, 10);
+            const head = process.env.HEAD_SHA;
+            const mark = '<!-- pr-tier -->';
+            const url = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`;
+            const {data: pr} = await github.rest.pulls.get({...repo, pull_number: number});
+            function summaryDir() {
+              // This run can hold attempt1 and attempt2. Pick the highest.
+              if (!fs.existsSync('art')) return '';
+              const names = fs.readdirSync('art').filter(n =>
+                /^pr-tier-pr\d+-attempt\d+$/.test(n));
+              names.sort((a, b) => parseInt(a.replace(/^.*attempt/, ''), 10)
+                                 - parseInt(b.replace(/^.*attempt/, ''), 10));
+              return names.length ? `art/${names[names.length - 1]}` : '';
+            }
+            const art = summaryDir();
+            let body, conclusion, status;
+            let artHead = '';
+            if (process.env.READY !== 'true') {
+              // No selection ran: the head does not merge onto main (NOT RUN), or the
+              // select job failed. Red either way: pr-tier is a required check.
+              status = 'not run'; conclusion = 'failure';
+              const base = process.env.BASE_SHA;
+              const why = process.env.MERGE_OK === 'false' && process.env.WHY === 'conflict'
+                ? `merge conflict: head \`${head}\` does not merge cleanly onto main \`${base}\` ` +
+                  `(${(process.env.FILES || '').trim().split(/\s+/).filter(Boolean).map(f => `\`${f}\``).join(', ')}). ` +
+                  `Merge main into the branch and push.`
+                : `the select job did not finish (merge onto main \`${base}\` or the selection failed; see the job log). Rerun it.`;
+              body = `${mark}\n## pr-tier: **NOT RUN** on \`${head}\`\n\n- ${why}\n\n` +
+                `Nothing ran on a gate runner.\n- Job: ${url}\n`;
+            } else if (art && fs.existsSync(`${art}/summary.md`) && fs.existsSync(`${art}/summary.json`)) {
+              const doc = JSON.parse(fs.readFileSync(`${art}/summary.json`, 'utf8'));
+              artHead = String(doc.head_sha || '');
+              // #3407: never post another run's PASS. Artifact SHA must be
+              // this run's head and the live PR head.
+              if (artHead !== head || artHead !== pr.head.sha) {
+                status = 'infra'; conclusion = 'failure';
+                body = `${mark}\n## pr-tier: **INFRA** on \`${head}\`\n\n` +
+                  `- Artifact head_sha \`${artHead}\` does not match this run's head \`${head}\`` +
+                  (artHead !== pr.head.sha ? ` or PR #${number} head \`${pr.head.sha}\`` : '') +
+                  `. Refusing another run's summary.\n- Job: ${url}\n`;
+              } else {
+                body = fs.readFileSync(`${art}/summary.md`, 'utf8');
+                conclusion = doc.conclusion; status = doc.status;
+              }
+            } else {
+              status = 'infra'; conclusion = 'neutral';
+              body = `${mark}\n## pr-tier: **INFRA** on \`${head}\`\n\n` +
+                `- Head: \`${head}\`; base main: \`${process.env.BASE_SHA}\`; ` +
+                `head side: merge \`${process.env.MERGED_SHA}\` of the head onto that main\n` +
+                `- occ job result: \`${process.env.OCC_RESULT}\`, and it wrote no summary.\n` +
+                `- **Infra vs test:** a lost runner or a shutdown cancellation is an INFRA failure: ` +
+                `one rerun, not red.\n` +
+                `- Attempt ${context.runAttempt}. One rerun is allowed; a second infra result goes to Lead.\n` +
+                `- Job: ${url}\n`;
+            }
+            // The no-OCC shard: each listed test must pass without pythonocc.
+            if (process.env.READY === 'true') {
+              const nooccOk = process.env.NOOCC_RESULT === 'success';
+              body += `\n- No-OCC shard (ci/no_occ_tests.txt, Python-only venv): **${nooccOk ? 'pass' : 'FAIL'}** ` +
+                `(job result \`${process.env.NOOCC_RESULT}\`)\n`;
+              if (!nooccOk) { status = `${status} + no-OCC fail`; conclusion = 'failure'; }
+            }
+            if (pr.head.sha !== head) {
+              body = body.replace(mark, `${mark}\n> **STALE**: the head moved to \`${pr.head.sha}\`. This result is for \`${head}\`.\n`);
+            }
+            const comments = await github.paginate(github.rest.issues.listComments,
+              {...repo, issue_number: number, per_page: 100});
+            const old = comments.find(c => (c.body || '').startsWith(mark));
+            if (old) await github.rest.issues.updateComment({...repo, comment_id: old.id, body});
+            else await github.rest.issues.createComment({...repo, issue_number: number, body});
+            await github.rest.checks.create({...repo, name: 'pr-tier', head_sha: head,
+              status: 'completed', conclusion,
+              output: {title: `pr-tier: ${status}`, summary: body.slice(0, 65000)}});
+            if (conclusion === 'failure') core.setFailed(`pr-tier ${status} on ${head}`);

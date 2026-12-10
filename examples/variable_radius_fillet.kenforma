@@ -1,0 +1,55 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           variable_radius_fillet.kenforma
+# Description:    20 mm cube with OCC's S-shaped two-radius
+#                 fillet on one named top edge (1 mm → 3 mm).
+#                 Scorecard evidence for G3 / G8.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+SIDE   = 20.0 * mm
+R_START = 1.0 * mm
+R_END   = 3.0 * mm
+ZERO   =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'variable_radius_fillet',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 32.0,
+    part_number = 'KF-FIL-0002',
+    description = 'BLOCK, TWO-RADIUS FILLET, 6061-T6',
+)
+
+# ── Host cube ──────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def block_profile(sk):
+    sk.polyline([
+        (ZERO, ZERO),
+        (SIDE, ZERO),
+        (SIDE, SIDE),
+        (ZERO, SIDE),
+    ], name='outline')
+    return sk
+
+part.extrude(block_profile, depth=SIDE, name='Box')
+
+# ── Taught feature: S-shaped two-radius law on one edge ────
+# radius=(r0, r1) is OCC Add(R1, R2, E), not a linear law.
+# Last in the tree. setback= is refused (no OCC setback API).
+part.fillet(
+    'Box.top.edge_0',
+    radius=(R_START, R_END),
+    name='VarRail',
+)

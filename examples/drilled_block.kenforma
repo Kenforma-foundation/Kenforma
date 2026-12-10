@@ -1,0 +1,73 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           drilled_block.kenforma
+# Description:    40 × 40 × 24 mm block with a Ø8 mm through-
+#                 hole cut by part.difference. One taught
+#                 feature for Difference on overlapping
+#                 geometry.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH     = 40.0 * mm
+DEPTH     = 40.0 * mm
+THICK     = 24.0 * mm
+HOLE_DIA  =  8.0 * mm
+OVERSHOOT =  1.0 * mm   # past both caps so the cylinder's ends are gone
+ZERO      =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'drilled_block',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 12.0,
+    part_number = 'KF-DRL-0001',
+    description = 'BLOCK, THROUGH-HOLE DIFFERENCE TUTORIAL, 6061-T6',
+)
+
+# ── Host block (the material the cut will remove) ──────────
+@part.sketch(part.XY_plane)
+def block_profile(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, DEPTH),
+        (ZERO,  DEPTH),
+    ], name='outline')
+    return sk
+
+Block = part.extrude(block_profile, depth=THICK, name='Block')
+
+# ── Cylinder that overlaps the block, then Difference ──────
+# Start 1 mm below the bottom so the cylinder sticks out both
+# ends. Union is taught in first_hour.kenforma; this file
+# teaches Difference.
+start = part.offset_plane(part.XY_plane, offset=-OVERSHOOT)
+
+@part.sketch(start)
+def drill_profile(sk):
+    centre = sk.point(WIDTH / 2, DEPTH / 2, name='drill_centre')
+    sk.circle(centre, radius=HOLE_DIA / 2, name='through_hole')
+    return sk
+
+Drill = part.extrude(
+    drill_profile,
+    depth=THICK + 2 * OVERSHOOT,
+    name='Drill',
+)
+
+# Taught feature: subtract the cylinder from the block.
+# Block 40 × 40 × 24 = 38 400 mm³; hole π·4²·24 ≈ 1 206.37 mm³;
+# result ≈ 37 193.63 mm³. The hole wall keeps the name
+# Drill.lateral; Drill.top and Drill.bottom are retired.
+Bored = part.difference(Block, Drill, name='Bored')

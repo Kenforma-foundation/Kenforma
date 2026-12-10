@@ -1,0 +1,5 @@
+notes:
+  - text: High temperature at TSHH-1001 trips pump P-1001.
+    tags: [TSHH-1001, P-1001]
+  - text: Makeup water arrives off-sheet at OS-1001.
+    tags: [OS-1001]

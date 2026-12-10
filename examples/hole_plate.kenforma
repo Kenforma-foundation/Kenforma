@@ -1,0 +1,72 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           hole_plate.kenforma
+# Author:         Kenforma
+# Description:    80 × 40 × 8 mm plate with two Part.hole features
+#                 — one ISO 273 medium clearance, one tapped —
+#                 so a drawing can print a Hole Wizard callout
+#                 from the stamps #645 put on the feature.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH  = 80.0 * mm
+HEIGHT = 40.0 * mm
+THICK  =  8.0 * mm
+ZERO   =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name      = 'hole_plate',
+    units     = units,
+    material  = Material.aluminum(),
+    registry  = reg,
+    color_hue = 200.0,
+    part_number = 'KF-HOL-0001',
+    description = 'PLATE, HOLE-CALLOUT, 6061-T6',
+)
+
+# ── Slab ───────────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def plate_profile(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, HEIGHT),
+        (ZERO,  HEIGHT),
+    ], name='outline')
+    return sk
+
+Slab = part.extrude(plate_profile, depth=THICK, name='Slab')
+
+# ── Entry face: holes cut inward from the +Z top ───────────
+top_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+# ISO 273 medium clearance for M8 (⌀9.0). Through the slab.
+part.hole(
+    plane   = top_face,
+    center  = (20.0 * mm, 20.0 * mm),
+    kind    = 'simple',
+    size    = 'M8',
+    through = True,
+    name    = 'Clearance',
+)
+
+# ISO metric coarse tap. Through — the callout reads the thread
+# spec, not the tap-drill diameter.
+part.hole(
+    plane   = top_face,
+    center  = (60.0 * mm, 20.0 * mm),
+    kind    = 'tapped',
+    size    = 'M8',
+    through = True,
+    name    = 'Tap',
+)

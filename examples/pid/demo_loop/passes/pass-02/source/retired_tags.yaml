@@ -1,0 +1,6 @@
+retired:
+- tag: FI-1001
+  prefix: FI
+  number: '1001'
+  retired_in: pass-02
+  reason: Replaced by TI-1002 as the local indicator on this loop.

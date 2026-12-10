@@ -1,0 +1,51 @@
+{
+  "id": "stack_then_flush_repair",
+  "task": "A two-instance stack: flush the cover -Z to the base +Z, and keep the Z axes coaxial.",
+  "edits": [
+    {
+      "tool": "mate_coincident",
+      "arguments": {
+        "instance_a": "base",
+        "face_a": "X",
+        "instance_b": "cover",
+        "face_b": "-Z",
+        "name": "flush"
+      },
+      "expect_ok": false
+    },
+    {
+      "tool": "mate_coincident",
+      "arguments": {
+        "instance_a": "base",
+        "face_a": "+Z",
+        "instance_b": "cover",
+        "face_b": "-Z",
+        "name": "flush"
+      },
+      "expect_ok": true
+    },
+    {
+      "tool": "mate_coaxial",
+      "arguments": {
+        "instance_a": "base",
+        "axis_a": "Z",
+        "instance_b": "cover",
+        "axis_b": "Z",
+        "name": "bore"
+      },
+      "expect_ok": true
+    },
+    {
+      "tool": "query_mates",
+      "arguments": {}
+    }
+  ],
+  "target": {
+    "target_kind": "assembly",
+    "mate_kinds": ["coincident", "concentric"],
+    "mate_names": ["flush", "bore"],
+    "min_n_mates": 2,
+    "min_n_instances": 2,
+    "instance_names": ["base", "cover"]
+  }
+}

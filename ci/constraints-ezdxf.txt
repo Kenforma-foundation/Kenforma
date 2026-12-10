@@ -1,0 +1,2 @@
+# ezdxf 1.4.5 changes R12 bytes; bump together with a deliberate pin review.
+ezdxf==1.4.4

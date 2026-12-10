@@ -1,0 +1,40 @@
+# Public snapshot exclude list. QA seat.
+# Gitignore-style patterns, one per line. A full-line # is a comment.
+# The public release is a fresh repo from one clean snapshot. This
+# private repo keeps the history and these files.
+
+# Seat charter: spawn order, rollover, and the session cost policy.
+docs/team-plan.md
+
+# Seat handoff and rollover notes.
+docs/handoffs/
+
+# Archived design notes and old handoffs. The whole directory.
+docs/archive/
+
+# Lead session notes at the repository root. A nested lead-*.md stays.
+/lead-*.md
+
+# Secret-scan allowlist. It points at a historical token fingerprint.
+.gitleaksignore
+
+# Any file or directory whose name contains "venus".
+# No tracked path matches on main at 101b7531. docs/rubric_venus.md
+# was never added (the rubric shipped as a template elsewhere).
+*venus*
+*venus*/
+
+# This file is the private repo's export policy.
+.public-exclude
+
+# Laptop runner install and how the runner is launched.
+docs/self-hosted-runner.md
+
+# QA audit of runner jobs, not a product document.
+docs/hardware-runner-audit-2026-09-06.md
+
+# Unpublished workflow drafts and the notes around them.
+docs/draft-workflows/
+
+# Internal competitive CAM research memo (commercial SDK notes); kept private.
+docs/research/cam-2026.md

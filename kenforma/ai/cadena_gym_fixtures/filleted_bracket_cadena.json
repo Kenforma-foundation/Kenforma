@@ -1,0 +1,109 @@
+{
+  "id": "filleted_bracket_cadena",
+  "task": "An L-shaped 60x50x25 mm bracket with a 2 mm top-face fillet and an 8 mm mounting through-hole. CADENA gym: keep a step only when executed inspect coverage improves.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "bracket_sk",
+        "kind": "polyline",
+        "name": "l_profile",
+        "unit": "mm",
+        "points": [[0, 0], [60, 0], [60, 12], [12, 12], [12, 50], [0, 50]]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "bracket_sk",
+        "depth": 25,
+        "name": "Bracket",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "NoSuchFace.top",
+        "radius": 2,
+        "name": "TopFillet",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "list_features",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "Bracket.top",
+        "radius": 2,
+        "name": "TopFillet",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "mount_hole_sk",
+        "kind": "circle",
+        "name": "mount_bore",
+        "unit": "mm",
+        "cx": 40,
+        "cy": 6,
+        "radius": 4
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "mount_hole_sk",
+        "depth": 25,
+        "name": "MountHole",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [[0, 0], [2, 0], [2, 2], [0, 2]]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": ["sketch", "extrude", "fillet", "cut_extrude"],
+    "feature_names": ["bracket_sk", "Bracket", "TopFillet", "mount_hole_sk", "MountHole"],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": ["Bracket.top", "Bracket.top.side_0.fillet", "MountHole.wall"]
+  }
+}

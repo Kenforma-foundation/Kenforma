@@ -1,0 +1,16 @@
+# Qt / PyOpenGL pins for the self-hosted jobs that install the ui extra:
+# hardware.yml quick and full, and ci.yml targeted.
+# The ui extra is required: a constraints file only limits packages the
+# install asks for, and PyQt6 / PyOpenGL are not in the dev extra.
+# These are the versions that reproduced the 2026-09-26 offscreen
+# GL failure on the laptop. Flip nothing here to "latest".
+#
+# ezdxf lives in constraints-ezdxf.txt so occ-gate prep.sh can pin it
+# without this Qt set entering the occ venv.
+-c constraints-ezdxf.txt
+PyQt6==6.11.0
+PyQt6-Qt6==6.11.2
+PyQt6-sip==13.12.0
+PyQt6-QScintilla==2.14.1
+PyOpenGL==3.1.10
+PyOpenGL_accelerate==3.1.10

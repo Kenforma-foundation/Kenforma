@@ -1,0 +1,438 @@
+# Measurements of professional mechanical drawings, 2026-09-26.
+# Lengths are sheet millimetres. A value is in the absolute bands only
+# when confidence is high: the PDF page box is the sheet, and the
+# capital height is ink, not the font em.
+#
+# Method, high confidence:
+#   Vector PDF (PyMuPDF). Capital height is the median dark-pixel
+#   height of all-caps spans at that PDF font size, rendered at 400 dpi.
+#   Uncertainty ±0.07 mm (one pixel is 0.06 mm). Line weight is the PDF
+#   stroke width. The two weights below are the two most common widths
+#   at or above 0.15 mm. Uncertainty ±0.02 mm.
+#   Sheet size is the page box (A3 is 420.2 x 297.0 mm from 1191 x 842 pt;
+#   ANSI A is 279.4 x 215.9 mm).
+#
+# System76 sheets share one template. These measurements are reference
+# samples, not normative. The score is lead_rulings.py. Continuation
+# sheets are recorded and are not a second sample.
+#
+# View gap, dimension offset, sheet fraction and GD&T frame height are
+# not recorded. They are not part of this rubric.
+retrieved: 2026-09-26
+bands_include: high
+
+# Third-party sheets are not committed. Decision 2 (DIY, locked
+# 2026-09-20) keeps this manifest and the opt-in fetch permanently.
+# scripts/fetch_drawing_references.py downloads each file into
+# .cache/drawing-references/ and checks sha256 of that download.
+# pages is qpdf page syntax. The extract is derived and is not hashed.
+# The three Launch chassis drawings are GPL-3 and live under gpl-3/
+# (Lead ruling 2026-09-26).
+files:
+  - path: gpl-3/keyalu-001001.pdf
+    url: https://media.githubusercontent.com/media/system76/launch/master/chassis/launch/Drawings/KEYALU-001001%20R1.pdf
+    sha256: d70ea4dda59cef7841eac06c2f7db2e5966172ae8f8ea36e73c3479120fb6c3c
+    licence: GPL-3
+    retrieved: 2026-09-26
+  - path: gpl-3/pn-000164.pdf
+    url: https://media.githubusercontent.com/media/system76/launch/master/chassis/launch-lite/Drawings/PN-000164%20v28%20v3.pdf
+    sha256: 48a5891397e5b0a11dd78d4bc35dee95fe56e50dd34b6fab0dbe97f050c04bb4
+    licence: GPL-3
+    retrieved: 2026-09-26
+  - path: gpl-3/pn-000338.pdf
+    url: https://media.githubusercontent.com/media/system76/launch/master/chassis/launch-heavy/Drawings/PN-000338%20Drawing%20v2.pdf
+    sha256: a5ceda2144756cb39cc60cdca45833c0a24f1b08e39caf0813aae1b2a27459c9
+    licence: GPL-3
+    retrieved: 2026-09-26
+  - path: cc-by-sa/mgaextalu-001001.pdf
+    url: https://media.githubusercontent.com/media/system76/thelio/master/Thelio%20Mega/N1_US000677/R1/Drawings/Extrusion%20Drawings/MGAEXTALU-001001%20R1.pdf
+    sha256: b9c28bbdbef3772bd67010da023674b7f12c5b26ec0c0d77e15c54a763976cf9
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/mgaalu-012010.pdf
+    url: https://media.githubusercontent.com/media/system76/thelio/master/Thelio%20Mega/N1_US000677/R1/Drawings/Internal%20Drawings/MGAALU-012010%20R1.pdf
+    sha256: e9c1a8d5e39a557773dcb3d1782d126b5f01921fe711ee70c325a0f1f9b373d4
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/mgaalu-009005.pdf
+    url: https://media.githubusercontent.com/media/system76/thelio/master/Thelio%20Mega/N1_US000677/R1/Drawings/Internal%20Drawings/MGAALU-009005%20R1.pdf
+    sha256: be7fe8e8a556f7ccf0f0254805a30409d33774238bfca92e7d07c61387c7d103
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/mega-case.pdf
+    url: https://media.githubusercontent.com/media/system76/thelio/master/Thelio%20Mega/N1_US000677/R1/Drawings/External%20Drawings/Mega%20Case%20Dwg%20R1.pdf
+    sha256: 948f25e1d6de432dba22be71c126c59ad2add0f5369a4a90c38a8e9d46ae0178
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/mega-internal.pdf
+    url: https://media.githubusercontent.com/media/system76/thelio/master/Thelio%20Mega/N1_US000677/R1/Drawings/Internal%20Drawings/Mega%20Internal%20Production%20Dwg%20r1.pdf
+    sha256: c7be03ffb5505a1be932a8ad7132bff31bd52fe582a4a4868792451492a97018
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/pp-mp0045.pdf
+    url: https://download.lulzbot.com/TAZ/5.0/production_parts/drawings/PP-MP0045_rB.PDF
+    sha256: 4103bd56b82cd9ab967172f4a943fb38e96689f40daf53b42516d511c819f170
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/pp-fp0030.pdf
+    url: https://download.lulzbot.com/TAZ/5.0/production_parts/drawings/PP-FP0030_rC.PDF
+    sha256: 68061852c9e4fa4cda54a7709c397d8577e3587d77f4cd747920262cefa6ab6b
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/lulzbot-cooling-block.pdf
+    url: https://download.lulzbot.com/TAZ/5.0/production_parts/drawings/lulzbot_edition_hexagon_hotend-3mm/cooling%20block%203mm%20short%20.PDF
+    sha256: 9df1d5b1b7c53ae68f056a1f5d10742dd86355aa1421e37e6c983b810bec8ae1
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/shaft-drawing.jpg
+    url: https://commons.wikimedia.org/wiki/Special:FilePath/Shaft_drawing.jpg
+    sha256: 01b0622be50ed83b35b9d843ca29952bbac7dd72f7f5bd6a447a531e179b8129
+    licence: CC-BY-SA-4.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/schneckenwelle.png
+    url: https://commons.wikimedia.org/wiki/Special:FilePath/Schneckenwelle.png
+    sha256: 78d091c978a8bfc5eb765185ec23ba1c6c32867ceb883196934768fea423a813
+    licence: CC-BY-SA-3.0
+    retrieved: 2026-09-26
+  - path: cc-by-sa/schneckengetriebe.png
+    url: https://commons.wikimedia.org/wiki/Special:FilePath/Schneckengetriebe.png
+    sha256: 16b96aab17ab2937008cbec87d06ec0d4efda55d6403e789fab401bbe3f0fc9b
+    licence: CC-BY-SA-3.0
+    retrieved: 2026-09-26
+  - path: public-domain/cc-102.pdf
+    url: https://ntrs.nasa.gov/api/citations/19760024821/downloads/19760024821.pdf
+    pages: "26"
+    sha256: a24f86d2b831826050ac412e3a634737b8d89e6075016463ab453c8048bd69a9
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/cc-105.pdf
+    url: https://ntrs.nasa.gov/api/citations/19760024821/downloads/19760024821.pdf
+    pages: "33"
+    sha256: a24f86d2b831826050ac412e3a634737b8d89e6075016463ab453c8048bd69a9
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/cc-121.pdf
+    url: https://ntrs.nasa.gov/api/citations/19760024821/downloads/19760024821.pdf
+    pages: "73"
+    sha256: a24f86d2b831826050ac412e3a634737b8d89e6075016463ab453c8048bd69a9
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/cc-129.pdf
+    url: https://ntrs.nasa.gov/api/citations/19760024821/downloads/19760024821.pdf
+    pages: "89"
+    sha256: a24f86d2b831826050ac412e3a634737b8d89e6075016463ab453c8048bd69a9
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/cc-132.pdf
+    url: https://ntrs.nasa.gov/api/citations/19760024821/downloads/19760024821.pdf
+    pages: "95"
+    sha256: a24f86d2b831826050ac412e3a634737b8d89e6075016463ab453c8048bd69a9
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/cc-135.pdf
+    url: https://ntrs.nasa.gov/api/citations/19760024821/downloads/19760024821.pdf
+    pages: "101"
+    sha256: a24f86d2b831826050ac412e3a634737b8d89e6075016463ab453c8048bd69a9
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/gsfc-fig34.pdf
+    url: https://s3vi.ndc.nasa.gov/ssri-kb/static/resources/NASA%20GSFC-X-673-64-1F.pdf
+    pages: "92"
+    sha256: a595b14ba2affe1786aa6e8e8b3863bd6c7e7ddffa16d69c1cb092bce64dc8a4
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/mil-std-100g-fig200.pdf
+    url: https://ibiblio.org/apollo/Documents/assist.dla.mil/MIL_STD_100G.pdf
+    pages: "42-43"
+    sha256: 0862006f00c788c230bffb00ba03d721a7eee9a5e41e54fa85e2b063644c814c
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/larc-hub-p13.pdf
+    url: https://ntrs.nasa.gov/api/citations/19990063541/downloads/19990063541.pdf
+    pages: "13"
+    sha256: 2d5e6614a1850eb6442010295c7c8e3350d53c854fc1dc532a30e63430ccaac3
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/larc-endcap-p25.pdf
+    url: https://ntrs.nasa.gov/api/citations/19990063541/downloads/19990063541.pdf
+    pages: "25"
+    sha256: 2d5e6614a1850eb6442010295c7c8e3350d53c854fc1dc532a30e63430ccaac3
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/larc-barrel.pdf
+    url: https://ntrs.nasa.gov/api/citations/20210024081/downloads/NASA-TM-20210024081.pdf
+    pages: "61-62"
+    sha256: 0629e92fa1e22f6c9b3d995ca787e10723290cd066351f4c3574d147510e348d
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/ms20392f.pdf
+    url: https://everyspec.com/MS-Specs/MS2/MS20000-MS20999/download.php?spec=MS20392F.007616.PDF
+    sha256: bb3f93b6a5b7bc17a41ba12335e8796892605e5e05e2c6eee8ccaa6affc803d3
+    licence: public-domain
+    retrieved: 2026-09-26
+  - path: public-domain/ms35338l.pdf
+    url: https://everyspec.com/MS-Specs/MS3/MS35000-MS35999/download.php?spec=MS35338L.034227.pdf
+    sha256: 96be8702255d86b000428024eeffcc5710d58f2bdb4b9efb8f9c7998575c654f
+    licence: public-domain
+    retrieved: 2026-09-26
+
+
+sheets:
+  - id: s76-keyalu-s1
+    title: KEYALU-001001 sheet 1
+    kind: prismatic
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: true
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.62, drawing_number: 3.62, title: 3.62, value: 3.62}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: gpl-3/keyalu-001001.pdf
+  - id: s76-pn164
+    title: PN-000164
+    kind: prismatic
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: true
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 4.70, drawing_number: 4.70, title: 4.70, value: 4.70}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: gpl-3/pn-000164.pdf
+  - id: s76-pn338
+    title: PN-000338
+    kind: prismatic
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.59, drawing_number: 3.59, title: 3.59, value: 3.59}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: gpl-3/pn-000338.pdf
+  - id: s76-mgaext
+    title: MGAEXTALU-001001
+    kind: prismatic
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.56, drawing_number: 3.56, value: 3.56}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: cc-by-sa/mgaextalu-001001.pdf
+  - id: s76-brace-s1
+    title: MGAALU-012010 sheet 1
+    kind: sheet_metal
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.56, drawing_number: 3.56, title: 3.56, value: 3.56}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: cc-by-sa/mgaalu-012010.pdf
+  - id: s76-panel
+    title: MGAALU-009005
+    kind: sheet_metal
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.56, drawing_number: 3.56, title: 3.56, value: 3.56}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: cc-by-sa/mgaalu-009005.pdf
+  - id: s76-mega-case
+    title: Thelio Mega case assembly sheet 1
+    kind: assembly
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.49, title: 3.49, value: 3.49}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: cc-by-sa/mega-case.pdf
+  - id: s76-mega-internal
+    title: Thelio Mega internal assembly sheet 1
+    kind: assembly
+    drafter: system76
+    vote: primary
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.49, title: 3.49, value: 3.49}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    centreline_dash: false
+    image: cc-by-sa/mega-internal.pdf
+  - id: s76-keyalu-s2
+    title: KEYALU-001001 sheet 2
+    kind: prismatic
+    drafter: system76
+    vote: continuation
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, dimension: 3.56, drawing_number: 3.56, title: 3.56}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    image: gpl-3/keyalu-001001.pdf
+  - id: s76-brace-s2
+    title: MGAALU-012010 sheet 2
+    kind: sheet_metal
+    drafter: system76
+    vote: continuation
+    confidence: high
+    sheet_size: A3
+    sheet_mm: [420.2, 297.0]
+    section: false
+    text_mm: {zone: 2.51, label: 2.03, notes: 1.78, value: 3.62, drawing_number: 3.62, title: 3.62}
+    line_mm: {visible: 0.51, thin: 0.25, middle: 0.36}
+    image: cc-by-sa/mgaalu-012010.pdf
+  - id: lulz-plate
+    title: PP-MP0045 rB bed mount plate
+    kind: prismatic
+    drafter: aleph
+    vote: primary
+    confidence: high
+    sheet_size: ANSI-A
+    sheet_mm: [279.4, 215.9]
+    section: false
+    text_mm: {label: 1.84, notes: 2.35, dimension: 2.22, drawing_number: 3.43, value: 2.38}
+    line_mm: {visible: 0.50, thin: 0.18, middle: 0.35}
+    centreline_dash: false
+    image: cc-by-sa/pp-mp0045.pdf
+  - id: lulz-box-s1
+    title: PP-FP0030 rC enclosure sheet 1
+    kind: sheet_metal
+    drafter: aleph
+    vote: primary
+    confidence: high
+    sheet_size: ANSI-A
+    sheet_mm: [279.4, 215.9]
+    section: false
+    text_mm: {zone: 2.22, label: 1.84, notes: 2.38, dimension: 2.22, drawing_number: 3.49, value: 2.38}
+    line_mm: {visible: 0.50, thin: 0.18, middle: 0.35}
+    centreline_dash: false
+    image: cc-by-sa/pp-fp0030.pdf
+  - id: lulz-box-s2
+    title: PP-FP0030 rC enclosure sheet 2
+    kind: sheet_metal
+    drafter: aleph
+    vote: continuation
+    confidence: high
+    sheet_size: ANSI-A
+    sheet_mm: [279.4, 215.9]
+    section: false
+    text_mm: {label: 2.41, dimension: 2.22, drawing_number: 3.43, value: 3.84}
+    line_mm: {visible: 0.35, thin: 0.18}
+    image: cc-by-sa/pp-fp0030.pdf
+  - id: lulz-cool
+    title: Hexagon hotend cooling block
+    kind: revolved
+    drafter: aleph
+    vote: primary
+    confidence: medium
+    sheet_size: A3
+    sheet_mm: [419.9, 296.9]
+    section: true
+    text_mm: {dimension: 3.70}
+    uncertainty_text_mm: 0.40
+    method: raster OCR at the page scale (about 0.26 mm per pixel); six numeric words
+    image: cc-by-sa/lulzbot-cooling-block.pdf
+  - id: shaft-gost
+    title: Pinion shaft
+    kind: turned
+    drafter: wikimedia
+    vote: primary
+    confidence: low
+    sheet_size: A3
+    sheet_mm: [421.5, 299.8]
+    method: JPEG density 96 dpi gives a page within 2 mm of A3. Tesseract word boxes at that scale spread from 2.9 mm to 12 mm, so no role height is recorded.
+    image: cc-by-sa/shaft-drawing.jpg
+  - id: worm-shaft
+    title: Worm shaft
+    kind: turned
+    drafter: wikimedia
+    vote: primary
+    confidence: unscaled
+    sheet_size: unknown
+    method: PNG has no dpi and no known sheet size. Absolute millimetres were not computed.
+    image: cc-by-sa/schneckenwelle.png
+  - id: worm-gearbox
+    title: Worm gearbox assembly
+    kind: assembly
+    drafter: wikimedia
+    vote: primary
+    confidence: unscaled
+    sheet_size: unknown
+    method: PNG has no dpi and no known sheet size. Absolute millimetres were not computed.
+    image: cc-by-sa/schneckengetriebe.png
+
+# Reduced scans and manual figures. Committed when public domain.
+# Not in the absolute bands: the page box is the report page, not the sheet.
+scans_not_in_bands:
+  - {id: ntrs-cc-102, file: public-domain/cc-102.pdf, kind: assembly, nominal: ANSI-E}
+  - {id: ntrs-cc-105, file: public-domain/cc-105.pdf, kind: turned, nominal: ANSI-C}
+  - {id: ntrs-cc-121, file: public-domain/cc-121.pdf, kind: turned, nominal: ANSI-C}
+  - {id: ntrs-cc-129, file: public-domain/cc-129.pdf, kind: sheet_metal, nominal: ANSI-E}
+  - {id: ntrs-cc-132, file: public-domain/cc-132.pdf, kind: assembly, nominal: ANSI-D}
+  - {id: ntrs-cc-135, file: public-domain/cc-135.pdf, kind: prismatic, nominal: ANSI-D}
+  - {id: gsfc-fig34, file: public-domain/gsfc-fig34.pdf, kind: assembly, note: section A-A, balloons, parts list; lettering is the manual page, not the sheet}
+  - {id: mil-std-100g-fig200, file: public-domain/mil-std-100g-fig200.pdf, kind: format, note: title and continuation sheet figures}
+  - {id: larc-hub-p13, file: public-domain/larc-hub-p13.pdf, kind: turned, title: "LD-1168486 rB Hub and Bushing Hardware", note: "ANSI D reduced onto the report page. 300 dpi bitonal. Sections A-A/B-B/C-C. No GD&T. Not in the millimetre bands."}
+  - {id: larc-endcap-p25, file: public-domain/larc-endcap-p25.pdf, kind: revolved, title: "LC-1168499 End Cap Bearing - Lock Bracket", note: "The revolved section plus title-block reference for coffee_mug. ANSI C reduced onto the report page. 300 dpi bitonal. Section A-A. No GD&T. Ink box aspect 0.787 against ANSI C 0.773, so a sheet-millimetre height would be a scale guess. Not in the bands. Constants were not retuned from it."}
+  - {id: larc-barrel-trim, file: public-domain/larc-barrel.pdf, page: 1, kind: prismatic, title: "1284813 rA CTA8.2B Composite Barrel Trim", note: "The flat orthographic GD&T plus title-block reference. ANSI E at drawing scale 1/8, reduced onto the report page. Counts as one flat GD&T sheet. Frame height was not converted to sheet millimetres. Raster OCR recovered a 31000 token consistent with MIL-STD-31000 and did not recover Y14.5. The scout read Y14.100 in the notes; this OCR pass did not confirm that string."}
+  - {id: larc-barrel-assy, file: public-domain/larc-barrel.pdf, page: 2, kind: assembly, title: "1284814 rA SBKF CTA8.2B Composite Barrel Assembly", note: "Assembly and BOM reference only. Section A-A, detail B, balloons. Not scored for GD&T."}
+  - {id: ms20392f, file: public-domain/ms20392f.pdf, kind: turned}
+  - {id: ms35338l, file: public-domain/ms35338l.pdf, kind: turned, note: section view of a lock washer}
+
+link_only:
+  - id: nist-ftc-06
+    url: https://www.nist.gov/system/files/documents/noindex/2022/04/06/nist_ftc_06_asme1_rd.pdf
+    why: >-
+      US-Gov PMI test case, usable without restriction. Three ANSI A
+      sheets of one 3D view each, no title block. Feature-control frames
+      are drawn, but the rules are not separable from the model edges, so
+      no frame height in sheet millimetres is recorded. Not used for view
+      layout. Image not committed.
+    kind: prismatic
+    sheet_size: ANSI-A
+  - id: nist-ftc-08
+    url: https://www.nist.gov/system/files/documents/noindex/2022/04/06/nist_ftc_08_asme1_rc.pdf
+    why: >-
+      Same licence and the same limit as nist-ftc-06. Four ANSI A view
+      sheets. No frame height recorded. Image not committed.
+    kind: prismatic
+    sheet_size: ANSI-A
+  - id: lulz-nozzle
+    url: https://download.lulzbot.com/TAZ/5.0/production_parts/drawings/lulzbot_edition_hexagon_hotend-3mm/nozle%20v3%203.2%200.4.PDF
+    why: OCR recovered "CC BY-SA" and not the version digit. Image not committed.
+    kind: turned
+    sheet_size: A3
+  - id: cern-wr-switch-front
+    url: https://gitlab.com/ohwr/project/wr-switch-hw/-/raw/master/mechanics/v3.4/pdf/02%20-%20Front%20View%20and%20Detail.pdf
+    why: CERN-OHL v1.2. Foundation has not approved committing the image.
+  - id: aeroflex-sxi
+    url: https://ntrs.nasa.gov/api/citations/20000031370/downloads/20000031370.pdf
+    why: Proprietary legend on the package. Not committed and not copied. Link only.
+  - id: haer-la-esperanza-sheet2
+    url: https://www.loc.gov/pictures/item/pr0016.sheet.00002a/
+    why: Not retrieved in this pass, so it was not measured and the image was not committed.

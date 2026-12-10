@@ -1,0 +1,193 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_diffuser.kenforma
+# Author:         Kenforma examples
+# Description:    Vaned diffuser. Air enters an open annulus
+#                 on the intake face, turns outboard of the
+#                 tunnel flange, and leaves into the casing.
+#                 Twelve vanes bridge the hub and the shroud.
+#                 The through bore clears the shaft.
+#
+#                 Local frame: +Z aft. IntakeSeat is z = 0.
+#                 TunnelSeat is z = 16. CasingFlange is the
+#                 flange's aft face at z = 10.
+#
+#                 Demonstrates: extrude, cut_extrude,
+#                               loft (via the compressor's sequence),
+#                               polyline, pattern_circular.
+#
+#                 Specification: twelve two-guide lofted
+#                 radial r–θ vanes. Hub and tip NACA
+#                 sections (z = 1, 7 mm) sit on
+#                 offset_plane(XY, z). Each section is a
+#                 closed polyline. The chord lies in the
+#                 disk, not the θ–z flowpath. LE is at the
+#                 compressor exit; TE is at the flange bore,
+#                 clear of the Ø4.5 hole on the 92 mm
+#                 circle. The r = 40 flange-bore bridge is
+#                 at least 0.4 mm at hub and tip. Both bolt
+#                 circles are clearance holes. BCD_IF09
+#                 matches the intake. BCD_IF04 matches the
+#                 tunnel.
+#                 Threads are not modelled: the intake
+#                 screws are plain cylinders in the Ø4.5
+#                 holes. The tunnel pilot is r = 14.2 on
+#                 the tunnel spigot r = 14, 0.2 mm radial.
+#                 The casing spigot is r = 44.8 in the
+#                 casing bore r = 45, 0.2 mm radial. The
+#                 intake spigot is r = 43.8 in the bell
+#                 bore r = 44, 0.2 mm radial.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import sys
+from pathlib import Path
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+_AIRFOILS = str(Path(__file__).with_name('airfoils.py').resolve())
+_KEY = 'mtj_airfoils:' + _AIRFOILS
+_A = sys.modules.get(_KEY)
+if _A is None:
+    import importlib.util
+    _SPEC = importlib.util.spec_from_file_location(_KEY, _AIRFOILS)
+    _A = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_KEY] = _A
+    _SPEC.loader.exec_module(_A)
+
+units = UnitSystem('mm', 'degree')
+
+BCD_IF09 = 92.0 * mm
+BCD_IF04 = 40.0 * mm
+HOLE     = 4.5 * mm
+N_VANES  = 12
+
+part = Part(
+    name='micro_turbojet_diffuser',
+    units=units,
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+    color_hue=210.0,
+    part_number='KF-MTJ-0500',
+    description='DIFFUSER, VANED, BACKPLATE',
+)
+
+
+def _disk(name, z0, length, dia):
+    plane = (part.XY_plane if abs(float(z0.to('mm').magnitude)) < 1e-9
+             else part.offset_plane(part.XY_plane, offset=z0))
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        od = sk.circle(centre, radius=dia / 2.0, name='od')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(od) == dia / 2.0,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+def _ring(name, z0, length, r_out, r_in):
+    """Annulus. The passage is the gap this ring does not fill."""
+    plane = (part.XY_plane if abs(float(z0.to('mm').magnitude)) < 1e-9
+             else part.offset_plane(part.XY_plane, offset=z0))
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        outer = sk.circle(centre, radius=r_out, name='outer')
+        inner = sk.circle(centre, radius=r_in, name='inner')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(outer) == r_out,
+            sk.radius(inner) == r_in,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+# The inlet annulus (r = 16 to 40, z = 0 to 8) is never filled.
+# Floor closes it inboard of r = 30. Outboard of that, from
+# z = 8, the gas turns into the casing.
+_ring('IntakeSpigot', -3.0 * mm, 3.0 * mm, 43.8 * mm, 40.0 * mm)
+_disk('Hub',           0.0 * mm, 16.0 * mm, 32.0 * mm)
+_ring('Flange',        0.0 * mm, 10.0 * mm, 51.0 * mm, 40.0 * mm)
+_disk('Floor',         8.0 * mm,  4.0 * mm, 60.0 * mm)
+_ring('CasingSpigot', 10.0 * mm,  4.0 * mm, 44.8 * mm, 40.0 * mm)
+_disk('Tail',         12.0 * mm,  4.0 * mm, 54.0 * mm)
+
+aft = part.offset_plane(part.XY_plane, offset=16.0 * mm)
+
+@part.sketch(aft, name='sk_bore')
+def bore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=9.0 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 9.0 * mm,
+    )
+    return sk
+
+part.cut_extrude(bore, depth=20.0 * mm, name='Bore')
+
+@part.sketch(aft, name='sk_tunnel_pilot')
+def tunnel_pilot(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    # 0.2 mm radial on the tunnel spigot, r = 14.
+    id = sk.circle(centre, radius=14.2 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 14.2 * mm,
+    )
+    return sk
+
+part.cut_extrude(tunnel_pilot, depth=4.0 * mm, name='TunnelPilot')
+
+
+def _holes(name, z, depth, bcd, direction):
+    plane = (part.XY_plane if abs(float(z.to('mm').magnitude)) < 1e-9
+             else part.offset_plane(part.XY_plane, offset=z))
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(bcd / 2.0, 0.0 * mm, name='c')
+        h = sk.circle(centre, radius=HOLE / 2.0, name='h')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(h) == HOLE / 2.0,
+        )
+        return sk
+
+    cut = part.cut_extrude(
+        profile, depth=depth, direction=direction, name=name)
+    part.pattern_circular(cut, count=4, name=name + 's')
+    return cut
+
+
+_holes('IntakeClearance', 0.0 * mm, 8.0 * mm, BCD_IF09, '+Z')
+_holes('Clearance', 16.0 * mm, 4.0 * mm, BCD_IF04, '-Z')
+
+# r–θ airfoils on offset_plane(XY, z). Root still sits
+# in the hub; tip still overlaps the flange bore and stays
+# clear of the Ø4.5 hole on the 92 mm circle.
+# Planes, hub/tip sketches, LE/TE rails and the guided
+# loft follow the compressor's sequence
+# (micro_turbojet_compressor.kenforma).
+vane_body = _A.add_two_guide_row(part, 'diffuser', 'Vane')
+part.pattern_circular(
+    vane_body, axis=part.axis.Z, count=N_VANES, name='Vanes')
+
+part.rename_face('Flange.bottom',               'IntakeSeat')
+part.rename_face('IntakeSpigot.lateral_outer',  'IntakePilot')
+part.rename_face('IntakeClearance.wall',        'IntakeClearance_0')
+part.rename_face('Flange.top',                  'CasingFlange')
+part.rename_face('CasingSpigot.lateral_outer',  'CasingPilot')
+part.rename_face('Tail.top',                    'TunnelSeat')
+part.rename_face('TunnelPilot.wall',            'TunnelPilot')
+part.rename_face('Clearance.wall',              'Clearance_0')

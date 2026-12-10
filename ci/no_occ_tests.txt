@@ -1,0 +1,38 @@
+# The no-OCC shard's must-run list (QA seat; Lead 2, 2026-09-29 06:26 CT).
+#
+# Each test here skips itself wherever pythonocc-core is installed: it pins
+# what kenforma does WITHOUT OpenCascade (a loud refusal, an empty result,
+# no leaked ImportError). No occ runner can run them, so the no-OCC shard
+# runs exactly this list in a Python-only venv (pr-tier.yml job noocc,
+# release.yml job noocc; ci/no_occ_shard.py). Each must PASS there; a skip,
+# a failure or a missing id is red. The release judge reads the shard's
+# JUnit (--expect noocc), so none of these is allowlisted.
+#
+# tests/test_no_occ_shard.py pins this file against the tree: every test
+# whose skip condition is "OCC is installed" (skipif(HAS_OCC), an
+# `if occ_available(): pytest.skip(...)`, or `pytest.skip` in the else of
+# a successful `import OCC...`) must be listed, and every listed id must
+# be such a test. One nodeid per line.
+tests/test_analysis.py::TestMissingOcc::test_clearance_and_interference_share_the_refusal
+tests/test_analysis.py::TestMissingOcc::test_two_solid_parts_name_the_missing_kernel
+tests/test_assembly_clash.py::TestClashRefusals::test_clash_names_the_missing_kernel_when_occ_is_absent
+tests/test_clash_subprocess.py::TestStarfighterOnTheEditorTextPath::test_with_the_path_starfighter_is_not_a_clear
+tests/test_draft_analysis.py::TestNoGuessedStraddle::test_without_occ_a_cylinder_is_unknown
+tests/test_draft_analysis.py::TestNoGuessedStraddle::test_without_occ_a_lateral_along_its_axis_is_unknown
+tests/test_edge_pick.py::TestWithoutOccThePickIsSilent::test_pick_edge_at_returns_no_identifier
+tests/test_edge_pick.py::TestWithoutOccThePickIsSilent::test_resolve_pick_returns_none
+tests/test_edge_pick.py::TestWithoutOccThePickIsSilent::test_solid_edge_count_is_zero
+tests/test_edge_pick.py::TestWithoutOccThePickIsSilent::test_the_reason_is_the_published_constant
+tests/test_gl_loft_fallback.py::TestFallbackWithoutOcc::test_without_occ_refused_loft_stays_not_drawn
+tests/test_part_named_edge.py::TestWithoutOccTheAbsenceIsLoud::test_it_raises_runtime_error_not_index_error
+tests/test_part_named_edge.py::TestWithoutOccTheAbsenceIsLoud::test_the_index_is_not_what_is_wrong_so_it_is_not_mentioned
+tests/test_part_named_edge.py::TestWithoutOccTheAbsenceIsLoud::test_the_message_names_opencascade_as_the_cause
+tests/test_part_named_edge.py::TestWithoutOccTheAbsenceIsLoud::test_the_message_says_the_answer_differs_by_tier
+tests/test_step_import_d7_consume.py::TestAvailabilityProbesDoNotLeak::test_consume_returns_zero_without_occ
+tests/test_step_import_d7_consume.py::TestAvailabilityProbesDoNotLeak::test_import_step_does_not_refuse_without_occ
+tests/test_step_import_s1.py::TestImportStepNodeAndHash::test_explicit_current_stamps_s1_naming
+tests/test_step_import_s1.py::TestImportStepNodeAndHash::test_omitted_s1_naming_is_v1_and_unstamped
+tests/test_step_import_s1_color_consume.py::TestColorAvailabilityProbesDoNotLeak::test_consume_returns_zero_without_occ
+tests/test_step_import_s1_view.py::TestImportedMeshOverlayContracts::test_collect_without_occ_is_empty
+tests/test_stl_export.py::TestNoPythonoccIsASentence::test_the_real_probe_does_not_leak_importerror
+tests/test_ui_rib_emit.py::TestTheCallLandsInTheFile::test_validate_warns_without_occ_and_does_not_refuse

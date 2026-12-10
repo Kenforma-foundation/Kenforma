@@ -1,0 +1,68 @@
+# Kenforma cloud CI
+# =================
+# Owned by the QA seat (docs/team-plan.md §2, seat Q; §3 items 1 and 5).
+#
+# One gate, since 2026-09-07 (Andrew's decision): gitleaks, the one check
+# that must run somewhere token-scanning does not depend on which machine
+# is available. Everything else — lint, the pure-Python tier, occ, the
+# gpu/display/latex tiers — now runs on Andrew's self-hosted laptop
+# runner via docs/draft-workflows/hardware.yml's "quick" and "full" jobs,
+# using pytest-xdist so the laptop's 14 cores (8 workers; Andrew works on
+# the same machine) absorb what the hosted runners used to.
+#
+# Why: the account's hosted-runner minutes for the month ran out mid-
+# round — every ci.yml run from #269 (2026-09-07T14:38:44Z) on failed in
+# seconds, the quota refusing to start a job rather than a code failure.
+# Andrew raised the cap once already; moving the recurring cost off
+# metered hosted minutes and onto hardware he already owns is the fix
+# that does not recur next month.
+#
+# Python 3.11 is dropped, not merely unhosted: Andrew's decision the
+# same day, since the laptop is now the only test machine and it has
+# one 3.12 env. setup.py's python_requires is '>=3.12'.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ── Secret scanning ─────────────────────────────────────────────────
+  secrets:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: '8.28.0'
+      GITLEAKS_SHA256: 'a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb'
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0         # gitleaks scans commits, not just the tree
+
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          curl -sSLo gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz gitleaks
+          ./gitleaks version
+
+      # --redact keeps any hit out of the log: a workflow log is a worse
+      # place to publish a secret than the commit that leaked it.
+      # .gitleaksignore holds the one known historical finding, already
+      # revoked; see that file.
+      - name: Scan the full history
+        run: ./gitleaks git --redact --no-banner --exit-code 1 .

@@ -1,0 +1,84 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        first_hour.kendraw
+# Description:    Hour-path teaching sheet (Decision 4′ 0.1).
+#                 Top view letters shop-sheet □ on
+#                 Pad.side_0 → Pad.side_2. Front view binds
+#                 a LinearDimension to Pad.top — the same
+#                 face the 3D sketch sat on.
+#
+#                 This file lives next to docs/first-hour.md,
+#                 not in drawings/. The drawings sweep is an
+#                 OCC HLR gate; this leftover pins the
+#                 named-face consume, not a new HLR promise
+#                 after Union.
+#
+# Run with (needs pythonocc-core):
+#   kenforma draw docs/first-hour/first_hour.kendraw
+# ═══════════════════════════════════════════════════════════
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView,
+    LinearDimension,
+)
+
+d = Drawing(
+    sheet = Sheet.A(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Hour path — Pad ∪ Boss on Pad.top',
+        drawing_number = 'KF-1HR-0001-01',
+        author         = 'Kenforma hour path',
+        date           = date(2026, 9, 20),
+        notes          = 'Pad.top is the 3D sketch plane and the '
+                         'thickness rail. □ from Pad.side_0 → Pad.side_2.',
+    ),
+)
+
+part = d.load_part(
+    __file__,
+    '../../examples/first_hour.kenforma',
+)
+
+# Top view: pad is 40 × 40 mm. A-size is 215.9 × 279.4 mm.
+# VIEW_GAP_MM is 10. Front is 24 mm tall at y = 128 (sheet y 116–140);
+# this centre at 170 puts the top on y 150–190, 10 mm of air above
+# the front and still under the 279.4 mm sheet edge. At y = 160 the
+# two outlines met at y = 140.
+top = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = (80, 170),
+))
+
+# Shop-sheet consume: LinearDimension gained no square= field.
+# The part declared square=True on Pad.side_0 → Pad.side_2;
+# the rail letters □ before the value.
+# Above the top view (top edge y = 190). The 92 mm title block
+# ends at y = 104.7 on A-size. At (60, 100) this rail sat inside
+# that block.
+d.annotate(LinearDimension(
+    from_ = top.endpoint(part.named_face('Pad.side_0'), at='centroid'),
+    to_   = top.endpoint(part.named_face('Pad.side_2'), at='centroid'),
+    pos   = (60, 208),
+))
+
+# Front view: thickness on the same face the boss was sketched on.
+# The 24 mm strip centred at y = 70 sat inside the title block
+# (sheet y 58–82). Centre y = 128 puts it on sheet y 116–140,
+# 11.3 mm above the block and 10 mm below the top view.
+front = d.view(OrthographicView(
+    part       = part,
+    projection = 'front',
+    pos        = (80, 128),
+))
+
+# Mirror about the front view's centre would put this at x = 0, on the
+# sheet border. Nudged inside so the marks stay on the sheet, and
+# raised with the front view so the anchor clears the title block.
+d.annotate(LinearDimension(
+    from_ = front.endpoint(part.named_face('Pad.top'), at='centroid'),
+    to_   = front.endpoint(part.named_face('Pad.bottom'), at='centroid'),
+    pos   = (15, 128),
+))

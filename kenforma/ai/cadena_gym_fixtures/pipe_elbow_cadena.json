@@ -1,0 +1,112 @@
+{
+  "id": "pipe_elbow_cadena",
+  "task": "Tapered pipe transition swept 60 mm.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "inlet_sk",
+        "kind": "circle",
+        "name": "inlet",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 15
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "outlet_sk",
+        "kind": "circle",
+        "name": "outlet",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 10
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "sweep",
+      "arguments": {
+        "sketches": [
+          "inlet_sk",
+          "bad_outlet"
+        ],
+        "length": 60,
+        "name": "PipeRun",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "sweep",
+      "arguments": {
+        "sketches": [
+          "inlet_sk",
+          "outlet_sk"
+        ],
+        "length": 60,
+        "name": "PipeRun",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "sweep"
+    ],
+    "feature_names": [
+      "inlet_sk",
+      "outlet_sk",
+      "PipeRun"
+    ],
+    "min_n_features": 3,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": []
+  }
+}

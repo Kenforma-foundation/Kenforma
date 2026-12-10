@@ -1,0 +1,128 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           pipe_reducer.kenforma
+# Author:         Kenforma
+# Description:    Concentric pipe reducer  2" Sch 40 → 1.5" Sch 40
+#                 with short straight pipe runs on each end
+#                 to make the taper visually clear.
+#
+#                 Demonstrates:
+#                   1. pipe_size() — ASME B36.10M dimensions by NPS/schedule
+#                   2. part.sweep() — straight-spine frustum
+#                   3. part.cut_sweep() — hollow bore
+#
+#                 Geometry (ASME B36.10M + B16.9):
+#                   Large end:   NPS 2"   Sch 40  OD=2.375"  ID=2.067"
+#                   Small end:   NPS 1.5" Sch 40  OD=1.900"  ID=1.610"
+#                   Taper length:  3.5"  (ASME B16.9)
+#                   Pipe stubs:    1.0" each end (for visual clarity)
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+from kenforma.pipe  import pipe_size
+import math
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+LARGE   = pipe_size(2,   40)
+SMALL   = pipe_size(1.5, 40)
+# pipe_size() returns plain floats keyed to inches. Wrap once into
+# Quantities for the rest of the file to consume.
+LARGE_OD = LARGE.OD * inch
+SMALL_OD = SMALL.OD * inch
+LARGE_ID = LARGE.ID * inch
+SMALL_ID = SMALL.ID * inch
+TAPER   = 3.5 * inch  # ASME B16.9 reducer length
+STUB    = 1 * inch       # straight pipe stub on each end
+
+part = Part(
+    name      = 'pipe_reducer_2x1p5_sch40',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 220,
+)
+
+# ── Outer body: stub + taper + stub ────────────────────────
+
+# Feature 1: large end stub (constant 2" OD)
+@part.sketch(part.XY_plane)
+def large_stub_sk(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=LARGE_OD / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+@part.sketch(part.XY_plane)
+def large_stub_sk2(sk):   # same profile for other end of stub
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=LARGE_OD / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+LargeStub = part.sweep(large_stub_sk, large_stub_sk2, length=STUB, name='LargeStub')
+
+# Feature 2: taper body
+@part.sketch(part.XY_plane)
+def taper_large_sk(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=LARGE_OD / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+@part.sketch(part.XY_plane)
+def taper_small_sk(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=SMALL_OD / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+TaperBody = part.sweep(taper_large_sk, taper_small_sk, length=TAPER, name='TaperBody')
+
+# Feature 3: small end stub (constant 1.5" OD)
+@part.sketch(part.XY_plane)
+def small_stub_sk(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=SMALL_OD / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+@part.sketch(part.XY_plane)
+def small_stub_sk2(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=SMALL_OD / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+SmallStub = part.sweep(small_stub_sk, small_stub_sk2, length=STUB, name='SmallStub')
+
+# ── Bore: hollow the whole thing ───────────────────────────
+# Large bore through stub + taper, small bore through small stub
+
+@part.sketch(part.XY_plane)
+def bore_large_sk(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=LARGE_ID / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+@part.sketch(part.XY_plane)
+def bore_small_sk(sk):
+    O = sk.point(0 * inch, 0 * inch, name='O')
+    sk.circle(O, radius=SMALL_ID / 2, name='c')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+# Bore extends slightly past each end to punch through the flat endcaps.
+# Without this the frustum SDF creates closed caps and the ends look solid.
+BORE_EXTEND = 0.05 * inch   # 0.05" overhang past each end face
+FullBore = part.cut_sweep(
+    bore_large_sk, bore_small_sk,
+    length    = STUB + TAPER + STUB + BORE_EXTEND * 2,
+    z_offset  = BORE_EXTEND * -1,   # negative: bore starts before z=0
+    name      = 'FullBore',
+)

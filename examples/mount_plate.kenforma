@@ -1,0 +1,104 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           mount_plate.kenforma
+# Author:         Kenforma
+# Description:    Symmetrical bolt-pattern mounting plate.
+#
+#                 Demonstrates the constraint solver:
+#                   - Sketch is fully constrained (DOF = 0)
+#                   - solver.solve() confirms convergence before extrude
+#                   - Part has: extrude (plate body) + cut_extrude (bolt hole)
+#                     + 2× pattern_linear to produce a 2×2 hole array
+#
+#                 Key geometry:
+#                   Plate:  6.0 × 4.0 × 0.375 in  (6061 aluminum)
+#                   Holes:  4× Ø0.375 in (3/8-16 clearance)
+#                   Layout: symmetric, 0.75 in edge margin → 4.5 × 2.5 in BCD
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part   import Part, Material
+from kenforma.color  import ColorRegistry
+from kenforma.solver import ConstraintSolver, SolverConfig
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ──────────────────────────────────────────────
+WIDTH       = 6.0 * inch    # plate width         (in)
+HEIGHT      = 4.0 * inch    # plate height        (in)
+THICK       = 0.375 * inch  # plate thickness     (in)
+BOLT_DIA    = 0.375 * inch  # bolt hole diameter  (in)  3/8-16 clearance
+EDGE_MARGIN = 0.75 * inch   # hole-centre to edge (in)
+N_HOLES_X   = 2      # holes along X  [int — not ambient-wrapped]
+N_HOLES_Y   = 2      # holes along Y  [int]
+
+# Hole-centre to hole-centre spacing (centre-to-centre)
+SPACING_X = WIDTH  - 2.0 * EDGE_MARGIN   # 4.5 in
+SPACING_Y = HEIGHT - 2.0 * EDGE_MARGIN   # 2.5 in
+
+# ── Part ────────────────────────────────────────────────────
+part = Part(
+    name     = 'mount_plate',
+    units    = units,
+    material = Material.aluminum(),
+    registry = reg,
+    color_hue = 328.0,
+)
+
+# ── Sketch 1: rectangular plate profile ─────────────────────
+@part.sketch(part.XY_plane)
+def plate_profile(sk):
+    A = sk.point(0.0 * inch,   0.0 * inch,    name='A')
+    B = sk.point(WIDTH, 0.0 * inch,    name='B')
+    C = sk.point(WIDTH, HEIGHT, name='C')
+    D = sk.point(0.0 * inch,   HEIGHT, name='D')
+
+    L1 = sk.line(A, B, name='L1')
+    L2 = sk.line(B, C, name='L2')
+    L3 = sk.line(C, D, name='L3')
+    L4 = sk.line(D, A, name='L4')
+
+    sk.constrain(
+        sk.coincident(A, sk.origin),
+        sk.horizontal(L1), sk.horizontal(L3),
+        sk.vertical(L2),   sk.vertical(L4),
+        sk.length(L1) == WIDTH,
+        sk.length(L2) == HEIGHT,
+    )
+    return sk
+
+# ── Feature 1: extrude the plate ────────────────────────────
+PlateBody = part.extrude(plate_profile, depth=THICK, name='PlateBody')
+
+# ── Sketch 2: bolt-hole template (bottom-left corner hole) ──
+bolt_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+@part.sketch(bolt_face)
+def hole_profile(sk):
+    ctr = sk.point(EDGE_MARGIN, EDGE_MARGIN, name='ctr')
+    sk.circle(ctr, radius=BOLT_DIA / 2.0, name='BoltHole')
+    sk.constrain(sk.fixed_point(ctr))
+    return sk
+
+# ── Feature 2: cut one bolt hole ────────────────────────────
+Cut1 = part.cut_extrude(hole_profile, depth=THICK, name='Cut1')
+
+# ── Feature 3: 2× pattern along X ───────────────────────────
+RowPattern = part.pattern_linear(
+    Cut1,
+    direction = '+X',
+    spacing   = SPACING_X,
+    count     = N_HOLES_X,
+    name      = 'RowPattern',
+)
+
+# ── Feature 4: 2× pattern along Y → 2×2 bolt array ─────────
+BoltPattern = part.pattern_linear(
+    RowPattern,
+    direction = '+Y',
+    spacing   = SPACING_Y,
+    count     = N_HOLES_Y,
+    name      = 'BoltPattern',
+)

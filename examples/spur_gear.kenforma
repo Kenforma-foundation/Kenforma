@@ -1,0 +1,197 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           spur_gear.kenforma
+# Author:         Kenforma
+# Description:    Parametric involute spur gear — Module 2, 24 teeth
+#
+#                 AGMA standard geometry:
+#                   Module m = 2 mm, Z = 24, α = 20°
+#                   Pitch dia  Dp = 48 mm
+#                   Tip dia    Da = 52 mm  (addendum)
+#                   Root dia   Dr = 43 mm  (dedendum)
+#                   Base dia   Db ≈ 45.1 mm
+#                   Face width B = 20 mm
+#                   Bore Ø14 mm + DIN 6885 4×2.5 key slot
+#
+#                 RENDERING NOTE
+#                 ───────────────
+#                 Two rendering modes available — toggle HIGH_DETAIL:
+#
+#                 HIGH_DETAIL = False (default, fast):
+#                   Gear blank + 24 correctly-sized ellipse cuts.
+#                   Ellipse dimensions match the true involute gap shape:
+#                     semi_major (tangential) = π×RP/N/2 = 1.571mm
+#                     semi_minor (radial)     = (RA-RR)/2 = 2.250mm
+#                   Renders in ~100ms. Correct tooth count and spacing.
+#
+#                 HIGH_DETAIL = True (exact, slow):
+#                   True involute polyline profile — 1200-point closed
+#                   polygon. Exact AGMA geometry. Renders in ~60s on CPU.
+#                   Use when GPU is active (RTX PRO 2000 / cuda backend).
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+HIGH_DETAIL = False   # True = exact involute polyline (slow on CPU)
+
+# ── Gear parameters ─────────────────────────────────────────
+M     = 2 * mm
+N     = 24
+FW    = 20 * mm
+BORE  = 14 * mm
+KW    = 4 * mm
+KD    = 2.5 * mm
+
+RP    = M * N / 2
+RB    = RP * math.cos(math.radians(20))
+RA    = RP + M
+RR    = RP - M * 5 / 4
+
+TOOTH_ANGLE = 2 * math.pi / N
+HALF_TOOTH  = math.pi / N
+
+# Plain-float fraction helper (avoids AST ambient unit wrapping)
+def _f(a, b):
+    return math.fabs(a) / math.fabs(b)
+
+# Correct ellipse dimensions for gap shape
+# semi_major = half the tooth space at pitch circle (tangential)
+# semi_minor = half the full depth (addendum + dedendum)
+GAP_TANG = math.pi * RP / N     # tooth space at pitch circle ≈ 3.14mm
+GAP_RADL = abs(RA - RR)         # full depth = addendum + dedendum = 4.0mm
+
+part = Part(
+    name      = 'spur_gear_m2z24',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 42,
+)
+
+if HIGH_DETAIL:
+    # ── TRUE INVOLUTE POLYLINE (exact, slow on CPU) ─────────
+    def _inv_pt(rb, t):
+        return rb*(math.cos(t)+t*math.sin(t)), rb*(math.sin(t)-t*math.cos(t))
+    def _inv_at_r(rb, r):
+        return math.sqrt(max(0.0, (r/rb)**2-1))
+    def _rot(x, y, a):
+        return x*math.cos(a)-y*math.sin(a), x*math.sin(a)+y*math.cos(a)
+    def _tooth(rb, rr, rp, ra, nf=16, nt=8, nr=8):
+        t_base=_inv_at_r(rb,max(rb,rr)); t_tip=_inv_at_r(rb,ra)
+        t_pitch=_inv_at_r(rb,rp)
+        ix,iy=_inv_pt(rb,t_pitch); phi=math.atan2(iy,ix)
+        rot=HALF_TOOTH/2-phi
+        right=[]
+        for i in range(nf+1):
+            t=t_base+(t_tip-t_base)*i/nf; x,y=_inv_pt(rb,t)
+            r=math.sqrt(x*x+y*y); a=math.atan2(y,x)+rot
+            right.append((r*math.cos(a),r*math.sin(a)))
+        ang_r=math.atan2(right[-1][1],right[-1][0]); ang_l=-ang_r
+        tip=[(ra*math.cos(ang_r+(ang_l-ang_r)*i/nt),
+              ra*math.sin(ang_r+(ang_l-ang_r)*i/nt)) for i in range(1,nt+1)]
+        left=[(x,-y) for x,y in reversed(right)]
+        alb=math.atan2(left[-1][1],left[-1][0])
+        arb=math.atan2(right[0][1],right[0][0])
+        anxt=arb-TOOTH_ANGLE
+        root=[(rr*math.cos(alb+(anxt-alb)*i/nr),
+               rr*math.sin(alb+(anxt-alb)*i/nr)) for i in range(1,nr+1)]
+        return right+tip+left+root
+    one=_tooth(RB,RR,RP,RA)
+    gear_pts=[]
+    for i in range(N):
+        for x,y in one: gear_pts.append(_rot(x,y,-TOOTH_ANGLE*i))
+
+    @part.sketch(part.XY_plane)
+    def gear_profile(sk):
+        sk.polyline(gear_pts, name='involute')
+        return sk
+    GearBody = part.extrude(gear_profile, depth=FW, name='GearBody')
+
+else:
+    # ── FAST ELLIPSE APPROXIMATION (default) ─────────────────
+    # Gear blank cylinder
+    @part.sketch(part.XY_plane)
+    def blank_profile(sk):
+        O = sk.point(0 * mm, 0 * mm, name='O')
+        sk.circle(O, radius=RA, name='tip_circle')
+        sk.constrain(sk.fixed_point(O))
+        return sk
+
+    GearBlank = part.extrude(blank_profile, depth=FW, name='GearBlank')
+
+    # Single tooth gap: ellipse at pitch circle, tangentially oriented
+    # semi_major = half tooth space (tangential), semi_minor = half full depth
+    # Gap must extend past the blank tip circle (RA) to open the face.
+    # Same principle as the pipe reducer bore: cuts must exceed the body.
+    # Extend by M past the tip so the gap breaks through cleanly.
+    GAP_OUTER  = RA + M               # one module past the tip = 28mm
+    GAP_CTR_R  = (RR + GAP_OUTER) / 2  # midpoint = 25mm
+    GAP_SEMI_N = (GAP_OUTER - RR) / 2  # half-depth = 3mm (root to past-tip)
+
+    # Sketched on the top face: a cut travels along its sketch
+    # plane's *negative* normal, so one sketched on XY_plane aims
+    # -Z, away from a blank extruded +Z from that same plane.
+    @part.sketch(part.offset_plane(part.XY_plane, offset=FW))
+    def gap_profile(sk):
+        ctr = sk.point(GAP_CTR_R, 0 * mm, name='gap_ctr')
+        sk.ellipse(
+            ctr,
+            semi_major = GAP_TANG * _f(1, 2),   # tangential half-width = 1.57mm
+            semi_minor = GAP_SEMI_N,             # radial: root to past-tip = 3mm
+            angle      = 90 * degree,
+            name       = 'gap',
+        )
+        sk.constrain(sk.fixed_point(ctr))
+        return sk
+
+    GapCut = part.cut_extrude(gap_profile, depth=FW, name='GapCut')
+    ToothPattern = part.pattern_circular(
+        GapCut, axis=part.axis.Z, count=N, angle=360 * degree, name='ToothPattern')
+
+# ── Bore ───────────────────────────────────────────────────
+# The face the remaining cuts enter from — see gap_profile above.
+top_face = part.offset_plane(part.XY_plane, offset=FW)
+
+@part.sketch(top_face)
+def bore_profile(sk):
+    O = sk.point(0 * mm, 0 * mm, name='O')
+    sk.circle(O, radius=BORE / 2, name='bore')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+BoreCut = part.cut_extrude(bore_profile, depth=FW, name='BoreCut')
+
+# ── Key slot ────────────────────────────────────────────────
+# Moved to top_face with the bore above, so the tool enters the gear
+# rather than aiming -Z into thin air. Cutting it splits the bore's
+# cylindrical face in two at the cylinder's seam, and BoreCut.lateral
+# is one name over both pieces. That is handled in the binder now
+# rather than avoided here: see docs/face-binding-status.md §4b.
+@part.sketch(top_face)
+def key_profile(sk):
+    KY = BORE / 2 + KD / 2
+    A = sk.point(-KW / 2, KY - KD / 2, name='kA')
+    B = sk.point( KW / 2, KY - KD / 2, name='kB')
+    C = sk.point( KW / 2, KY + KD / 2, name='kC')
+    D = sk.point(-KW / 2, KY + KD / 2, name='kD')
+    sk.constrain(
+        sk.fixed_point(A), sk.fixed_point(B),
+        sk.fixed_point(C), sk.fixed_point(D),
+    )
+    # Join the corners. Without these the sketch is four fixed points and
+    # no boundary, so KeyCut cut nothing and the gear shipped without its
+    # keyway while still naming KeyCut.wall and KeyCut.bottom.
+    sk.line(A, B, name='kAB')
+    sk.line(B, C, name='kBC')
+    sk.line(C, D, name='kCD')
+    sk.line(D, A, name='kDA')
+    return sk
+
+KeyCut = part.cut_extrude(key_profile, depth=FW, name='KeyCut')

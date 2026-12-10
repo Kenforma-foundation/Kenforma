@@ -1,0 +1,87 @@
+# ═══════════════════════════════════════════════════════════
+# ASSEMBLY:       rocker_arm.kenforma
+# Author:         Kenforma
+# Description:    Rocker arm linkage — 3-body assembly solved
+#                 simultaneously.  Designed to stress-test the JAX
+#                 autodiff constraint solver.
+#
+#                 Bodies:
+#                   base_plate  — fixed ground body, 4×2×0.5 in
+#                   rocker      — 6×0.75×0.5 in arm, pivots on base
+#                   push_rod    — 0.375 dia × 3.0 in connecting rod
+#
+#                 Mates (6 declared, base_plate anchored by being the
+#                 only instance left at the identity transform):
+#                   rocker_seat     — base top coincident w/ rocker base
+#                   rocker_x_align  — rocker X axis along base X
+#                   rocker_y_align  — rocker Y axis along base Y
+#                   rod_seat        — rocker top coincident w/ rod base
+#                   rod_concentric  — rod Z axis on rocker Z axis
+#                   rod_lever_arm   — rod seat a set distance from the
+#                                     base -X datum face
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.assembly import Assembly
+from kenforma.units import UnitSystem, degree, inch
+
+units = UnitSystem('inch', 'degree')
+
+assembly = Assembly(name='rocker_arm', units=units)
+
+# ── Bodies ────────────────────────────────────────────────
+base   = assembly.insert('mount_plate.kenforma', name='base_plate')
+rocker = assembly.insert('bracket.kenforma',     name='rocker')
+rod    = assembly.insert('bolt.kenforma',         name='push_rod')
+
+# ── Placement ────────────────────────────────────────────
+base.fixed()
+
+# Rocker sits on top of the base plate
+rocker.translate(1.0 * inch, 0.75 * inch, 0.375 * inch)   # offset from base corner, raised to top face
+
+# Push rod stands vertically at the rocker tip
+rod.translate(5.0 * inch, 1.5 * inch, 0.375 * inch)
+rod.rotate_x(90.0 * degree)                    # reorient — rod axis along Z
+
+# ── Mates ─────────────────────────────────────────────────
+# Base top face coincident with rocker bottom face
+assembly.mate_coincident(
+    base.face('+Z'),
+    rocker.face('-Z'),
+    name='rocker_seat',
+)
+# Rocker X-axis aligned with base X-axis
+assembly.mate_aligned(
+    base.axis('X'),
+    rocker.axis('X'),
+    name='rocker_x_align',
+)
+# Rocker Y-axis aligned with base Y-axis
+assembly.mate_aligned(
+    base.axis('Y'),
+    rocker.axis('Y'),
+    name='rocker_y_align',
+)
+# Push rod bottom coincident with rocker top face
+assembly.mate_coincident(
+    rocker.face('+Z'),
+    rod.face('-Z'),
+    name='rod_seat',
+)
+# Push rod concentric with rocker hole (radial position)
+assembly.mate_concentric(
+    rocker.axis('Z'),
+    rod.axis('Z'),
+    name='rod_concentric',
+)
+# Lever arm: push rod seat held 4.5 in from the base -X datum face.
+# The distance is signed along the datum face's own normal, and the -X
+# face points away from the rod, so the separation is -4.5 in.
+assembly.mate_distance(
+    base.face('-X'),
+    rod.face('-Z'),
+    distance=-4.5 * inch,
+    name='rod_lever_arm',
+)

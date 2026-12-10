@@ -1,0 +1,10 @@
+# Kenforma project configuration.
+#
+# Found the way git finds .git: by walking up from the file being run
+# until this file appears. Applies to every part and drawing under it,
+# so two people working on the same repository stamp identical output.
+
+[organisation]
+# The name that lands in a drawing's title block and in a STEP file's
+# header -- what an outside reader sees. A project replaces this.
+name = "Kenforma"

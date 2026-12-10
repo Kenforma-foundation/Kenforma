@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How to report and contribute
+    url: https://github.com/Kenforma-foundation/kenforma/blob/main/CONTRIBUTING.md
+    about: Use the Bug report or Feature request templates. CONTRIBUTING covers license, DCO, and when not to open a PR.

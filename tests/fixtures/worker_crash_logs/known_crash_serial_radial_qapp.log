@@ -1,0 +1,20 @@
+........................................................................ [ 71%]
+........................................................................ [ 73%]
+........................................................................ [ 76%]
+Fatal Python error: Segmentation fault
+
+Current thread 0x00007c528e01c740 (most recent call first):
+  File "/home/user/kenforma/tests/test_ui_radial_menu_wiring.py", line 51 in qapp
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/fixtures.py", line 998 in call_fixture_func
+  File "/home/user/kf-venv/lib/python3.12/site-packages/_pytest/fixtures.py", line 1328 in pytest_fixture_setup
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_callers.py", line 121 in _multicall
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 120 in _hookexec
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pluggy/_hooks.py", line 512 in __call__
+  File "/home/user/kf-venv/lib/python3.12/site-packages/pytest/__main__.py", line 9 in <module>
+  File "<frozen runpy>", line 88 in _run_code
+  File "<frozen runpy>", line 198 in _run_module_as_main
+
+Extension modules: numpy._core._multiarray_umath, numpy.linalg._umath_linalg, ... (total: 76)
+/home/user/_temp/step.sh: line 6: 1109174 Segmentation fault      (core dumped) "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -q --tb=short -rs -m "gpu or display or latex" -p no:cacheprovider
+..................................................
+##[error]Process completed with exit code 139.

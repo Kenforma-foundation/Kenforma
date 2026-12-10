@@ -1,0 +1,64 @@
+# ═══════════════════════════════════════════════════════════
+# ASSEMBLY:       angle_bracket.kenforma
+# Author:         Kenforma
+# Description:    Two brackets joined at 90 degrees — L-frame assembly.
+#
+#                 Demonstrates:
+#                   - Rotation placement (rotate_z)
+#                   - Angle mate
+#                   - set_pose() 6-DOF placement
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.assembly import Assembly
+from kenforma.units import UnitSystem, degree, inch
+
+units    = UnitSystem('inch', 'degree')
+assembly = Assembly(name='angle_bracket', units=units, base_path=__file__)
+
+# ── Insert parts ─────────────────────────────────────────────────────────────
+bracket_h = assembly.insert('bracket.kenforma', name='bracket_horiz')
+bracket_v = assembly.insert('bracket.kenforma', name='bracket_vert')
+
+# ── Placement ────────────────────────────────────────────────────────────────
+# Horizontal bracket fixed at origin
+bracket_h.fixed()
+
+# Vertical bracket rotated around X, translated up by bracket height
+# bracket HEIGHT = 4.0 in, THICK = 0.25 in.
+# rx=90° is a stationary point of ANGLE(90) (joint-face normals already
+# parallel, zero gradient). Cold then a milliradian 3-axis Euler nudge
+# split backends: dense/numpy/JAX → Rx(180), sparse → Rz(180). 135°
+# is off that ridge; every backend's cold start lands on Rx(180).
+bracket_v.set_pose(
+    tx=0.0 * inch, ty=4.0 * inch, tz=0.0 * inch,    # translated up 4 in in Y
+    rx=135.0 * degree,                   # off the ANGLE(90) parallel ridge
+    ry=0.0 * degree,
+    rz=0.0 * degree,
+)
+
+# ── Mates ────────────────────────────────────────────────────────────────────
+# The two brackets meet at 90 degrees
+assembly.mate_angle(
+    bracket_h.face('+Y'),
+    bracket_v.face('-Z'),
+    angle=90.0 * degree,
+    name='right_angle',
+)
+
+# They share the same X axis (same width direction)
+assembly.mate_aligned(
+    bracket_h.axis('X'),
+    bracket_v.axis('X'),
+    name='x_align',
+)
+
+# The joint face of horizontal bracket touches the bottom of vertical at 0 gap
+# (point-on-plane distance=0, leaving the 90-degree angle mate above unconstrained)
+assembly.mate_distance(
+    bracket_h.face('+Y'),
+    bracket_v.face('-Z'),
+    distance=0.0 * inch,
+    name='joint_face',
+)

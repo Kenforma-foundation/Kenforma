@@ -1,0 +1,69 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           gdt_pad.kenforma
+# Description:    30 × 20 × 6 mm pad with a three-plane datum
+#                 frame and one form tolerance. One-feature
+#                 tutorial for GD&T furniture on a tiny part —
+#                 not bracket-scale, no holes, no pattern.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH = 30.0 * mm   # X, the long edges
+DEPTH = 20.0 * mm   # Y, the short edges
+THICK =  6.0 * mm
+ZERO  =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'gdt_pad',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 164.0,
+    part_number = 'KF-GDT-0001',
+    description = 'PAD, DATUM-AND-FLATNESS TUTORIAL, 6061-T6',
+)
+
+# ── Host pad ───────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def pad_profile(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, DEPTH),
+        (ZERO,  DEPTH),
+    ], name='outline')
+    return sk
+
+Pad = part.extrude(pad_profile, depth=THICK, name='Pad')
+
+# ── Taught furniture: datums A/B/C and one form FCF ────────
+# Datums are facts about the geometry, not about a sheet
+# (docs/phase-d5-gdt-design.md D5-3). Named from the polyline
+# edges in order: side_0 is Y = 0 (long flank), side_3 is
+# X = 0 (short end).
+#
+# A — Pad.bottom, the seating face. Primary.
+# B — Pad.side_0, the long Y = 0 flank. Secondary.
+# C — Pad.side_3, the short X = 0 end. Tertiary.
+part.named_face('Pad.bottom').as_datum('A')
+part.named_face('Pad.side_0').as_datum('B')
+part.named_face('Pad.side_3').as_datum('C')
+
+from kenforma.drawing.annotation import Characteristic, ToleranceZone
+
+# Flatness of the top. A form tolerance, so it cites no
+# datums: it constrains Pad.top against itself.
+part.named_face('Pad.top').tolerance(
+    Characteristic.FLATNESS,
+    ToleranceZone(0.05),
+)

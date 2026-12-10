@@ -1,0 +1,118 @@
+{
+  "id": "sweep_duct_cadena",
+  "task": "Circular 20 mm duct swept 80 mm along Z.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "duct_start",
+        "kind": "circle",
+        "name": "c0",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 10
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "duct_end",
+        "kind": "circle",
+        "name": "c1",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 10
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "sweep",
+      "arguments": {
+        "sketches": [
+          "missing_sk",
+          "duct_end"
+        ],
+        "length": 80,
+        "name": "Duct",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "list_features",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "sweep",
+      "arguments": {
+        "sketches": [
+          "duct_start",
+          "duct_end"
+        ],
+        "length": 80,
+        "name": "Duct",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "sweep"
+    ],
+    "feature_names": [
+      "duct_start",
+      "duct_end",
+      "Duct"
+    ],
+    "min_n_features": 3,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": []
+  }
+}

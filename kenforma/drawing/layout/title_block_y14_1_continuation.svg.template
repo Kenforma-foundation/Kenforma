@@ -1,0 +1,72 @@
+<!--
+  kenforma.drawing.layout — title_block_y14_1_continuation.svg.template
+  =====================================================================
+  Reduced Y14.1 continuation block. Not the default.
+
+  A continuation sheet uses the full block (title_block_y14_1.svg.template)
+  unless the author selects this file: Sheet(..., title_block=this)
+  or Drawing.add_sheet(..., continuation_block=True).
+
+  190 mm wide, like the full block, so the lower-right anchor does not
+  move. 36 mm tall: the full block's 22 mm identification cell
+  (drawing number + CAGE code + REV) plus a 14 mm band. That band is
+  SIZE | SCALE | SHEET n OF m. The CAGE cell is the same 48 mm strip
+  as sheet 1, and only inside the identification cell. No company,
+  title, drawn-by, date, or notes.
+
+  Local origin is the lower-left of the block. The numbers are
+  CONTINUATION_BLOCK_LABELS; the multi-sheet test compares them.
+  See LEAD_Y14_1_READING in kenforma/drawing/layout/title_block.py.
+-->
+
+<g class="title-block" font-family="sans-serif">
+  <rect x="0" y="0" width="190" height="36"
+        fill="white" stroke="black" stroke-width="0.5"/>
+
+  <line x1="0" y1="14" x2="190" y2="14" stroke="black" stroke-width="0.3"/>
+  <line x1="60" y1="0" x2="60" y2="14" stroke="black" stroke-width="0.3"/>
+  <line x1="120" y1="0" x2="120" y2="36" stroke="black" stroke-width="0.3"/>
+  <!-- CAGE CODE, identification cell only (y=14..36). The bottom
+       band is not split. -->
+  <line x1="72" y1="14" x2="72" y2="36" stroke="black" stroke-width="0.3"/>
+
+  <!-- Identification cell. Group top is the caption baseline (31);
+       the value sits 7 mm down, baseline 24. Both letter at the
+       5.0 mm capital em (6.84). -->
+  <g transform="translate(4, 31) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">DRAWING NO.</text>
+    <text x="0" y="7" font-size="6.84" font-weight="bold">{{drawing_number}}</text>
+  </g>
+
+  <!-- CAGE code, same pitch as DRAWING NO. (caption baseline 31,
+       value baseline 24). Empty when cage is unset. -->
+  <g transform="translate(76, 31) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">CAGE CODE</text>
+    <text x="0" y="7" font-size="6.84" font-weight="bold">{{cage}}</text>
+  </g>
+
+  <!-- REV baseline is 16 (group top 31, offset 15). 2.5 mm em, same
+       clearance off the y=14 divider as the full block's REV line. -->
+  <g transform="translate(124, 31) scale(1, -1)">
+    <text x="0" y="15" font-size="2.5" fill="#666">REV {{revision}}</text>
+  </g>
+
+  <!-- Bottom band, title-row pitch: caption baseline 9, value
+       baseline 2 (group top 9, offset 7). Both letter at the
+       5.0 mm capital em (6.84). -->
+  <g transform="translate(4, 9) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">SIZE</text>
+    <text x="0" y="7" font-size="6.84">{{sheet_size}}</text>
+  </g>
+
+  <g transform="translate(64, 9) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">SCALE</text>
+    <text x="0" y="7" font-size="6.84">{{scale}}</text>
+  </g>
+
+  <!-- SHEET n OF m shares the value baseline (2). 3.0 mm capital:
+       font-size is fmt(lettering_em_size(3)) = 4.104. -->
+  <g transform="translate(124, 2) scale(1, -1)">
+    <text x="0" y="0" font-size="4.104">{{sheet}}</text>
+  </g>
+</g>

@@ -1,0 +1,62 @@
+[
+  [
+    "Ctrl+N",
+    "New"
+  ],
+  [
+    "Ctrl+O",
+    "Open"
+  ],
+  [
+    "Ctrl+W",
+    "Close"
+  ],
+  [
+    "Ctrl+S",
+    "Save"
+  ],
+  [
+    "Ctrl+Shift+S",
+    "Save As"
+  ],
+  [
+    "Ctrl+Q",
+    "Exit"
+  ],
+  [
+    "Ctrl+K",
+    "More commands…"
+  ],
+  [
+    "Ctrl+Shift+G",
+    "Commit\u2026"
+  ],
+  [
+    "F5",
+    "Run"
+  ],
+  [
+    "Ctrl+\\",
+    "Toggle Viewport"
+  ],
+  [
+    "Ctrl+E",
+    "Show Code Editor"
+  ],
+  [
+    "Ctrl+Shift+F",
+    "Named Faces"
+  ],
+  [
+    "Ctrl+Shift+T",
+    "PMI"
+  ],
+  [
+    "Ctrl+Shift+D",
+    "Suggest dimensions\u2026"
+  ],
+  [
+    "Ctrl+?",
+    "Keyboard Shortcuts"
+  ]
+]

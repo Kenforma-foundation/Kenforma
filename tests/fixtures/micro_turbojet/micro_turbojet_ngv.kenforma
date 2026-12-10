@@ -1,0 +1,177 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_ngv.kenforma
+# Author:         Kenforma examples
+# Description:    Nozzle guide vane ring. An open annulus
+#                 from r = 18 to r = 32, eight vanes, a
+#                 skirt that slides over the outer liner,
+#                 and a hub the rear housing seats in.
+#
+#                 Local frame: +Z aft. CasingFlange is z = 0.
+#                 The flange is 4 mm. Its aft face is where
+#                 the exhaust cone sits, so there is no gap
+#                 between those flanges. A 3 mm spigot,
+#                 r = 40, sticks into the cone's pilot.
+#                 The hub bore is Ø32.4, 0.2 mm radial
+#                 clearance on the housing (Ø32). The
+#                 shoulder at z = 6 is the face that housing
+#                 sits on, from r = 13 out. The hub disk is
+#                 1 mm thick, so its aft face is at z = 7.
+#                 The turbine cone clears that relief corner
+#                 by about 1.2 mm.
+#                 The casing pilot is r = 44.8 in the casing
+#                 bore r = 45, 0.2 mm radial. The skirt runs
+#                 from z = -24 to
+#                 z = 2 so it still overlaps the liner when
+#                 CASING_LENGTH grows from 62 mm to 78 mm.
+#
+#                 Demonstrates: extrude, cut_extrude,
+#                               polyline, pattern_circular.
+#
+#                 Specification: eight two-guide lofted
+#                 airfoils. Hub and tip NACA sections
+#                 (r = 17.6, 32.4 mm) sit on
+#                 offset_plane(YZ, r). Each section is a
+#                 closed polyline. guides=['le', 'te']
+#                 run along the radial span so the vane
+#                 follows the axial flowpath, not an r–θ
+#                 plate fanned out like a spoke. Stagger
+#                 is 35–50° from the axis, more at the tip.
+#                 Camber is the stator sign.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import sys
+from pathlib import Path
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+_AIRFOILS = str(Path(__file__).with_name('airfoils.py').resolve())
+_KEY = 'mtj_airfoils:' + _AIRFOILS
+_A = sys.modules.get(_KEY)
+if _A is None:
+    import importlib.util
+    _SPEC = importlib.util.spec_from_file_location(_KEY, _AIRFOILS)
+    _A = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_KEY] = _A
+    _SPEC.loader.exec_module(_A)
+
+units = UnitSystem('mm', 'degree')
+
+N_VANES  = 8
+# Shared with the casing and the exhaust cone.
+BCD_IF11 = 100.0 * mm
+HOLE     = 4.5 * mm
+
+part = Part(
+    name='micro_turbojet_ngv',
+    units=units,
+    material=Material.inconel(),
+    registry=ColorRegistry(),
+    color_hue=280.0,
+    part_number='KF-MTJ-0800',
+    description='RING, NOZZLE GUIDE VANE, 8 VANE',
+)
+
+
+def _disk(name, z0, length, dia):
+    plane = part.offset_plane(part.XY_plane, offset=z0)
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        od = sk.circle(centre, radius=dia / 2.0, name='od')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(od) == dia / 2.0,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+def _ring(name, z0, length, r_out, r_in):
+    plane = part.offset_plane(part.XY_plane, offset=z0)
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        outer = sk.circle(centre, radius=r_out, name='outer')
+        inner = sk.circle(centre, radius=r_in, name='inner')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(outer) == r_out,
+            sk.radius(inner) == r_in,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+# The gas annulus, r = 18 to 32, is the gap between Hub and
+# the flange / spigot rings. It is not cut out of a solid,
+# so the vanes can bridge it without filling it back in.
+_ring('Pilot',  -4.0 * mm, 6.0 * mm, 44.8 * mm, 42.0 * mm)
+_ring('Skirt', -24.0 * mm, 26.0 * mm, 35.0 * mm, 33.5 * mm)
+_ring('Flange',  0.0 * mm, 4.0 * mm, 58.0 * mm, 32.0 * mm)
+# Housing OD is 32. The bore is 32.4, and the ring stops
+# at the shoulder plane so the shoulder face stays exposed.
+_ring('Hub',     0.0 * mm, 6.0 * mm, 18.0 * mm, 16.2 * mm)
+_disk('HubAft',  6.0 * mm, 1.0 * mm, 36.0 * mm)
+# Spigot into the cone. 3 mm of the cone's 4 mm pilot.
+_ring('Spigot',  4.0 * mm, 3.0 * mm, 40.0 * mm, 32.0 * mm)
+
+aft = part.offset_plane(part.XY_plane, offset=7.0 * mm)
+
+@part.sketch(aft, name='sk_shaft_clear')
+def shaft_clear(sk):
+    # Opens the aft face out to r = 13. The disk is 1 mm
+    # thick, so this cut stops on the housing seat at
+    # z = 6. The seat itself stays r = 13 to 16. The
+    # turbine cone clears the relief corner by about
+    # 1.2 mm. The shaft shoulder (r = 8 at SHAFT_DIA 10)
+    # is inside this cut as well.
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=13.0 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 13.0 * mm,
+    )
+    return sk
+
+part.cut_extrude(shaft_clear, depth=1.0 * mm, name='ShaftClear')
+
+@part.sketch(part.XY_plane, name='sk_bolt')
+def bolt(sk):
+    centre = sk.point(BCD_IF11 / 2.0, 0.0 * mm, name='c')
+    h = sk.circle(centre, radius=HOLE / 2.0, name='h')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(h) == HOLE / 2.0,
+    )
+    return sk
+
+bolt_cut = part.cut_extrude(bolt, depth=4.0 * mm, direction='+Z', name='Clearance')
+part.pattern_circular(bolt_cut, count=4, name='Clearances')
+
+# YZ at hub / tip: sketch-x circumferential, sketch-y
+# axial. Root 0.4 mm inside the hub wall (r = 18). Tip
+# 0.4 mm inside the flange (inner r = 32), matching the
+# old +X extrude so the vane still bridges the annulus.
+# LE/TE rails run radially along the flowpath span.
+# Planes, hub/tip sketches, LE/TE rails and the guided
+# loft are written in micro_turbojet_compressor.kenforma.
+vane_body = _A.add_two_guide_row(part, 'ngv', 'Vane')
+part.pattern_circular(
+    vane_body, axis=part.axis.Z, count=N_VANES, name='Vanes')
+
+part.rename_face('Flange.bottom',        'CasingFlange')
+part.rename_face('Flange.top',           'FlangeRear')
+part.rename_face('Pilot.lateral_outer',  'CasingPilot')
+part.rename_face('Spigot.lateral_outer', 'ExhaustPilot')
+part.rename_face('Skirt.lateral_inner',  'LinerPilot')
+part.rename_face('Hub.lateral_inner',    'HubBore')
+part.rename_face('HubAft.bottom',        'HousingShoulder')
+part.rename_face('Clearance.wall',       'BoltHole_0')

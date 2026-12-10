@@ -1,0 +1,157 @@
+<!--
+  kenforma.drawing.layout — title_block_y14_1.svg.template
+  ========================================================
+  Y14.1-flavored title block. Lower-right corner. Slot names are
+  the canonical set from layout/title_block.py:slots_for_drawing.
+
+  The template is a fragment, not a standalone SVG document — it
+  drops into a backend's SVG output inside a parent <g> that sets
+  the position. The fragment uses sheet-mm coordinates with engineering
+  Y-up convention (the backend's outer <g> flips at render time).
+
+  Dimensions: 190 mm wide × 92 mm tall. The extra 42 mm over the
+  original 50 mm Y14.1 block is three lifts: #614's secondary
+  values in the 26 mm cell, leftover-7's DRAWING NO. pitch in the
+  top cell, then leftover-4's NOTES band under the 26 mm cell.
+  REV stores an em. The extra 10 mm of the 190 mm frame holds
+  that row at the 3 mm floor. SHEET n OF m letters at a 3.0 mm capital
+  (font-size 4.104, about 4.10 mm em). No field is dropped.
+  See LEAD_Y14_1_READING in kenforma/drawing/layout/title_block.py.
+
+  Layout (SCALE / PROJECTION sit in the title row — four 5.0 mm
+  rows cannot pack with DRAWN / DATE in the 26 mm cell;
+  DRAWING NO. shares CUSTOMER's pitch in the 22 mm top cell;
+  CAGE CODE is a 48 mm cell in that top row, immediately left of
+  DRAWING NO.; the rule stops at y=70 so the rows under it do not
+  move. NOTES + notes_1..3 sit in a full-width 30 mm band so 5.0 mm
+  capitals still hold 34 characters):
+
+      ┌────────────────────────────┬──────────┬──────────────────────┐
+      │ {{customer}}               │ {{cage}} │ {{drawing_number}}    │
+      │                            │          │       REV {{revision}} │
+      ├────────────────────────────┴──────────┴──┬───────────────────┤
+      │ TITLE: {{title}}                   │ {{scale}} │ {{projection}} │
+      ├──────────────────┬─────────────────┴───────────┼──────────────┤
+      │ DRAWN: {{author}}│ DATE: {{date}}              │ {{sheet_size}} │
+      │                  │                             │ {{sheet}}      │
+      ├──────────────────┴─────────────────────────────┴──────────────┤
+      │ NOTES                                                        │
+      │ {{notes_1..3}}                                               │
+      └──────────────────────────────────────────────────────────────┘
+
+  The internal coordinates here are the title block's local origin
+  at lower-left (0, 0). The backend translates this whole block to
+  wherever it sits on the sheet.
+-->
+
+<g class="title-block" font-family="sans-serif">
+  <!-- Outer frame: 190 wide x 92 tall. The extra 10 mm holds
+       REV at the 3 mm floor; see TITLE_BLOCK_WIDTH_MM. -->
+  <rect x="0" y="0" width="190" height="92"
+        fill="white" stroke="black" stroke-width="0.5"/>
+
+  <!-- Internal divisions: leftover-4 NOTES is full-width, so the
+       x=120 column stops at y=30. x=90 splits SCALE off the title.
+       Horizontal lines at y=70, y=56 and y=30 separate the four
+       rows. y=70 is the leftover-7 divider lifted 30 mm with the
+       NOTES band; y=56 is the #614 26 mm cell floor, same lift. -->
+  <line x1="0" y1="70" x2="190" y2="70" stroke="black" stroke-width="0.3"/>
+  <line x1="0" y1="56" x2="190" y2="56" stroke="black" stroke-width="0.3"/>
+  <line x1="0" y1="30" x2="190" y2="30" stroke="black" stroke-width="0.3"/>
+  <line x1="60" y1="30" x2="60" y2="56" stroke="black" stroke-width="0.3"/>
+  <line x1="90" y1="56" x2="90" y2="70" stroke="black" stroke-width="0.3"/>
+  <line x1="120" y1="30" x2="120" y2="92" stroke="black" stroke-width="0.3"/>
+  <!-- CAGE CODE, identification row only (y=70..92). Customer text
+       stays at x=4; DRAWING NO. stays at x=124. -->
+  <line x1="72" y1="70" x2="72" y2="92" stroke="black" stroke-width="0.3"/>
+
+  <!-- Top row, left cell: Customer (note the inner translate flip so
+       text renders right-side-up despite the outer Y-flip transform).
+       Identifying values write the em SVG needs for a 5.0 mm capital
+       (lettering_em_size(5) = 6.84). CUSTOMER is one of the leftover
+       captions that now letters the same way. Lifted 6 mm with the
+       leftover-7 top of the block, then 30 mm with leftover-4. -->
+  <g transform="translate(4, 87) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">CUSTOMER</text>
+    <text x="0" y="7" font-size="6.84" font-weight="bold">{{customer}}</text>
+  </g>
+
+  <!-- Top row, middle cell: CAGE code. Same pitch as CUSTOMER
+       (caption baseline 87, value baseline 80). Empty when cage is
+       unset — the label stays, and the value element is blank.
+       5.0 mm capital em, same as DRAWING NO. -->
+  <g transform="translate(76, 87) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">CAGE CODE</text>
+    <text x="0" y="7" font-size="6.84" font-weight="bold">{{cage}}</text>
+  </g>
+
+  <!-- Top row, right cell: Drawing number + revision.
+
+       These three offsets are the same numbers as TITLE_BLOCK_LABELS'
+       (124, 87) / (124, 80) / (124, REVISION_BASELINE_MM) rows,
+       written here as (top - y) because this group is inside the
+       outer Y-flip. TestTheTemplateRowsAreTheSharedRows compares them.
+       DRAWING NO. letters at the 5.0 mm capital em. -->
+  <g transform="translate(124, 87) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">DRAWING NO.</text>
+    <text x="0" y="7" font-size="6.84" font-weight="bold">{{drawing_number}}</text>
+    <text x="0" y="15" font-size="2.5" fill="#666">REV {{revision}}</text>
+  </g>
+
+  <!-- Middle row: Title plus SCALE / PROJECTION. Those two cannot
+       pack with DRAWN / DATE at 5.0 mm in the 26 mm cell, so they
+       sit here at the same pitch as TITLE. -->
+  <g transform="translate(4, 65) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">TITLE</text>
+    <text x="0" y="7" font-size="6.84" font-weight="bold">{{title}}</text>
+  </g>
+
+  <g transform="translate(94, 65) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">SCALE</text>
+    <text x="0" y="7" font-size="6.84">{{scale}}</text>
+  </g>
+
+  <g transform="translate(124, 65) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">PROJECTION</text>
+    <text x="0" y="7" font-size="6.84">{{projection}}</text>
+  </g>
+
+  <!-- DRAWN / DATE / SHEET SIZE row. SCALE / PROJECTION moved to
+       the title row above; NOTES moved to the full-width band
+       below. Lifted 30 mm with leftover-4. -->
+  <g transform="translate(4, 51) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">DRAWN</text>
+    <text x="0" y="7" font-size="6.84">{{author}}</text>
+  </g>
+
+  <g transform="translate(64, 51) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">DATE</text>
+    <text x="0" y="7" font-size="6.84">{{date}}</text>
+  </g>
+
+  <g transform="translate(124, 51) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">SHEET SIZE</text>
+    <text x="0" y="7" font-size="6.84">{{sheet_size}}</text>
+    <!-- SHEET n OF m. Baseline 51 - 14 = 37, which is
+         SHEET_FIELD_BASELINE_MM. 3.0 mm capital: font-size is
+         fmt(lettering_em_size(3)) = 4.104 (about 4.10 mm em).
+         A 5.0 mm capital does not fit this 52 mm column; 3.0 mm
+         does, and the block does not grow. Cap top is 40 mm.
+         TestTheTemplateRowsAreTheSharedRows pins the offset.
+         See LEAD_Y14_1_READING in layout/title_block.py. -->
+    <text x="0" y="14" font-size="4.104">{{sheet}}</text>
+  </g>
+
+  <!-- Leftover-4 NOTES band: full width, 5.0 mm capitals, 7 mm
+       pitch. TestNotesWrapParity pins this group at y=23.
+       {{notes_1}}..{{notes_3}} come pre-wrapped from
+       layout/title_block.py so all three backends break the note in
+       the same places; {{notes}} is still the raw text, for a custom
+       template that wants to lay it out itself. -->
+  <g transform="translate(4, 23) scale(1, -1)">
+    <text x="0" y="0" font-size="6.84" fill="#666">NOTES</text>
+    <text x="0" y="7" font-size="6.84">{{notes_1}}</text>
+    <text x="0" y="14" font-size="6.84">{{notes_2}}</text>
+    <text x="0" y="21" font-size="6.84">{{notes_3}}</text>
+  </g>
+</g>

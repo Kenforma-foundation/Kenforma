@@ -1,0 +1,57 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           transparency_inner.kenforma
+# Description:    A small impeller-like part to sit inside the
+#                 transparent shell. Used by the transparency demo.
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+part = Part(
+    name      = 'transparency_inner',
+    units     = units,
+    material  = Material.steel(),
+    registry  = reg,
+    color_hue = 30.0,    # warm orange to contrast with the shell
+)
+
+# A short vaned hub: cylindrical body + 4 radial vanes
+@part.sketch(part.XZ_plane)
+def hub_profile(sk):
+    sk.polyline([
+        (5, -10),
+        (15, -10),
+        (15, 10),
+        (5, 10),
+    ] * mm)
+    return sk
+part.revolve(hub_profile, axis=part.axis.Z, angle=360 * degree, name='Hub')
+
+# Vanes — a thin rectangular block patterned 4x around Z.
+# The inner edge is at r=13, 2 mm inside the hub OD (r=15), so each
+# vane overlaps the hub wall and fuses into one solid. An edge exactly
+# at r=15 would only touch the cylinder along one line and would not
+# fuse. The tip at r=35 stays inside the shell's r=40 bore.
+@part.sketch(part.XY_plane)
+def vane_template(sk):
+    # Rectangle from (13, -2) to (35, 2) — rooted in the hub
+    sk.polyline([
+        (13, -2),
+        (35, -2),
+        (35,  2),
+        (13,  2),
+    ] * mm)
+    return sk
+vane = part.extrude(vane_template, depth=15 * mm, direction='+Z', name='Vane0')
+part.pattern_circular(
+    vane,
+    axis  = part.axis.Z,
+    count = 4,
+    angle = 360 * degree,
+    name  = 'VanePattern',
+)

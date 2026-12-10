@@ -1,0 +1,76 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           cut_plate.kenforma
+# Description:    80 × 50 × 8 mm plate with one through-cut.
+#                 One-feature tutorial for part.cut_extrude —
+#                 sketch on the entry face, overshoot the far
+#                 side so the cut opens rather than closing.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH     = 80.0 * mm
+HEIGHT    = 50.0 * mm
+THICK     =  8.0 * mm
+CUT_DIA   = 16.0 * mm
+OVERSHOOT =  1.0 * mm   # pierce the far face; exact depth leaves a closed shell
+ZERO      =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'cut_plate',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 196.0,
+    part_number = 'KF-CUT-0001',
+    description = 'PLATE, THROUGH-CUT TUTORIAL, 6061-T6',
+)
+
+# ── Host slab (the material the cut will remove) ───────────
+@part.sketch(part.XY_plane)
+def plate_profile(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, HEIGHT),
+        (ZERO,  HEIGHT),
+    ], name='outline')
+    return sk
+
+Slab = part.extrude(plate_profile, depth=THICK, name='Slab')
+
+# ── Entry face: cut from Slab.top down through Slab.bottom ─
+# The default cut direction is the plane's negative normal.
+# Sketching on XY (z = 0) would fire the tool away from the
+# slab; sketching on the +Z face aims it into the material.
+top_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+@part.sketch(top_face)
+def cut_profile(sk):
+    centre = sk.point(WIDTH / 2, HEIGHT / 2, name='cut_centre')
+    hole   = sk.circle(centre, radius=CUT_DIA / 2, name='through_cut')
+    # Centre stays where WIDTH / 2 and HEIGHT / 2 placed it; the
+    # radius stays CUT_DIA / 2. fixed_point is the house pin for a
+    # circle centre (bracket, mount_plate, patterned_plate). The
+    # radius dimension uses the same named diameter, so the sketch
+    # a new user checks first reports 0 DOF.
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(hole) == CUT_DIA / 2,
+    )
+    return sk
+
+Cut1 = part.cut_extrude(
+    cut_profile,
+    depth = THICK + OVERSHOOT,
+    name  = 'Cut1',
+)

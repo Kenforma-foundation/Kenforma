@@ -1,0 +1,88 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           tapped_flange.kenforma
+# Description:    Aluminum flange with four M6x1.0 tapped holes around a
+#                 bolt circle. Demonstrates Part.thread_hole() on a plate
+#                 too thin to tap blind — which is the ordinary case for
+#                 a flange, and is why these holes are tapped through.
+#
+#                 They used to ask for blind holes, and could not be.
+#                 A blind hole's bore is the functional thread depth plus
+#                 an allowance for the tap to reach it: thread_hole uses
+#                 1.5 x major diameter, so an M6 blind hole needs at
+#                 least 9 mm of material under the entry face whatever
+#                 the thread depth, and this flange is 8 mm. The cut came
+#                 out 6 + 9 = 15 mm through an 8 mm disc — four
+#                 through-bores carrying thread_blind=True in their
+#                 metadata, so a STEP export would have described blind
+#                 holes in a part that has none. The DEPTH parameter had
+#                 no effect on the solid at any value.
+#
+#                 Tapping through is what a real 8 mm flange does, and it
+#                 is what the geometry was already doing. See PR #79,
+#                 which found the four phantom cut floors this produced.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────────────
+OD      = 60.0 * mm         # flange outer diameter
+THICK   = 8.0 * mm          # flange thickness
+PCD     = 40.0 * mm         # bolt circle diameter
+N_BOLTS = 4
+SPEC    = 'M6'                    # M6x1.0 coarse
+DEPTH   = THICK             # tapped through: the cut travels the plate
+ZERO    = 0 * mm
+
+part = Part(
+    name      = 'tapped_flange',
+    units     = units,
+    material  = Material.aluminum(),
+    registry  = reg,
+    color_hue = 200.0,
+)
+
+# Flange disc — circular extrude
+@part.sketch(part.XY_plane)
+def disc(sk):
+    O = sk.point(ZERO, ZERO, name='O')
+    sk.circle(O, OD / 2, name='outer')
+    return sk
+
+Disc = part.extrude(disc, depth=THICK, name='Disc')
+
+# The face the holes enter through: the disc's top, not the XY plane the
+# disc was built from. thread_hole's bore cuts along the sketch plane's
+# negative normal (cut_extrude's default), so a sketch on the XY plane
+# at z=0 sends the tool downwards, away from a disc that occupies
+# z = 0 .. THICK, and removes nothing at all.
+top_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+# Four M6 tapped holes around the bolt circle, tapped through the plate.
+# Position each at angle = 0, 90, 180, 270 on a circle of radius PCD/2.
+#
+# through=True means DEPTH is the functional travel; a 1 mm
+# through-clearance is added so the exit face breaks (not a half
+# inch — #1496). `blind` is ignored, so the metadata STEP reads
+# (thread_through=True, thread_blind=False) describes the same
+# holes the solid has.
+for i in range(N_BOLTS):
+    angle_rad = math.radians(i * 360.0 / N_BOLTS)
+    cx = (PCD / 2) * math.cos(angle_rad)
+    cy = (PCD / 2) * math.sin(angle_rad)
+    part.thread_hole(
+        plane   = top_face,
+        center  = (cx, cy),
+        spec    = SPEC,
+        depth   = DEPTH,
+        through = True,
+        chamfer = True,        # tagged in metadata; not modelled in viewport (v1)
+        name    = f'M6_hole_{i+1}',
+    )

@@ -1,0 +1,17 @@
+{
+  "issue": 2619,
+  "url": "https://github.com/Kenforma-foundation/kenforma/issues/2619",
+  "owner": "Drawings",
+  "severity": "HIGH",
+  "note": "Hit counts may only go down. Issue 2619 drives every listed sheet to 0, including ellipsized titles. coffee_mug is not listed; that sheet is required to be 0. Counts are the pythonocc 7.9.3 gate (extension and dimension lines against section hatch, plus text against ink). Round 14 reset the rows after merging #2718 (named views turned 180° about Z). Increases on this round are the flipped pictures: bracket 4 to 10, sae_manifold 2 to 5, sae_manifold_section 2 to 4, starfighter_wing_detail 0 to 1. Decreases: bracket_gdt 54 to 1, gusset_weldment 13 to 6, starfighter_wing 17 to 3. Shrink-only applies from these honest counts.",
+  "sheets": {
+    "bracket": {"hits": 10, "issue": 2619},
+    "bracket_gdt": {"hits": 1, "issue": 2619},
+    "gusset_weldment": {"hits": 6, "issue": 2619},
+    "hole_plate": {"hits": 0, "issue": 2619},
+    "sae_manifold": {"hits": 5, "issue": 2619},
+    "sae_manifold_section": {"hits": 4, "issue": 2619},
+    "starfighter_wing": {"hits": 3, "issue": 2619},
+    "starfighter_wing_detail": {"hits": 1, "issue": 2619}
+  }
+}

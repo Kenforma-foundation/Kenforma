@@ -1,0 +1,112 @@
+{
+  "id": "patterned_flange_cadena",
+  "task": "A 100 mm OD, 12 mm thick circular flange with a 6-bolt circular pattern of 8 mm holes on a 70 mm bolt circle. CADENA gym: keep a step only when executed inspect coverage improves.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "disc_sk",
+        "kind": "circle",
+        "name": "flange_od",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 50
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "disc_sk",
+        "depth": 12,
+        "name": "Flange",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "bolt_sk",
+        "kind": "circle",
+        "name": "bolt_bore",
+        "unit": "mm",
+        "cx": 35,
+        "cy": 0,
+        "radius": 4
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "bolt_sk",
+        "depth": 12,
+        "name": "BoltHole",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "pattern_circular",
+      "arguments": {
+        "feature": "MissingHole",
+        "count": 6,
+        "axis": "Z",
+        "name": "BoltCircle"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "pattern_circular",
+      "arguments": {
+        "feature": "BoltHole",
+        "count": 6,
+        "axis": "Z",
+        "name": "BoltCircle"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "query_pattern",
+      "arguments": {
+        "name": "BoltCircle"
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [[0, 0], [1, 0], [1, 1], [0, 1]]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": ["sketch", "extrude", "cut_extrude", "pattern_circular"],
+    "feature_names": ["disc_sk", "Flange", "bolt_sk", "BoltHole", "BoltCircle"],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Flange.top",
+      "BoltHole.wall",
+      "BoltCircle.instance_1.BoltHole.wall",
+      "BoltCircle.instance_5.BoltHole.wall"
+    ]
+  }
+}

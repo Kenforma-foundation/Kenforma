@@ -1,0 +1,78 @@
+{
+  "id": "revolved_shaft_cadena",
+  "task": "A stepped revolved shaft on the XZ plane (R15x20 mm shoulder stepping to R10x30 mm) with a 1 mm chamfer on the shoulder face. CADENA gym: keep a step only when executed inspect coverage improves.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "shaft_profile",
+        "plane": "XZ",
+        "kind": "polyline",
+        "name": "stepped_outline",
+        "unit": "mm",
+        "points": [[0, 0], [15, 0], [15, 20], [10, 20], [10, 50], [0, 50]]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "revolve_sketch",
+      "arguments": {
+        "sketch": "missing_shaft",
+        "name": "Shaft",
+        "axis": "Z"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "revolve_sketch",
+      "arguments": {
+        "sketch": "shaft_profile",
+        "name": "Shaft",
+        "axis": "Z"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "query_bbox",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "Shaft.lateral_0",
+        "distance": 1,
+        "name": "ShoulderChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "circle",
+        "name": "noise",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 2
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": ["sketch", "revolve", "chamfer"],
+    "feature_names": ["shaft_profile", "Shaft", "ShoulderChamfer"],
+    "min_n_features": 3,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": ["Shaft.lateral", "Shaft.lateral_0", "Shaft.lateral_4"]
+  }
+}

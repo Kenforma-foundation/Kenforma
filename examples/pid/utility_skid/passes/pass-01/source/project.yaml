@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+pass_id: pass-01
+title: Demo utility and transfer skid
+sheet: DEMO-0001
+drawing_set: true
+sheets_file: sheets.yaml

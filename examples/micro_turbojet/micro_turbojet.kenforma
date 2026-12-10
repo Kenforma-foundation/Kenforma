@@ -1,0 +1,378 @@
+# ═══════════════════════════════════════════════════════════
+# ASSEMBLY:       micro_turbojet.kenforma
+# Author:         Kenforma examples
+# Description:    A micro-turbojet teaching assembly. Twenty-one
+#                 parts, thirty instances, sixty-nine mates.
+#                 The tunnel is the ground body. Everything
+#                 else is placed by reading named faces, then
+#                 held by mates.
+#
+#                 What it shows
+#                 -------------
+#                 Gas path, front to back: intake bell, twelve
+#                 axial-flow compressor blades, vaned
+#                 diffuser, liner-stop windows, liner holes
+#                 into the flame tube, nozzle ring vanes,
+#                 exhaust cone.
+#                 The blades and vanes are two-guide lofted
+#                 airfoils (hub and tip sections, LE/TE
+#                 rails, camber and twist from a per-row
+#                 table). Compressor, NGV and turbine are
+#                 θ–z sections lofted radially along the
+#                 flowpath: the chord runs mostly along Z,
+#                 staggered 30–60° from the axis. The
+#                 diffuser is a radial r–θ vaned row: the
+#                 chord lies in the disk. The compressor is
+#                 an axial-flow row, not a centrifugal
+#                 impeller. Rotors and the NGV have
+#                 opposite camber. WHEEL_DIA
+#                 sizes both blade tips.
+#                 The rotor is a shaft, a bladed
+#                 compressor, a bladed turbine, two bearings,
+#                 two hub sleeves and two hex nuts. The rear
+#                 housing seats in the NGV hub, so its load
+#                 goes through the vanes into the casing.
+#                 Six bored vaporisers feed a fuel ring that
+#                 has a passage.
+#
+#                 What it leaves out, on purpose
+#                 -------------------------------
+#                 This is not a flight engine. The airfoils
+#                 are faceted chordwise. Bearings are rings,
+#                 not ball complements. Threads are plain
+#                 cylinders. One fastener circle is instanced
+#                 (the intake). The other circles are indexed
+#                 by a single clearance-hole axis. A
+#                 concentric mate lines up two axes and does
+#                 not cut a clearance; the clearances are in
+#                 the solids.
+#
+#                 How the rotor sits
+#                 -------------------
+#                 The tunnel's seat floor is at z = 10 mm. The
+#                 shaft's ShoulderF is placed on it, which puts
+#                 the compressor in the intake bell, forward of
+#                 the tunnel flange, and the turbine aft of the
+#                 NGV hub. The hub disk is 1 mm thick, so the
+#                 turbine cone clears the relief corner by
+#                 about 1.2 mm. CASING_LENGTH is in the shaft
+#                 file and the casing file. Growing it moves the
+#                 casing aft flange, the NGV, the exhaust and
+#                 the turbine together. The liner stop does not
+#                 move. The NGV skirt still overlaps the liner
+#                 at 78 mm.
+#
+#                 Sleeves sit between each nut and its wheel.
+#                 They are not inside the wheel bores.
+#
+#                 Try a parameter change
+#                 ----------------------
+#                 Set SHAFT_DIA from 8 mm to 10 mm in every part
+#                 that carries that assignment (shaft, bearing,
+#                 both sleeves, both wheels, both nuts). Set
+#                 CASING_LENGTH from 62 mm to 78 mm in the shaft
+#                 and the casing. Rebuild (F5, or
+#                 `kenforma run examples/micro_turbojet/micro_turbojet.kenforma`).
+#                 Journal_F grows to radius 5 mm. The bores grow
+#                 with it. The nozzle ring, the exhaust and the
+#                 turbine move aft 16 mm. The outer liner stays.
+#
+#                 Look at it:
+#                   python -m kenforma.ui
+#                     then File > Open this file and press F5
+#                 Check it with no GUI:
+#                   kenforma run examples/micro_turbojet/micro_turbojet.kenforma -v
+#
+#                 Notes: docs/micro-turbojet-2026-09-25/README.md
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.assembly import Assembly
+from kenforma.geometry.face_frame import named_face_frame
+from kenforma.units import UnitSystem, degree, meter, mm
+
+units = UnitSystem('mm', 'degree')
+assembly = Assembly(name='micro_turbojet', units=units, base_path=__file__)
+
+# ── Instances ──────────────────────────────────────────────
+# Three part files are inserted more than once. The bearing is
+# one part file and two instances. The vaporiser is one part
+# file and six. The screw is one part file and four.
+tunnel = assembly.insert('micro_turbojet_tunnel.kenforma', name='bearing_tunnel')
+shaft = assembly.insert('micro_turbojet_shaft.kenforma', name='rotor_shaft')
+front_bearing = assembly.insert('micro_turbojet_bearing.kenforma', name='front_bearing')
+aft_bearing = assembly.insert('micro_turbojet_bearing.kenforma', name='aft_bearing')
+rear_housing = assembly.insert('micro_turbojet_housing_rear.kenforma', name='rear_housing')
+compressor = assembly.insert('micro_turbojet_compressor.kenforma', name='compressor_wheel')
+turbine = assembly.insert('micro_turbojet_turbine.kenforma', name='turbine_wheel')
+front_sleeve = assembly.insert('micro_turbojet_sleeve_front.kenforma', name='front_sleeve')
+aft_sleeve = assembly.insert('micro_turbojet_sleeve_aft.kenforma', name='aft_sleeve')
+nose_nut = assembly.insert('micro_turbojet_nut.kenforma', name='nose_nut')
+tail_nut = assembly.insert('micro_turbojet_nut_hot.kenforma', name='tail_nut')
+diffuser = assembly.insert('micro_turbojet_diffuser.kenforma', name='diffuser_backplate')
+casing = assembly.insert('micro_turbojet_casing.kenforma', name='outer_casing')
+intake = assembly.insert('micro_turbojet_intake.kenforma', name='intake_horn')
+ngv = assembly.insert('micro_turbojet_ngv.kenforma', name='nozzle_ring')
+exhaust = assembly.insert('micro_turbojet_exhaust.kenforma', name='exhaust_cone')
+liner = assembly.insert('micro_turbojet_liner_outer.kenforma', name='outer_liner')
+head = assembly.insert('micro_turbojet_combustor_head.kenforma', name='combustor_head')
+inner = assembly.insert('micro_turbojet_liner_inner.kenforma', name='inner_liner')
+manifold = assembly.insert('micro_turbojet_fuel_manifold.kenforma', name='fuel_manifold')
+vaporisers = [
+    assembly.insert('micro_turbojet_vaporiser.kenforma', name=f'vaporiser_{i}')
+    for i in range(6)
+]
+screws = [
+    assembly.insert('micro_turbojet_screw.kenforma', name=f'screw_{i}')
+    for i in range(4)
+]
+
+# Shells, so the rotor and the liner read through them.
+casing.set_transparency(0.35)
+tunnel.set_transparency(0.35)
+intake.set_transparency(0.45)
+
+
+def _frame(instance, face):
+    found = named_face_frame(instance.part, face)
+    if found is None or found.kind is None:
+        raise RuntimeError(f'{instance.name}:{face} has no mate frame')
+    return found
+
+
+def _local_z(instance, face):
+    return _frame(instance, face).point[2]
+
+
+def _place_z(instance, face, world_z):
+    """Pure translation along Z. `face` is a plane normal to Z."""
+    instance.set_pose(0.0 * mm, 0.0 * mm, (world_z - _local_z(instance, face)) * meter)
+
+
+def _world_z(instance, face):
+    return instance.transform[2, 3] + _local_z(instance, face)
+
+
+# ── Placement ──────────────────────────────────────────────
+# The tunnel is the ground body, at the origin. Every other
+# station is the world Z of a face that is already placed.
+tunnel.fixed()
+
+_place_z(shaft, 'ShoulderF', _world_z(tunnel, 'SeatShoulder_F'))
+_place_z(front_bearing, 'FaceFwd', _world_z(shaft, 'ShoulderF'))
+_place_z(aft_bearing, 'FaceAft', _world_z(shaft, 'ShoulderA'))
+_place_z(compressor, 'HubRear', _world_z(shaft, 'CompressorShoulder'))
+_place_z(turbine, 'HubFront', _world_z(shaft, 'TurbineShoulder'))
+_place_z(front_sleeve, 'WheelFace', _world_z(compressor, 'NutFace'))
+_place_z(aft_sleeve, 'WheelFace', _world_z(turbine, 'NutFace'))
+_place_z(nose_nut, 'BearingFace', _world_z(front_sleeve, 'NutFace'))
+_place_z(tail_nut, 'BearingFace', _world_z(aft_sleeve, 'NutFace'))
+
+_place_z(diffuser, 'TunnelSeat', _world_z(tunnel, 'FrontFlange'))
+_place_z(casing, 'FrontFlange', _world_z(diffuser, 'CasingFlange'))
+_place_z(intake, 'Flange', _world_z(diffuser, 'IntakeSeat'))
+_place_z(ngv, 'CasingFlange', _world_z(casing, 'AftFlange'))
+_place_z(rear_housing, 'Face', _world_z(ngv, 'HousingShoulder'))
+_place_z(exhaust, 'ConeFlange', _world_z(ngv, 'FlangeRear'))
+_place_z(liner, 'LocatingTab', _world_z(casing, 'LinerStop'))
+_place_z(head, 'OuterRim', _world_z(liner, 'FrontRim'))
+_place_z(inner, 'FrontRim', _world_z(head, 'InnerRim'))
+_place_z(manifold, 'StubEnd_0', _world_z(liner, 'VaporiserPort_0'))
+
+# A vaporiser is built along +X. Spin it about Z onto its
+# port, and slide it along that axis until its outer end
+# meets the stub. The translation is along the axis, so the
+# axis still passes through the engine centreline.
+_stub_r = _frame(manifold, 'StubEnd_0').point[0] + manifold.transform[0, 3]
+_vap_len = _frame(vaporisers[0], 'ManifoldEnd').point[0]
+_radial = _stub_r - _vap_len
+_port_z = _world_z(liner, 'VaporiserPort_0')
+for _i, _vap in enumerate(vaporisers):
+    _ang = math.radians(_i * 60.0)
+    _vap.set_pose(
+        (_radial * math.cos(_ang)) * meter,
+        (_radial * math.sin(_ang)) * meter,
+        _port_z * meter,
+        rz=_i * 60.0 * degree,
+    )
+
+# Screws stay axis-aligned. The head lands on the intake's
+# forward face and the shank axis goes down that hole.
+_land_z = _world_z(intake, 'ScrewLand')
+_head_z = _local_z(screws[0], 'HeadFace')
+for _i, _screw in enumerate(screws):
+    _hole = _frame(intake, f'BoltHole_{_i}').point
+    _screw.set_pose(
+        (_hole[0] + intake.transform[0, 3]) * meter,
+        (_hole[1] + intake.transform[1, 3]) * meter,
+        (_land_z - _head_z) * meter,
+    )
+
+# ── Mates ──────────────────────────────────────────────────
+# IF-01 … IF-18 names match the interface table in
+# docs/micro-turbojet-2026-09-25/README.md.
+# IF-03, shaft, bearings, tunnel, rear housing.
+# The housing is centred in the NGV hub and seated on the
+# hub shoulder. The bearing load goes through the vanes
+# into the casing. The tunnel only carries the front seat.
+assembly.mate_concentric(tunnel.axis('BearingSeat_F'), shaft.axis('Journal_F'),
+                         name='if03_journal_f')
+# SeatShoulder_F and ShoulderF both frame-normal +Z. Both
+# solids lie forward of that plane: the floor is the annulus
+# r = 9 to 11.4, the shoulder is r ≤ 8 even at SHAFT_DIA
+# 10 mm, so the faces share a plane and not a radius.
+assembly.mate_coincident(tunnel.face('SeatShoulder_F'), shaft.face('ShoulderF'),
+                         name='if03_shoulder_f')
+assembly.mate_concentric(front_bearing.axis('Bore'), shaft.axis('Journal_F'),
+                         name='if03_brg_f_bore')
+assembly.mate_coincident(front_bearing.face('FaceFwd'), shaft.face('ShoulderF'),
+                         name='if03_brg_f_face')
+assembly.mate_concentric(aft_bearing.axis('Bore'), shaft.axis('Journal_A'),
+                         name='if03_brg_a_bore')
+assembly.mate_coincident(aft_bearing.face('FaceAft'), shaft.face('ShoulderA'),
+                         name='if03_brg_a_face')
+assembly.mate_concentric(rear_housing.axis('BearingSeat'), aft_bearing.axis('Outer'),
+                         name='if03_housing_bore')
+# HubBore is the NGV hub's inner wall. HousingOD is the
+# housing's outside. HousingShoulder is the hub disk's
+# forward face, an extrude bottom, normal −Z, metal aft
+# of the plane. Face is the housing's aft cap, normal +Z,
+# metal forward. They meet on the shaft's ShoulderA plane.
+assembly.mate_concentric(ngv.axis('HubBore'), rear_housing.axis('HousingOD'),
+                         name='if03_housing_hub')
+assembly.mate_coincident(ngv.face('HousingShoulder'), rear_housing.face('Face'),
+                         name='if03_housing_shoulder')
+
+# IF-01 and IF-02, the two wheels. The index hole clocks
+# the compressor about Z. The turbine has no index mate.
+# Its roll about Z is left free; the hub seat is
+# axisymmetric, so nothing depends on it.
+assembly.mate_concentric(shaft.axis('CompressorSeat'), compressor.axis('HubBore'),
+                         name='if01_seat')
+assembly.mate_coincident(shaft.face('CompressorShoulder'), compressor.face('HubRear'),
+                         name='if01_hub')
+assembly.mate_concentric(shaft.axis('Index'), compressor.axis('Index'),
+                         name='if01_index')
+assembly.mate_concentric(shaft.axis('TurbineSeat'), turbine.axis('HubBore'),
+                         name='if02_seat')
+# TurbineShoulder is an extrude cap, normal +Z, metal
+# forward of the plane. HubFront is a revolve face whose
+# frame normal agrees with it; the wheel body is aft of
+# the plane (z = 64 to 74 when the shoulder is at 64).
+# The frame normal on a revolved face is not the outward
+# normal of the solid. The two metals are on opposite
+# sides, and the common volume is zero.
+assembly.mate_coincident(shaft.face('TurbineShoulder'), turbine.face('HubFront'),
+                         name='if02_hub')
+
+# Sleeves between the nuts and the hubs. The front sleeve
+# shares the compressor seat. The aft sleeve is on the tail.
+# NutFace is the revolved hub's forward face. Its frame
+# normal agrees with the sleeve's WheelFace (+Z, metal
+# forward of the sleeve). The wheel body is aft of that
+# plane. Same note as if02_hub: the revolve frame normal
+# is not which side the metal is on.
+assembly.mate_coincident(compressor.face('NutFace'), front_sleeve.face('WheelFace'),
+                         name='if13_hub')
+assembly.mate_concentric(shaft.axis('CompressorSeat'), front_sleeve.axis('Bore'),
+                         name='if13_bore')
+assembly.mate_coincident(turbine.face('NutFace'), aft_sleeve.face('WheelFace'),
+                         name='if14_hub')
+assembly.mate_concentric(shaft.axis('TailThread'), aft_sleeve.axis('Bore'),
+                         name='if14_bore')
+
+assembly.mate_concentric(shaft.axis('NoseThread'), nose_nut.axis('Thread'),
+                         name='if01_nut_axis')
+assembly.mate_coincident(front_sleeve.face('NutFace'), nose_nut.face('BearingFace'),
+                         name='if01_nut_face')
+assembly.mate_concentric(shaft.axis('TailThread'), tail_nut.axis('Thread'),
+                         name='if02_nut_axis')
+assembly.mate_coincident(aft_sleeve.face('NutFace'), tail_nut.face('BearingFace'),
+                         name='if02_nut_face')
+
+# IF-04, tunnel to diffuser. One clearance hole clocks the roll.
+assembly.mate_coincident(tunnel.face('FrontFlange'), diffuser.face('TunnelSeat'),
+                         name='if04_flange')
+assembly.mate_concentric(tunnel.axis('FrontPilot'), diffuser.axis('TunnelPilot'),
+                         name='if04_pilot')
+assembly.mate_concentric(tunnel.axis('BoltHole_0'), diffuser.axis('Clearance_0'),
+                         name='if04_index')
+
+# IF-05, diffuser to casing.
+# CasingFlange is the diffuser flange's aft cap, normal
+# +Z, metal forward of it. FrontFlange is a revolve face
+# with the same frame normal; the casing tube is aft of
+# the plane. Metals on opposite sides. See if02_hub.
+assembly.mate_coincident(diffuser.face('CasingFlange'), casing.face('FrontFlange'),
+                         name='if05_flange')
+assembly.mate_concentric(diffuser.axis('CasingPilot'), casing.axis('FrontPilot'),
+                         name='if05_pilot')
+
+# IF-06, casing stop to the liner tab. IF-07 centres the NGV
+# skirt on the liner. The skirt is long enough to overlap.
+assembly.mate_coincident(casing.face('LinerStop'), liner.face('LocatingTab'),
+                         name='if06_stop')
+assembly.mate_concentric(ngv.axis('LinerPilot'), liner.axis('AftLip'),
+                         name='if07_pilot')
+
+# IF-08, nozzle ring to the casing's aft flange.
+assembly.mate_coincident(ngv.face('CasingFlange'), casing.face('AftFlange'),
+                         name='if08_flange')
+assembly.mate_concentric(ngv.axis('CasingPilot'), casing.axis('AftPilot'),
+                         name='if08_pilot')
+
+# IF-09, intake to the diffuser, clocked by one clearance hole.
+assembly.mate_coincident(diffuser.face('IntakeSeat'), intake.face('Flange'),
+                         name='if09_seat')
+assembly.mate_concentric(diffuser.axis('IntakePilot'), intake.axis('FlangePilot'),
+                         name='if09_pilot')
+assembly.mate_concentric(diffuser.axis('IntakeClearance_0'), intake.axis('BoltHole_0'),
+                         name='if09_index')
+
+# IF-12, inner liner centred on the tunnel. No axial mate.
+assembly.mate_concentric(tunnel.axis('LinerLand'), inner.axis('Barrel'),
+                         name='if12_barrel')
+
+# IF-15 and IF-16, the head between the two liners.
+assembly.mate_coincident(liner.face('FrontRim'), head.face('OuterRim'),
+                         name='if15_rim')
+assembly.mate_concentric(liner.axis('FrontBore'), head.axis('OuterPilot'),
+                         name='if15_pilot')
+assembly.mate_coincident(head.face('InnerRim'), inner.face('FrontRim'),
+                         name='if16_rim')
+assembly.mate_concentric(head.axis('InnerPilot'), inner.axis('FrontOuter'),
+                         name='if16_pilot')
+
+# IF-18, nozzle ring to the exhaust cone. IF-11 clocks the
+# cone to the casing by one clearance hole.
+assembly.mate_coincident(ngv.face('FlangeRear'), exhaust.face('ConeFlange'),
+                         name='if18_flange')
+assembly.mate_concentric(ngv.axis('ExhaustPilot'), exhaust.axis('ConePilot'),
+                         name='if18_pilot')
+assembly.mate_concentric(casing.axis('AftClearance_0'), exhaust.axis('BoltHole_0'),
+                         name='if11_index')
+assembly.mate_concentric(ngv.axis('BoltHole_0'), casing.axis('AftClearance_0'),
+                         name='if11_ngv')
+
+for _i, _vap in enumerate(vaporisers):
+    assembly.mate_concentric(liner.axis(f'VaporiserPort_{_i}'), _vap.axis('PortSeat'),
+                             name=f'if17_port_{_i}')
+    assembly.mate_concentric(_vap.axis('PortSeat'), manifold.axis(f'Stub_{_i}'),
+                             name=f'if10_stub_{_i}')
+    assembly.mate_coincident(_vap.face('ManifoldEnd'), manifold.face(f'StubEnd_{_i}'),
+                             name=f'if10_butt_{_i}')
+
+# ScrewLand is a revolve face. HeadFace is the underside of
+# the head, normal +Z, metal forward of it and the shank aft
+# into the hole. All four if09_screw_head mates have frame
+# normals in the same direction. The bell is aft of ScrewLand
+# and the head is forward of it, so the metals are on
+# opposite sides of the plane.
+for _i, _screw in enumerate(screws):
+    assembly.mate_concentric(intake.axis(f'BoltHole_{_i}'), _screw.axis('Thread'),
+                             name=f'if09_screw_axis_{_i}')
+    assembly.mate_coincident(intake.face('ScrewLand'), _screw.face('HeadFace'),
+                             name=f'if09_screw_head_{_i}')

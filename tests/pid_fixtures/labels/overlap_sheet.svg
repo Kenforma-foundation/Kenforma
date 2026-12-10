@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2448 1584" width="2448pt" height="1584pt">
+<defs><clipPath id="view1"><rect x="36" y="36" width="2376" height="1512"/></clipPath></defs>
+<rect x="36" y="36" width="2376" height="1512" fill="none" stroke="black" stroke-width="1.5" data-role="box"/>
+<g data-role="title-block"><rect x="1836" y="1404" width="576" height="144" fill="none" stroke="black"/><text x="1850" y="1430" font-size="12" font-family="DejaVu Sans">Kenforma example</text><text x="1850" y="1530" font-size="10" font-family="DejaVu Sans">SHEET 1 OF 4</text></g>
+<g data-view="1" clip-path="url(#view1)">
+<line x1="300" y1="400" x2="900" y2="400" stroke="black" stroke-width="1.2" data-role="pipe" data-line="2&quot;-RW-1101" data-edge="C-0001" data-kind="process"/>
+<polygon points="492,394 508,406 508,394 492,406" fill="white" stroke="black" data-role="symbol" data-tag="V-1101" data-kind="isolation_valve"/>
+<text x="492" y="403" font-family="DejaVu Sans" font-size="8" fill="white" stroke="white" stroke-width="3" data-role="tag" data-tag="V-1101">V-1101</text>
+<text x="492" y="403" font-family="DejaVu Sans" font-size="8" fill="black" data-role="tag" data-tag="V-1101">V-1101</text>
+<text x="640" y="403" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="2&quot;-RW-1101">2"-RW-1101</text>
+<circle cx="760" cy="300" r="12" fill="white" stroke="black" data-role="symbol" data-tag="PT-1101" data-kind="transmitter"/>
+<text x="760" y="299" font-family="DejaVu Sans" font-size="8" text-anchor="middle" data-role="tag-part" data-owner="PT-1101">PT</text>
+<text x="760" y="308" font-family="DejaVu Sans" font-size="8" text-anchor="middle" data-role="tag-part" data-owner="PT-1101">1101</text>
+<line x1="760" y1="312" x2="760" y2="400" stroke="black" stroke-width="1.2" data-role="impulse" data-line="1/2&quot;-RW-1102" data-edge="C-0002" data-kind="tap"/>
+<text x="745" y="340" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="PT-1101">PT-1101 0-10 bar</text>
+<rect x="1100" y="300" width="120" height="200" fill="none" stroke="black" data-role="box" data-tag="TK-1101" data-kind="tank"/>
+<text x="1160" y="520" font-family="DejaVu Sans" font-size="8" fill="black" data-role="tag" data-tag="TK-1101" text-anchor="middle">TK-1101</text>
+<line x1="1300" y1="250" x2="1300" y2="650" stroke="black" stroke-width="1.2" data-role="pipe" data-line="2&quot;-RW-1103" data-edge="C-0003" data-kind="process"/>
+<text x="1280" y="580" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="TK-1101">500 gal (ESTIMATE)</text>
+<line x1="1278" y1="577" x2="1222" y2="480" stroke="black" stroke-width="0.5" data-role="leader" data-owner="TK-1101" data-target="TK-1101"/>
+<polygon points="1492,394 1508,406 1508,394 1492,406" fill="white" stroke="black" data-role="symbol" data-tag="V-1102" data-kind="isolation_valve"/>
+<line x1="1400" y1="400" x2="1700" y2="400" stroke="black" stroke-width="1.2" data-role="pipe" data-line="2&quot;-RW-1104" data-edge="C-0004" data-kind="process"/>
+<text x="1490" y="385" font-family="DejaVu Sans" font-size="8" fill="black" data-role="tag" data-tag="V-1102">V-1102</text>
+<text x="1494" y="388" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="V-1102">NC</text>
+<line x1="1900" y1="200" x2="1900" y2="600" stroke="black" stroke-width="1.2" data-role="pipe" data-line="2&quot;-RW-1105" data-edge="C-0005" data-kind="process"/>
+<text x="1880" y="300" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="V-1103">NOTE A</text>
+<text x="1880" y="310" font-family="DejaVu Sans" font-size="8" fill="black" data-role="label" data-owner="V-1103">TBD</text>
+<polygon points="1862,324 1878,336 1878,324 1862,336" fill="white" stroke="black" data-role="symbol" data-tag="V-1103" data-kind="isolation_valve"/>
+</g>
+</svg>

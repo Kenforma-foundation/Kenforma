@@ -1,0 +1,110 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           turbine_vane.kenforma
+# Author:         Kenforma
+# Description:    Simplified turbine vane sector
+#                 Demonstrates: extrude, ellipse, cut_extrude,
+#                               pattern_circular, ITAR tag
+#
+#                 Geometry:
+#                   Disk:  annular ring, Ø4.5in OD, Ø4.0in ID, 0.30in thick
+#                   Vanes: 18× elliptical airfoils, 0.70in tall (above disk)
+#                          chord 1.80in, thickness 0.22in, 15° lean
+#                   Holes: 18× Ø0.08in cooling passages through vanes
+#
+# Classification: ITAR CONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import numpy as np
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+# Annular disk geometry
+DISK_R_IN    = 2.0 * inch    # inner radius of annular disk (in)
+DISK_R_OUT   = 4.5 * inch    # outer radius of annular disk (in)
+DISK_THICK   = 0.30 * inch   # disk axial thickness (in)
+
+# Vane geometry — vanes stand UP from the top face of the disk
+VANE_CHORD   = 1.80 * inch   # vane chord length (in)
+VANE_THICK   = 0.22 * inch   # vane max thickness (in)
+VANE_HEIGHT  = 0.70 * inch   # vane axial height above disk top face (in)
+VANE_R_MID   = (DISK_R_IN + DISK_R_OUT) / 2.0   # mid-span radius (in)
+
+# Cooling passage (central hole through vane)
+COOL_DIA     = 0.08 * inch   # cooling hole diameter (in)
+
+# Pattern
+N_VANES      = 18     # number of vanes in full stage
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name     = 'turbine_vane',
+    units    = units,
+    material = Material.inconel(),
+    registry = reg,
+    color_hue = 104.0,
+)
+
+# ── Sketch 1: annular disk (XY plane, Z=0) ─────────────────
+@part.sketch(part.XY_plane)
+def disk_profile(sk):
+    O = sk.point(0.0 * inch, 0.0 * inch)
+    sk.circle(O, radius=DISK_R_OUT, name='outer_ring')
+    sk.circle(O, radius=DISK_R_IN,  name='inner_ring')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+Disk = part.extrude(disk_profile, depth=DISK_THICK, name='Disk')
+
+# ── Sketch 2: vane cross-section on TOP face of disk ───────
+#   offset = DISK_THICK so vanes stand up from the disk top face
+vane_plane = part.offset_plane(part.XY_plane, offset=DISK_THICK)
+
+@part.sketch(vane_plane)
+def vane_xsec(sk):
+    centre = sk.point(VANE_R_MID, 0.0 * inch)
+    sk.ellipse(
+        centre,
+        semi_major = VANE_CHORD / 2.0,
+        semi_minor = VANE_THICK / 2.0,
+        angle      = 15.0 * degree,           # 15° lean
+        name       = 'vane_xsec',
+    )
+    sk.constrain(sk.fixed_point(centre))
+    return sk
+
+Vane1 = part.extrude(vane_xsec, depth=VANE_HEIGHT, name='Vane1')
+
+# ── Sketch 3: central cooling passage ─────────────────────
+cool_plane = part.offset_plane(vane_plane, offset=VANE_HEIGHT)
+
+@part.sketch(cool_plane)
+def cool_hole(sk):
+    centre = sk.point(VANE_R_MID, 0.0 * inch)
+    sk.circle(centre, radius=COOL_DIA / 2.0, name='CoolHole')
+    sk.constrain(sk.fixed_point(centre))
+    return sk
+
+CoolCut = part.cut_extrude(cool_hole, depth=VANE_HEIGHT, name='CoolCut')
+
+# ── Feature: circular pattern — 18 vanes around Z axis ─────
+VanePattern = part.pattern_circular(
+    Vane1,
+    axis  = part.axis.Z,
+    count = N_VANES,
+    angle = 360.0 * degree,
+    name  = 'VanePattern',
+)
+
+CoolPattern = part.pattern_circular(
+    CoolCut,
+    axis  = part.axis.Z,
+    count = N_VANES,
+    angle = 360.0 * degree,
+    name  = 'CoolPattern',
+)

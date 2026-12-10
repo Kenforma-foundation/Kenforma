@@ -1,0 +1,71 @@
+name: hardware-display
+
+on:
+  workflow_dispatch:
+    inputs:
+      display:
+        description: 'X display to use (check `echo $DISPLAY` on the laptop)'
+        required: false
+        default: ':0'
+
+concurrency:
+  # Shares the group with hardware.yml on purpose: one runner, one job at
+  # a time, and two jobs both driving the GPU is not something to find out
+  # about the hard way.
+  group: hardware-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  laptop-display:
+    name: laptop (real display, NVIDIA GL)
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify there is a real GL context before running anything
+        shell: bash
+        env:
+          DISPLAY: ${{ inputs.display }}
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pip install -e . -q
+          echo "DISPLAY=$DISPLAY"
+          # Fail loudly here rather than skipping quietly in every test.
+          python - <<'PY'
+          import sys
+          from kenforma.ui.gl import _GL_AVAILABLE, _GL_IMPORT_ERROR
+          print('_GL_AVAILABLE:', _GL_AVAILABLE)
+          if not _GL_AVAILABLE:
+              print('GL probe failed:', _GL_IMPORT_ERROR)
+              print('This job exists to exercise the GL path. Without a '
+                    'context every display test skips and the run is '
+                    'green for the wrong reason.')
+              sys.exit(1)
+          PY
+
+      - name: Display-marked tests against the real session
+        shell: bash
+        env:
+          DISPLAY: ${{ inputs.display }}
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pytest tests -n auto --dist loadgroup -m display -q --tb=short
+
+      # Optional: uncomment to record what the run actually covered.
+      # Needs pytest-cov, already in setup.py's dev extra.
+      #
+      # - name: Coverage of the GL modules
+      #   shell: bash
+      #   env:
+      #     DISPLAY: ${{ inputs.display }}
+      #   run: |
+      #     eval "$(conda shell.bash hook)"
+      #     conda activate kenforma
+      #     python scripts/coverage_report.py --tier all --worst 15

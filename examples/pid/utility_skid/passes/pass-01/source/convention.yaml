@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+pattern: ^(?P<prefix>[A-Z]+)-(?P<number>\d{4})$
+loop_digits: 4
+description: Prefix by function, a hyphen, and a four-digit loop number. The first digit is the home area
+  (1 feed, 2 transfer, 3 utilities). Retired numbers are never reused for that prefix.
+prefixes:
+  ATM: atmospheric intake
+  BL: battery-limit connection (leaves the drawing set)
+  C: compressor
+  CK: check valve
+  F: filter
+  FCV: flow control valve
+  FE: flow element
+  FI: flow indicator
+  FIC: flow indicating controller
+  FT: flow transmitter
+  HX: heat exchanger
+  LG: level gauge
+  LSH: level switch high
+  LSL: level switch low
+  LT: level transmitter
+  P: pump
+  PCV: pressure control valve (regulator)
+  PDT: differential pressure transmitter
+  PI: pressure indicator
+  PSL: pressure switch low
+  PSV: pressure safety valve
+  PT: pressure transmitter
+  TK: tank or vessel
+  TSHH: temperature switch high-high
+  TT: temperature transmitter
+  V: manual isolation or block valve
+  VENT: vent
+  XV: on/off actuated valve

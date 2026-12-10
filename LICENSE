@@ -1,0 +1,25 @@
+Kenforma license split
+======================
+
+Locked 2026-09-20. See [`GOVERNANCE.md`](GOVERNANCE.md).
+This supersedes the 2026-09-07 README line "Proprietary — Andrew Duggleby".
+
+Apache 2.0 for the format specification, parser, CLI, conformance suite, and desktop
+application. AGPL 3.0 for the geometry kernel, SDF renderer, and drawings
+engine. These files do not invent a file-by-file SPDX map.
+
+Copyright (c) 2026 Andrew Duggleby.
+
+AGPL-3.0 (`LICENSE.kernel`)
+  Geometry kernel, SDF renderer, drawings engine.
+
+Apache-2.0 (`LICENSE.desktop`)
+  Format specification, parser, CLI, conformance suite, desktop application.
+
+Company products (hosted registry, controlled / ITAR tier, connectors,
+commercial embedding of AGPL components) are not in this repository.
+For commercial licensing or support, contact hello@kenforma.org.
+
+Contributions are under the Developer Certificate of Origin (`DCO.txt`).
+See `CONTRIBUTING.md`. DualBrep / CADFS stay parked. There is no sitting
+foundation Technical Steering Committee.

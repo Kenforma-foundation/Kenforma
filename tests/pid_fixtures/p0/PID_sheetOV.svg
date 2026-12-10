@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2448pt" height="1584pt" viewBox="0 0 2448 1584" font-family="DejaVu Sans">
+<defs><clipPath id="clip-OV" clipPathUnits="userSpaceOnUse"><rect x="0" y="0" width="1600" height="1000"/></clipPath></defs>
+<rect x="0" y="0" width="2448" height="1584" fill="#fff"/>
+<rect x="36" y="36" width="2376" height="1512" fill="none" stroke="#000" stroke-width="1.5" data-role="box"/>
+<g transform="translate(100,100)" data-view="OV">
+<text x="200" y="200" font-size="10" data-role="tag" data-tag="V-1101">V-1101</text>
+<text x="200" y="240" font-size="10" data-role="tag" data-tag="P-1102">P-1102</text>
+<text x="200" y="280" font-size="10" data-role="tag" data-tag="V-2101">V-2101</text>
+</g>
+<g data-role="title-block">
+<rect x="1836" y="1404" width="576" height="144" fill="none" stroke="#000" stroke-width="1"/>
+<text x="1850" y="1430" font-size="12" font-weight="bold">UTILITY SKID - OVERVIEW</text>
+<text x="1850" y="1460" font-size="10">SHEET OV</text>
+<text x="1850" y="1490" font-size="10">REV A</text>
+</g>
+</svg>

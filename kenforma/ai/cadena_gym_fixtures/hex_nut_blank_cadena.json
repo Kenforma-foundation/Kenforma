@@ -1,0 +1,159 @@
+{
+  "id": "hex_nut_blank_cadena",
+  "task": "M16 hex nut blank with 1.5 mm top chamfer and 14 mm tap drill through-bore.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "hex_sk",
+        "kind": "polyline",
+        "name": "hex",
+        "unit": "mm",
+        "points": [
+          [
+            14,
+            0
+          ],
+          [
+            7,
+            12.12
+          ],
+          [
+            -7,
+            12.12
+          ],
+          [
+            -14,
+            0
+          ],
+          [
+            -7,
+            -12.12
+          ],
+          [
+            7,
+            -12.12
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "hex_sk",
+        "depth": 14,
+        "name": "HexBody",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "MissingHex.top",
+        "distance": 1.5,
+        "name": "NutChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "HexBody.top",
+        "distance": 1.5,
+        "name": "NutChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "tap_sk",
+        "kind": "circle",
+        "name": "tap",
+        "unit": "mm",
+        "cx": 0,
+        "cy": 0,
+        "radius": 7
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "tap_sk",
+        "depth": 14,
+        "name": "TapBore",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "chamfer",
+      "cut_extrude"
+    ],
+    "feature_names": [
+      "hex_sk",
+      "HexBody",
+      "NutChamfer",
+      "tap_sk",
+      "TapBore"
+    ],
+    "min_n_features": 5,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "HexBody.top",
+      "TapBore.wall"
+    ]
+  }
+}

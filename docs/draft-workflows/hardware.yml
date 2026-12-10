@@ -1,0 +1,199 @@
+# Kenforma hardware tier
+# ======================
+# Owned by the QA seat (docs/team-plan.md §2, seat Q; §3 item 1, third
+# job). Runs on Andrew's NVIDIA Linux laptop, registered as a self-hosted
+# runner — the only machine that has CUDA, an OpenGL/Qt stack and a conda
+# pythonocc environment at once. Setup and operating notes:
+# docs/self-hosted-runner.md.
+#
+# The runner is launched by hand with ./run.sh, so it is online only while
+# that terminal is open. A job that arrives while it is offline waits as a
+# pending check; it does not fail. That is expected — do not "fix" a
+# pending hardware check by deleting this workflow.
+#
+# Nothing here installs anything system-wide. `pip install -e '.[dev]'`
+# goes into the existing `kenforma` conda env.
+#
+# Everything moved here, since 2026-09-07 (Andrew's decision): the
+# hosted-runner quota for the month ran out, and rather than pay for more
+# of it, every gate but gitleaks (docs/draft-workflows/ci.yml) now runs
+# on this machine under pytest-xdist. Andrew has 14 cores and works on
+# this laptop at the same time, so every invocation below is pinned at
+# `-n 8`, never `-n auto` — the number is a deliberate ceiling, not a
+# measurement of the machine.
+#
+#   quick   pull_request. ruff, then the pure-Python tier (`not occ and
+#           not gpu and not display and not latex`) under -n 8. What used
+#           to be ci.yml's `python` job.
+#   full    push to main. The environment manifest, ruff, then the pure
+#           + occ tiers together under -n 8 (`not gpu and not display and
+#           not latex`), then the gpu/display/latex tiers *serially* —
+#           a GL widget or a CUDA test does not get to share the one card
+#           with seven siblings — then the mate-solver benchmark.
+#
+# Python 3.11 is dropped, not merely unhosted (see ci.yml's header):
+# this workflow runs the `kenforma` conda env's 3.12, which is now the
+# project's floor, not one of two supported versions.
+
+name: hardware
+
+on:
+  # paths-ignore on `pull_request` only, matching ci.yml. A PR that
+  # changes nothing the suite can execute does not need the laptop.
+  # Pushes to main keep running unconditionally: main's hardware result
+  # is the record of what that machine thinks of the tree.
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - '.gitleaksignore'
+  push:
+    branches: [main]
+
+# PRs share one group per branch, so a new push cancels the stale run.
+# Pushes to main get one group per commit: a concurrency group holds at
+# most one *pending* run, so a burst of merges sharing one group would
+# discard every intermediate commit's run (docs/hardware-runner-audit-
+# 2026-09-06.md §3). Per-commit groups queue instead.
+concurrency:
+  group: hardware-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+
+  # ── Pull requests: the pure-Python tier only ────────────────────────
+  quick:
+    name: quick (pytest -n 8, pure-Python)
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # The runner does not source .bashrc, so conda is activated
+      # explicitly. If this ever reports "conda: command not found",
+      # replace the hook line with
+      #   source "$(conda info --base)/etc/profile.d/conda.sh"
+      # as docs/self-hosted-runner.md §2 describes.
+      - name: Install kenforma and the test tools
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pip install -e '.[dev]' -q
+
+      # Pinned, same reasoning ci.yml's old lint job carried: an
+      # unpinned ruff turns the tree red the day it adds a rule, on a PR
+      # that has nothing to do with it.
+      - name: ruff check
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pip install -q ruff==0.15.8
+          ruff check .
+
+      - name: Pure-Python tier
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          JAX_PLATFORMS: cpu
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pytest tests -q --tb=short -n 8 \
+            -m "not occ and not gpu and not display and not latex" \
+            -p no:cacheprovider
+
+  # ── Push to main: everything ────────────────────────────────────────
+  full:
+    name: full (pytest -n 8 + serial GPU/display/latex)
+    if: github.event_name == 'push'
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install kenforma and the test tools
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pip install -e '.[dev]' -q
+          python -c "import jax; print('jax devices:', jax.devices())"
+          python -c "import OCC; print('pythonocc-core', OCC.VERSION)"
+
+      # One list, two readers. tests/hardware_manifest.py names every
+      # optional package a tier is gated on, pytest-xdist included since
+      # 2026-09-07; this step fails the job when an enforced one is
+      # absent, and tests/test_hardware_manifest.py checks the same list
+      # against pytest.ini's markers so the two cannot drift.
+      #
+      # Why fail rather than print: every package here gates a *skip* or
+      # a silent fallback to serial, so losing one either turns tests
+      # into skips or makes the job quietly slow, both with it staying
+      # green. Reasoning backwards from a skip count is how this seat got
+      # the laptop's skip list wrong once already (docs/hardware-runner-
+      # audit-2026-09-06.md §4).
+      - name: Environment manifest
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m tests.hardware_manifest --check laptop
+
+      - name: ruff check
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pip install -q ruff==0.15.8
+          ruff check .
+
+      # Pure-Python + occ together: occ needs no GPU, so it shares the
+      # eight workers fine.
+      - name: Pure-Python and occ tiers
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          JAX_PLATFORMS: cpu
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pytest tests -q --tb=short -n 8 --max-worker-restart=0 \
+            -m "not gpu and not display and not latex" \
+            -p no:cacheprovider
+
+      # Serial, deliberately: a GL widget test and a CUDA test do not
+      # get to share the one card across eight worker processes the way
+      # the tier above shares CPU. -rs so a skip's reason still prints —
+      # this is the tier addopts = -rs was written for.
+      - name: GPU, display and latex tiers
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python -m pytest tests -q --tb=short -rs \
+            -m "gpu or display or latex" \
+            -p no:cacheprovider
+
+      # The mate solver's timing on real hardware (PR #37 §7). The sparse
+      # rows total about half a second; the dense backend is deliberately
+      # not run here — its XLA compilation costs ~25 minutes at N=1000.
+      - name: Assembly mate solver benchmark
+        shell: bash
+        run: |
+          eval "$(conda shell.bash hook)"
+          conda activate kenforma
+          python scripts/run_benchmark.py --suite assembly \
+            --assembly-n 10 100 1000 --assembly-topology grouped chain \
+            --assembly-backend sparse

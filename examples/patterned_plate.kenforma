@@ -1,0 +1,81 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           patterned_plate.kenforma
+# Description:    70 × 30 × 6 mm plate with one through-cut
+#                 patterned three times along X. One-feature
+#                 tutorial for part.pattern_linear — the cut
+#                 is the seed, the pattern is the taught node.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH     = 70.0 * mm
+HEIGHT    = 30.0 * mm
+THICK     =  6.0 * mm
+HOLE_DIA  =  8.0 * mm
+HOLE_X    = 10.0 * mm   # seed centre from the X = 0 end
+HOLE_Y    = 15.0 * mm   # mid-height
+SPACING   = 25.0 * mm   # centre-to-centre along +X
+N_HOLES   = 3
+OVERSHOOT =  1.0 * mm   # pierce the far face; exact depth leaves a closed shell
+ZERO      =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'patterned_plate',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 188.0,
+    part_number = 'KF-PAT-0001',
+    description = 'PLATE, LINEAR-PATTERN TUTORIAL, 6061-T6',
+)
+
+# ── Host plate ─────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def plate_profile(sk):
+    sk.polyline([
+        (ZERO,   ZERO),
+        (WIDTH,  ZERO),
+        (WIDTH,  HEIGHT),
+        (ZERO,   HEIGHT),
+    ], name='outline')
+    return sk
+
+Slab = part.extrude(plate_profile, depth=THICK, name='Slab')
+
+# ── Seed: one through-cut, so the pattern has something to ─
+# copy. Sketched on Slab.top; default cut aims −Z into the
+# plate. The seed keeps Cut1.*; instances 1 and 2 are named
+# HolePattern.instance_N.Cut1.*.
+top_face = part.offset_plane(part.XY_plane, offset=THICK)
+
+@part.sketch(top_face)
+def hole_profile(sk):
+    centre = sk.point(HOLE_X, HOLE_Y, name='seed_centre')
+    sk.circle(centre, radius=HOLE_DIA / 2, name='seed_hole')
+    sk.constrain(sk.fixed_point(centre))
+    return sk
+
+Cut1 = part.cut_extrude(
+    hole_profile,
+    depth = THICK + OVERSHOOT,
+    name  = 'Cut1',
+)
+
+# ── Taught feature: linear pattern of the seed ─────────────
+HolePattern = part.pattern_linear(
+    Cut1,
+    direction = '+X',
+    spacing   = SPACING,
+    count     = N_HOLES,
+    name      = 'HolePattern',
+)

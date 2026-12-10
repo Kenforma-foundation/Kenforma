@@ -1,0 +1,63 @@
+# ═══════════════════════════════════════════════════════════════════
+# PART:           oring_housing.kenforma
+# Description:    Cylindrical housing with an internal AS568-214
+#                 female-gland o-ring groove cut into the bore ID.
+#                 Demonstrates Part.oring_groove_radial() with
+#                 gland_type='female' for a rod seal application.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────────────
+OD       = 2.50 * inch         # housing outer diameter
+BORE_DIA = 1.50 * inch         # internal bore (sealing surface)
+LEN      = 2.00 * inch         # axial length
+SEAL_Z   = 1.00 * inch         # groove z position (mid-height)
+ZERO     = 0 * inch
+
+part = Part(
+    name      = 'oring_housing',
+    units     = units,
+    material  = Material.aluminum(),
+    registry  = reg,
+    color_hue = 200.0,
+)
+
+# ── Step 1: housing body — annulus revolved around Z ──────────────
+# Wall thickness = (OD - BORE) / 2 = 0.5"
+@part.sketch(part.XZ_plane)
+def housing_profile(sk):
+    sk.polyline([
+        (BORE_DIA / 2, ZERO),
+        (OD       / 2, ZERO),
+        (OD       / 2, LEN),
+        (BORE_DIA / 2, LEN),
+    ], name='housing_outline')
+    return sk
+
+Housing = part.revolve(
+    housing_profile,
+    axis  = part.axis.Z,
+    angle = 360 * degree,
+    name  = 'HousingBody',
+)
+
+# ── Step 2: female radial o-ring groove on the bore ID ────────────
+# Per Parker Chart 4-2: groove cuts OUTWARD from the bore by 0.112",
+# so the groove root sits at radius (BORE_DIA/2 + 0.112) = 0.862".
+# Groove width is 0.1895" centered at z=1.00".
+part.oring_groove_radial(
+    spec       = 'AS568-214',
+    seal_dia   = BORE_DIA,
+    z_center   = SEAL_Z,
+    gland_type = 'female',
+    name       = 'BoreGroove',
+)

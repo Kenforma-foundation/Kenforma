@@ -1,0 +1,69 @@
+# Classification: UNCONTROLLED
+# ISO 7089 plain washer, normal series. Parameter: size= only.
+
+from kenforma.color import ColorRegistry
+from kenforma.fasteners._data import resolve
+from kenforma.geometry.face_frame import named_face_frame
+from kenforma.part import Material, Part
+from kenforma.units import UnitSystem, mm
+
+_p = globals().get('parameters') or {}
+_row = resolve('ISO7089', _p.get('size', 'M3'))
+_d1 = _row['d1']
+_d2 = _row['d2']
+_h = _row['h']
+
+part = Part(
+    name='ISO7089',
+    units=UnitSystem('mm', 'degree'),
+    material=Material.steel(),
+    registry=ColorRegistry(),
+    description=f"ISO 7089 {_row['size']}",
+)
+
+
+@part.sketch(part.XZ_plane, name='profile')
+def profile(sk):
+    sk.polyline([
+        ((_d1 / 2.0) * mm, 0.0 * mm),
+        ((_d2 / 2.0) * mm, 0.0 * mm),
+        ((_d2 / 2.0) * mm, _h * mm),
+        ((_d1 / 2.0) * mm, _h * mm),
+    ], name='outline')
+    return sk
+
+
+part.revolve(profile, axis=part.axis.Z, name='Washer')
+
+_bottom = None
+_top = None
+_shank = None
+_tol = 1e-9
+_r_id = (_d1 / 2.0) * 1e-3
+_h_m = _h * 1e-3
+for _face in part.named_faces():
+    _frame = named_face_frame(part, _face.identifier)
+    if _frame is None:
+        continue
+    if _frame.kind == 'plane':
+        _z = _frame.point[2]
+        if abs(_z) < _tol:
+            _bottom = _face.identifier
+        elif abs(_z - _h_m) < _tol:
+            _top = _face.identifier
+    elif _frame.kind == 'cylinder' and abs(_frame.radius - _r_id) < _tol:
+        _shank = _face.identifier
+
+if _bottom is None:
+    _bottom = 'Washer.lateral_0'
+part.rename_face(_bottom, 'bottom')
+if _top is not None:
+    part.rename_face(_top, 'top')
+if _shank is not None:
+    part.reference_axis(face=_shank, name='axis')
+else:
+    part.reference_axis(
+        points=((0.0 * mm, 0.0 * mm, 0.0 * mm),
+                (0.0 * mm, 0.0 * mm, 1.0 * mm)),
+        name='axis',
+    )

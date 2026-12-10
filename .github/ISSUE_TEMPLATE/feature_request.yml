@@ -1,0 +1,33 @@
+name: Feature request
+description: Propose a new capability or a change in behavior.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for a feature or behavior change. Do not open a pull request for discussion-only.
+        See [CONTRIBUTING.md](https://github.com/Kenforma-foundation/kenforma/blob/main/CONTRIBUTING.md).
+        DualBrep / CADFS stay parked — do not file those here as if they are in flight.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What you are trying to do, and why the current tree is not enough.
+      placeholder: Who hits this, and what are they blocked from doing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed behavior
+      description: What Kenforma should do instead, as concretely as you can.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches you tried or rejected, including workarounds in the current tree.
+    validations:
+      required: true

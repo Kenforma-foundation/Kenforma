@@ -1,0 +1,136 @@
+connections:
+  - from: {tag: OS-1001, port: outlet}
+    to: {tag: TK-1001, port: makeup}
+    service: makeup water
+    size: 1 in (25 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 1"-MU-1001
+    kind: process
+    off_sheet: true
+    citation: ASSUMED
+  - from: {tag: TK-1001, port: outlet}
+    to: {tag: V-1001, port: inlet}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1001
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: V-1001, port: outlet}
+    to: {tag: P-1001, port: inlet}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1001
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: P-1001, port: outlet}
+    to: {tag: V-1002, port: inlet}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1002
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: V-1002, port: outlet}
+    to: {tag: FE-1001, port: inlet}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1002
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: FE-1001, port: outlet}
+    to: {tag: HX-1001, port: inlet}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1002
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: HX-1001, port: outlet}
+    to: {tag: V-1003, port: inlet}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1003
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: V-1003, port: outlet}
+    to: {tag: TK-1001, port: return}
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 2"-CW-1003
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: P-1001, port: outlet}
+    to: {tag: PSV-1001, port: inlet}
+    service: cooling water
+    size: 3/4 in (20 mm) (TBD)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 3/4"-CW-PSV-1001
+    kind: process
+    off_sheet: false
+    citation: TBD
+  - from: {tag: PSV-1001, port: outlet}
+    to: {tag: VENT-1001, port: inlet}
+    service: cooling water
+    size: 3/4 in (20 mm) (TBD)
+    rating: ATM (ASSUMED)
+    line_number: 3/4"-CW-VENT-1001
+    kind: process
+    off_sheet: false
+    citation: TBD
+  - from: {tag: FE-1001, port: tap}
+    to: {tag: FI-1001, port: inlet}
+    service: cooling water
+    size: 1/2 in (15 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 1/2"-CW-FI-1001
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: HX-1001, port: tap}
+    to: {tag: TE-1001, port: inlet}
+    service: cooling water
+    size: 1/2 in (15 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    line_number: 1/2"-CW-TE-1001
+    kind: process
+    off_sheet: false
+    citation: ASSUMED
+  - from: {tag: FE-1001, port: signal}
+    to: {tag: FT-1001, port: inlet}
+    service: cooling water
+    size: signal (TBD)
+    rating: signal (TBD)
+    line_number: SIG-FT-1001
+    kind: signal
+    off_sheet: false
+    citation: TBD
+  - from: {tag: TE-1001, port: signal}
+    to: {tag: TT-1001, port: inlet}
+    service: cooling water
+    size: signal (TBD)
+    rating: signal (TBD)
+    line_number: SIG-TT-1001
+    kind: signal
+    off_sheet: false
+    citation: TBD
+  - from: {tag: TE-1001, port: signal}
+    to: {tag: TSHH-1001, port: inlet}
+    service: cooling water
+    size: signal (TBD)
+    rating: signal (TBD)
+    line_number: SIG-TSHH-1001
+    kind: signal
+    off_sheet: false
+    citation: TBD

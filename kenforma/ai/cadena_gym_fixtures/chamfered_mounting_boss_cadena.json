@@ -1,0 +1,132 @@
+{
+  "id": "chamfered_mounting_boss_cadena",
+  "task": "A 50x50x8 mm base plate with a centered R10x14 mm mounting boss, a 1.5 mm lead-in chamfer on the boss top, and an 8 mm pilot through-hole. CADENA gym: keep a step only when executed inspect coverage improves.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "plate_sk",
+        "kind": "polyline",
+        "name": "plate_outline",
+        "unit": "mm",
+        "points": [[0, 0], [50, 0], [50, 50], [0, 50]]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "plate_sk",
+        "depth": 8,
+        "name": "Plate",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "boss_sk",
+        "plane": "XY",
+        "offset": 8,
+        "kind": "circle",
+        "name": "boss_od",
+        "unit": "mm",
+        "cx": 25,
+        "cy": 25,
+        "radius": 10
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "boss_sk",
+        "depth": 14,
+        "name": "Boss",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "Missing.top",
+        "distance": 1.5,
+        "name": "LeadChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "Boss.top",
+        "distance": 1.5,
+        "name": "LeadChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "pilot_sk",
+        "plane": "XY",
+        "offset": 22,
+        "kind": "circle",
+        "name": "pilot_bore",
+        "unit": "mm",
+        "cx": 25,
+        "cy": 25,
+        "radius": 4
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "pilot_sk",
+        "depth": 22,
+        "name": "PilotHole",
+        "direction": "-Z",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "list_features",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [[0, 0], [1, 0], [1, 1], [0, 1]]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": ["sketch", "extrude", "chamfer", "cut_extrude"],
+    "feature_names": ["plate_sk", "Plate", "boss_sk", "Boss", "LeadChamfer", "pilot_sk", "PilotHole"],
+    "min_n_features": 7,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": ["Plate.top", "Boss.top", "Boss.lateral", "PilotHole.wall"]
+  }
+}

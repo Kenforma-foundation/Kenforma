@@ -1,0 +1,68 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_screw.kenforma
+# Author:         Kenforma examples
+# Description:    Cap screw. HeadFace is the underside.
+#                 The shank is 9 mm, short of the diffuser
+#                 hole bottom once the head is on the intake.
+#
+#                 Local frame: +Z aft, into the hole.
+#                 HeadFace is z = 3.
+#
+#                 Demonstrates: extrude.
+#
+#                 Specification: threads are not modelled.
+#                 The shank is a plain cylinder, with no
+#                 helix and no socket, in a clearance hole.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+HEAD_DIA = 7.0 * mm
+HEAD_H   = 3.0 * mm
+SHANK    = 4.0 * mm
+GRIP     = 9.0 * mm
+
+part = Part(
+    name='micro_turbojet_screw',
+    units=units,
+    material=Material.steel(),
+    registry=ColorRegistry(),
+    color_hue=60.0,
+    part_number='KF-MTJ-1100',
+    description='SCREW, CAP',
+)
+
+@part.sketch(part.XY_plane, name='sk_head')
+def head(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    od = sk.circle(centre, radius=HEAD_DIA / 2.0, name='od')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(od) == HEAD_DIA / 2.0,
+    )
+    return sk
+
+part.extrude(head, depth=HEAD_H, name='Head')
+
+under = part.offset_plane(part.XY_plane, offset=HEAD_H)
+
+@part.sketch(under, name='sk_shank')
+def shank(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    od = sk.circle(centre, radius=SHANK / 2.0, name='od')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(od) == SHANK / 2.0,
+    )
+    return sk
+
+part.extrude(shank, depth=GRIP, name='Shank')
+
+part.rename_face('Head.top',      'HeadFace')
+part.rename_face('Shank.lateral', 'Thread')

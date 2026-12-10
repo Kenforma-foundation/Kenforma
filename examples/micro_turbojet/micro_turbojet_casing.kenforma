@@ -1,0 +1,108 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_casing.kenforma
+# Author:         Kenforma examples
+# Description:    Outer casing. CASING_LENGTH is the driving
+#                 length: the aft flange, its pilot and the
+#                 aft clearance holes move with it. The liner
+#                 stop stays at 12 mm, so a longer casing
+#                 does not drag the combustor aft. Four
+#                 windows through that stop leave the
+#                 diffuser exit open; the pads between them
+#                 are what the liner tab sits on. The NGV
+#                 skirt is long enough to keep overlapping
+#                 the liner at 78 mm.
+#
+#                 Local frame: +Z aft. FrontFlange is z = 0.
+#                 The assembly seats that face on the
+#                 diffuser, 6 mm forward of the tunnel flange.
+#
+#                 Demonstrates: revolve, cut_extrude,
+#                               pattern_circular.
+#
+#                 Specification: the aft holes are clearance
+#                 holes on BCD_IF11, the same circle the
+#                 exhaust cone uses. The bore is r = 45.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+CASING_LENGTH = 62.0 * mm
+# Shared with micro_turbojet_exhaust.kenforma.
+BCD_IF11 = 100.0 * mm
+HOLE     = 4.5 * mm
+
+part = Part(
+    name='micro_turbojet_casing',
+    units=units,
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+    color_hue=188.0,
+    part_number='KF-MTJ-0600',
+    description='CASING, OUTER',
+)
+
+@part.sketch(part.XZ_plane, name='sk_shell')
+def shell(sk):
+    sk.polyline([
+        (45.0 * mm, 0.0 * mm),
+        (58.0 * mm, 0.0 * mm),
+        (58.0 * mm, CASING_LENGTH),
+        (45.0 * mm, CASING_LENGTH),
+        (45.0 * mm, 12.0 * mm),
+        (32.0 * mm, 12.0 * mm),
+        (32.0 * mm, 10.0 * mm),
+        (45.0 * mm, 10.0 * mm),
+    ], name='meridian')
+    return sk
+
+part.revolve(shell, name='Shell', axis=part.axis.Z)
+
+aft = part.offset_plane(part.XY_plane, offset=CASING_LENGTH)
+
+@part.sketch(aft, name='sk_clearance')
+def clearance(sk):
+    centre = sk.point(BCD_IF11 / 2.0, 0.0 * mm, name='c')
+    h = sk.circle(centre, radius=HOLE / 2.0, name='h')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(h) == HOLE / 2.0,
+    )
+    return sk
+
+clearance_cut = part.cut_extrude(clearance, depth=8.0 * mm, name='Clearance')
+part.pattern_circular(clearance_cut, count=4, name='Clearances')
+
+# Windows through the liner-stop lip (local z = 10 to 12,
+# r = 32 to 45). The rectangle stops at x = 40, so the
+# corners (40, ±20) are at r = 44.7, inside the lip,
+# instead of running out to r = 49 in the wall. Four of
+# them, on the principal axes. The pads that remain
+# carry the tab.
+slot_plane = part.offset_plane(part.XY_plane, offset=9.0 * mm)
+
+@part.sketch(slot_plane, name='sk_stop_slot')
+def stop_slot(sk):
+    sk.polyline([
+        (31.0 * mm, -20.0 * mm),
+        (40.0 * mm, -20.0 * mm),
+        (40.0 * mm,  20.0 * mm),
+        (31.0 * mm,  20.0 * mm),
+    ], name='slot')
+    return sk
+
+slot_cut = part.cut_extrude(
+    stop_slot, depth=4.0 * mm, direction='+Z', name='StopSlot')
+part.pattern_circular(slot_cut, count=4, name='StopSlots')
+
+part.rename_face('Shell.lateral_0', 'FrontFlange')
+part.rename_face('Shell.lateral_7', 'FrontPilot')
+part.rename_face('Shell.lateral_4', 'LinerStop')
+part.rename_face('Shell.lateral_2', 'AftFlange')
+part.rename_face('Shell.lateral_3', 'AftPilot')
+part.rename_face('Clearance.wall',  'AftClearance_0')

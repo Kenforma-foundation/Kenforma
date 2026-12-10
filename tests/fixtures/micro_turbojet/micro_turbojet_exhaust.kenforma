@@ -1,0 +1,104 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_exhaust.kenforma
+# Author:         Kenforma examples
+# Description:    Exhaust cone. The flange is a ring: the
+#                 pilot is cut 4 mm deep, through the 4 mm
+#                 flange, so nothing webs the inlet. The
+#                 pilot radius is 40.3 mm: 0.3 mm radial
+#                 clearance on the NGV spigot (r = 40),
+#                 which is what lets that spigot engage.
+#                 The cone bore at the turbine station is
+#                 r = 36, outside the blade tip.
+#
+#                 Local frame: +Z aft. ConeFlange is z = 0.
+#
+#                 Demonstrates: extrude, revolve, cut_extrude,
+#                               pattern_circular.
+#
+#                 Specification: the bolt circle matches the
+#                 casing aft clearance holes. No vanes in
+#                 the cone; the vane row is the NGV.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+# Shared with micro_turbojet_casing.kenforma.
+BCD_IF11 = 100.0 * mm
+HOLE     = 4.5 * mm
+
+part = Part(
+    name='micro_turbojet_exhaust',
+    units=units,
+    material=Material.inconel(),
+    registry=ColorRegistry(),
+    color_hue=320.0,
+    part_number='KF-MTJ-0810',
+    description='CONE, EXHAUST',
+)
+
+@part.sketch(part.XY_plane, name='sk_flange')
+def flange(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    od = sk.circle(centre, radius=58.0 * mm, name='od')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(od) == 58.0 * mm,
+    )
+    return sk
+
+part.extrude(flange, depth=4.0 * mm, name='Flange')
+
+@part.sketch(part.XZ_plane, name='sk_cone')
+def cone(sk):
+    # Inner radius 36 at the flange, still above the blade
+    # tip at z = 10, then a real taper to the outlet.
+    sk.polyline([
+        (36.0 * mm,  4.0 * mm),
+        (42.0 * mm,  4.0 * mm),
+        (40.0 * mm, 12.0 * mm),
+        (34.0 * mm, 22.0 * mm),
+        (24.0 * mm, 40.0 * mm),
+        (20.0 * mm, 40.0 * mm),
+        (30.0 * mm, 22.0 * mm),
+        (36.0 * mm, 12.0 * mm),
+    ], name='meridian')
+    return sk
+
+part.revolve(cone, name='Cone', axis=part.axis.Z)
+
+@part.sketch(part.XY_plane, name='sk_pilot')
+def pilot(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=40.3 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 40.3 * mm,
+    )
+    return sk
+
+# Depth equals the flange thickness, so the cut breaks
+# through and the cone inlet stays open.
+part.cut_extrude(pilot, depth=4.0 * mm, direction='+Z', name='Pilot')
+
+@part.sketch(part.XY_plane, name='sk_bolt')
+def bolt(sk):
+    centre = sk.point(BCD_IF11 / 2.0, 0.0 * mm, name='c')
+    h = sk.circle(centre, radius=HOLE / 2.0, name='h')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(h) == HOLE / 2.0,
+    )
+    return sk
+
+bolt_cut = part.cut_extrude(bolt, depth=4.0 * mm, direction='+Z', name='Clearance')
+part.pattern_circular(bolt_cut, count=4, name='Clearances')
+
+part.rename_face('Flange.bottom',  'ConeFlange')
+part.rename_face('Pilot.wall',     'ConePilot')
+part.rename_face('Clearance.wall', 'BoltHole_0')

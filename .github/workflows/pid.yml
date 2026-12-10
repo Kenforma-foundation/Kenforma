@@ -1,0 +1,122 @@
+# Kenforma P&ID job
+# =================
+# CPU-only coverage for tests/test_pid_*.py and
+# tests/test_routing_pid_placement.py, including the MD5 example check.
+# pr-tier drops those files (no occ marker). hardware.yml quick and
+# ci.yml targeted install .[dev] / .[dev,ui] without shapely, networkx
+# or cairosvg, so partition/gates/labels/lrules/scene/multisheet_build
+# skip whole. This job installs '.[dev,pid]' and requires system
+# libcairo2 (cairosvg). It does not call ci/runner_kind.sh: the cpu
+# label pool includes aduggleby-cpu-2, which that script does not map.
+#
+# Path-gated: a docs-only or non-P&ID PR does not start it. Same cpu
+# runners as ci.yml ([self-hosted, linux, cpu]). Pinned by
+# tests/test_pid_ci.py.
+
+name: pid
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - 'kenforma/pid/**'
+      - 'tests/test_pid_*.py'
+      - 'tests/test_routing_pid_placement.py'
+      - 'examples/pid/**'
+      - 'docs/pid-multisheet-ownership.yaml'
+      - 'setup.py'
+      - 'ci/affected_map.txt'
+      - '.github/workflows/pid.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'kenforma/pid/**'
+      - 'tests/test_pid_*.py'
+      - 'tests/test_routing_pid_placement.py'
+      - 'examples/pid/**'
+      - 'docs/pid-multisheet-ownership.yaml'
+      - 'setup.py'
+      - 'ci/affected_map.txt'
+      - '.github/workflows/pid.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PYTHONNOUSERSITE: '1'
+  PYTHONPATH: ''
+
+jobs:
+
+  pid:
+    name: pid (.[dev,pid], CPU)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 10
+    env:
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      - name: Require cairo
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ldconfig >/dev/null 2>&1 && [[ ! -x /sbin/ldconfig ]]; then
+            echo "::error::ldconfig is not on PATH on runner ${RUNNER_NAME:-unknown}; cannot check libcairo2 (Ubuntu: apt install libcairo2)"
+            exit 1
+          fi
+          ldconfig_bin="$(command -v ldconfig 2>/dev/null || echo /sbin/ldconfig)"
+          if ! grep -F -q -- 'libcairo.so.2' < <("$ldconfig_bin" -p); then
+            if command -v apt-get >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends libcairo2
+            fi
+          fi
+          if ! grep -F -q -- 'libcairo.so.2' < <("$ldconfig_bin" -p); then
+            echo "::error::libcairo2 is missing on runner ${RUNNER_NAME:-unknown} (Ubuntu: apt install libcairo2)"
+            exit 1
+          fi
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        env:
+          KF_BOOTSTRAP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: bash ci/setup_job_venv.sh -e '.[dev,pid]'
+
+      - name: P&ID tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(tests/test_pid_*.py tests/test_routing_pid_placement.py)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "::error::no P&ID test files matched on runner ${RUNNER_NAME:-unknown}"
+            exit 1
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest \
+            -q --tb=short -p no:cacheprovider -p no:pytest-qt \
+            -- "${files[@]}"
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/kf-python"

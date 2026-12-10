@@ -1,0 +1,66 @@
+{
+  "id": "block_then_hole_repair",
+  "task": "A 40 by 40 by 20 millimetre block with a 10 mm through-hole on the top face.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "profile",
+        "kind": "polyline",
+        "name": "outline",
+        "unit": "mm",
+        "points": [[0, 0], [40, 0], [40, 40], [0, 40]]
+      }
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "profile",
+        "depth": 20,
+        "name": "Block",
+        "unit": "mm"
+      }
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "missing_hole",
+        "depth": 20,
+        "name": "Hole",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": false
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "hole",
+        "kind": "circle",
+        "name": "bore",
+        "unit": "mm",
+        "cx": 20,
+        "cy": 20,
+        "radius": 5
+      }
+    },
+    {
+      "tool": "cut_extrude",
+      "arguments": {
+        "sketch": "hole",
+        "depth": 20,
+        "name": "Hole",
+        "direction": "+Z",
+        "unit": "mm"
+      },
+      "expect_ok": true
+    }
+  ],
+  "target": {
+    "feature_kinds": ["sketch", "extrude", "cut_extrude"],
+    "feature_names": ["profile", "Block", "hole", "Hole"],
+    "min_n_features": 4,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": ["Hole.wall", "Block.top"]
+  }
+}

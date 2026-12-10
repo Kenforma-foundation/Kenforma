@@ -1,0 +1,5 @@
+interlocks:
+  - id: I-1001
+    description: High temperature trips the circulation pump.
+    causes: [TSHH-1001]
+    effects: [P-1001]

@@ -1,0 +1,153 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           bracket.kenforma
+# Author:         Kenforma
+# Description:    Simple L-bracket — bolt flange + hole pattern
+#                 Demonstrates: extrude, cut_extrude, pattern_linear
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH     = 6.0 * inch    # flange width   (in)
+HEIGHT    = 4.0 * inch    # flange height  (in)
+THICK     = 0.25 * inch   # wall thickness (in)
+HOLE_DIA  = 0.375 * inch  # bolt hole diameter (in)
+HOLE_EDGE = 0.75 * inch   # hole centre inset from left/bottom edge (in)
+N_HOLES   = 4      # holes along width
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name     = 'bracket',
+    units    = units,
+    material = Material.aluminum(),
+    registry = reg,
+    color_hue = 176.0,
+    part_number = 'KF-BRK-0001',
+    description = 'BRACKET, MOUNTING, 6061-T6',
+)
+
+# ── Sketch 1: rectangular flange profile ──────────────────
+@part.sketch(part.XY_plane)
+def flange_profile(sk):
+    A = sk.point(0.0 * inch,   0.0 * inch)
+    B = sk.point(WIDTH, 0.0 * inch)
+    C = sk.point(WIDTH, HEIGHT)
+    D = sk.point(0.0 * inch,   HEIGHT)
+
+    L1 = sk.line(A, B)
+    L2 = sk.line(B, C)
+    L3 = sk.line(C, D)
+    L4 = sk.line(D, A)
+
+    sk.constrain(
+        sk.coincident(A, sk.origin),
+        sk.horizontal(L1), sk.horizontal(L3),
+        sk.vertical(L2),   sk.vertical(L4),
+        sk.length(L1) == WIDTH,
+        sk.length(L2) == HEIGHT,
+    )
+    return sk
+
+# ── Feature 1: extrude the flange ─────────────────────────
+Boss1 = part.extrude(flange_profile, depth=THICK, name='Boss1')
+
+# ── Sketch 2: single bolt hole ─────────────────────────────
+bolt_plane = part.offset_plane(part.XY_plane, offset=THICK)
+
+@part.sketch(bolt_plane)
+def hole_profile(sk):
+    centre = sk.point(HOLE_EDGE, HOLE_EDGE)
+    hole = sk.circle(centre, radius=HOLE_DIA / 2.0, name='BoltHole')
+    # Centre pin plus radius residual: fixed_point alone leaves
+    # entity_dof 1 (the radius column). Same pair as cut_plate.
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(hole) == HOLE_DIA / 2.0,
+    )
+    return sk
+
+# ── Feature 2: cut one bolt hole through the flange ────────
+Cut1 = part.cut_extrude(hole_profile, depth=THICK, name='Cut1')
+
+# ── Feature 3: linear pattern — four holes along X ─────────
+#   equal spacing between (HOLE_EDGE) and (WIDTH - HOLE_EDGE)
+HOLE_SPACING = (WIDTH - 2.0 * HOLE_EDGE) / (N_HOLES - 1)
+
+HolePattern = part.pattern_linear(
+    Cut1,
+    direction = '+X',
+    spacing   = HOLE_SPACING,
+    count     = N_HOLES,
+    name      = 'HolePattern',
+)
+
+
+# ── Datum reference frame (Phase D5.1) ─────────────────────
+# Datums are facts about the geometry, not about a sheet: two
+# drawings of this bracket must not be able to disagree about which
+# face is datum A, so they are declared here on the part and every
+# drawing reads the same table (docs/phase-d5-gdt-design.md D5-3).
+#
+# A — the mounting plane the bracket seats on. Primary, because it
+#     is what the part is located against first.
+# B — a long flank, secondary.
+# C — the remaining flank, tertiary.
+#
+# Confirmed by Andrew, design doc §10 answer 1. The three faces and
+# their bounding edges are pinned in tests/test_drawing_datum_faces_occ.py.
+part.named_face('Boss1.bottom').as_datum('A')
+part.named_face('Boss1.side_3').as_datum('B')
+part.named_face('Boss1.side_0').as_datum('C')
+
+
+# ── Geometric tolerances (Phase D7.1) ──────────────────────
+# Declared here for the reason the datums above are: a tolerance is a
+# fact about the part, not about a sheet, so two drawings of this
+# bracket must not be able to disagree about how flat datum feature A
+# has to be (design doc D7 §2, Andrew's answer to Q2). Both of these
+# used to be built inline in drawings/bracket_gdt.kendraw, which meant
+# a second drawing of the same bracket could have quietly specified
+# something else.
+#
+# The vocabulary comes from the drawings package because that is where
+# Y14.5's rules live and where they are tested — a form tolerance may
+# cite no datums, a diametral zone suits only some characteristics —
+# and `kenforma.geometry.tolerance` validates by building the frame a
+# sheet would draw rather than keeping a second copy of those rules
+# that could disagree with the first.
+from kenforma.drawing.annotation import (
+    Characteristic, DatumReference, Modifier, ToleranceZone,
+)
+
+# Position of the four bolt holes, at MMC: as a hole grows from its
+# minimum the extra material is available as bonus tolerance on
+# position, and datum B is at MMC too.
+#
+#     |⌖|⌀0.100 Ⓜ|A|BⓂ|C|
+#
+# Declared on the seed hole. The pattern's other three instances carry
+# their own identifiers (HolePattern.instance_1.Cut1.wall and so on),
+# and the drawing states "4X" on the one diametral callout the frame
+# hangs beneath, which is how Y14.5 says a pattern of identical holes
+# is toleranced — once, not four times.
+part.named_face('Cut1.wall').tolerance(
+    Characteristic.POSITION,
+    ToleranceZone(0.1, diametral=True, modifier=Modifier.MMC),
+    datums = (DatumReference('A'),
+              DatumReference('B', Modifier.MMC),
+              DatumReference('C')),
+)
+
+# Flatness of the seating face. A form tolerance, so it cites no
+# datums: flatness constrains datum feature A against itself.
+part.named_face('Boss1.top').tolerance(
+    Characteristic.FLATNESS,
+    ToleranceZone(0.05),
+)

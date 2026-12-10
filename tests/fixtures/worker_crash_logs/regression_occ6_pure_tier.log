@@ -1,0 +1,29 @@
+........................................................................ [ 99%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+______________________ test_agents_md_shell_block[occ-6] _______________________
+[gw0] linux -- Python 3.12.13 /home/user/kf-venv/bin/python
+tests/test_agents_md.py:155: in test_agents_md_shell_block
+    _run(
+tests/test_agents_md.py:126: in _run
+    pytest.fail(f'{label} exited {proc.returncode}\n{tail}')
+E   Failed: AGENTS.md shell block exited 1
+E   ERROR: TypeError: LinearDimension.__init__() got an unexpected keyword argument 'centreline_witness'
+E
+E   Traceback (most recent call last):
+E     File "/home/user/kenforma-pr2602-15f1/kenforma/drawing/_runner.py", line 186, in draw_kendraw_file
+E       namespace = runpy.run_path(
+E                   ^^^^^^^^^^^^^^^
+E     File "<frozen runpy>", line 287, in run_path
+E     File "<frozen runpy>", line 98, in _run_module_code
+...
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+KF_RUNNER_KIND=laptop: 0 skipped for runner kind
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_drawing_professional_rubric.py:100: drawing-reference cache is empty; run scripts/fetch_drawing_references.py
+SKIPPED [1] tests/test_drawing_quality_rulings.py:696: could not import 'pypdfium2': No module named 'pypdfium2'
+SKIPPED [12] tests/test_render_sheets_script.py:69: cairosvg required to rasterise svg
+SKIPPED [2] tests/test_render_sheets_script.py:69: pypdfium2 required to rasterise pdf
+SKIPPED [1] tests/test_clash_subprocess.py:906: the four-pair assertion is the occ test
+1 failed, 25095 passed, 91 skipped, 20 xfailed, 151 warnings in 763.85s (0:12:43)
+##[error]Process completed with exit code 1.

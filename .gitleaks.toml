@@ -1,0 +1,44 @@
+# Content allowlist for the generic-api-key rule only.
+#
+# Commit 887548a5 lives only on draft #1475
+# (claude/kenforma-assembly-example-idbsa7), which is hands-off and may
+# be rewritten. A .gitleaksignore fingerprint on that commit would change
+# with the rewrite and turn the scan red. Lead's ruling, 2026-09-25:
+# both hits are CAD code, not a credential. The captured secret is the
+# literal depth=KEY_LEN on the keyway cut_extrude. QA's review of
+# 8358d0e (2026-09-26): a line-wide regex and an unanchored path also
+# hid real keys. This entry is condition AND, regexTarget secret,
+# regex ^depth=KEY_LEN$, and path ^examples/[^/]+\.kenforma$. No
+# stopwords: those still hide notexamples/ and docs/examples/.
+#
+# The pin in tests/test_gitleaks_allowlist.py quotes that same secret
+# (QA review 5324326769, eb2ebaf5). A second allowlist uses the same
+# secret regex and target, scoped to that one file. The scan walks
+# every fetched commit, so the entry covers the literals already in
+# history. It does not cover any other path.
+#
+# [extend] useDefault keeps the built-in ruleset. The [[rules]] entry
+# inherits generic-api-key and only adds allowlists, so no rule is
+# dropped.
+
+title = "kenforma"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "literal secret depth=KEY_LEN in top-level examples/*.kenforma"
+condition = "AND"
+paths = ['''^examples/[^/]+\.kenforma$''']
+regexTarget = "secret"
+regexes = ['''^depth=KEY_LEN$''']
+
+[[rules.allowlists]]
+description = "literal secret depth=KEY_LEN quoted by the allowlist pin"
+condition = "AND"
+paths = ['''^tests/test_gitleaks_allowlist\.py$''']
+regexTarget = "secret"
+regexes = ['''^depth=KEY_LEN$''']

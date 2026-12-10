@@ -1,0 +1,422 @@
+# Kenforma release tier: the FULL suite, every marker, judged absolutely
+# =====================================================================
+# Owned by the QA seat. Andrew's three-tier test plan (2026-09-27 12:10),
+# 8.0.1.2 only (Lead 2, 2026-09-28 20:52 CT), and Andrew's ruling via
+# Lead 2 (2026-09-29 05:33 CT): release "goldens" means the FULL
+# Kenforma test suite, not only ci/release_pinned_outputs.txt.
+# docs/self-hosted-runner.md section 0.1.
+#
+# Before any tag or public release: dispatch this on the candidate
+# commit, and tag only once it is green. A pushed `v*` tag runs it
+# again on the tagged commit. Every OCC shard runs pythonocc-core 8.0.1.2
+# (ci/occ-gate/prep.sh), with --run-scale so the opt-in scale ladder
+# runs too; the no-OCC shard runs without pythonocc. Jobs:
+#   occ      gate runner. Every `-m occ` test (ci/occ-gate/run.sh side
+#            plus the crashed-worker gap-fill), then the release extras
+#            (ui extra, ci/release_extras.txt), the collect-only manifest
+#            of the whole suite, and the pure tier: `not occ and not
+#            (display or gpu or latex or timing or xdist_group)`.
+#   laptop   the laptop. `display or gpu or latex or timing or
+#            xdist_group`: the markers a GCE runner skips by design
+#            (KF_RUNNER_KIND=cloud-gpu) or cannot run (no real desktop,
+#            no GPU, no TeX Live), serially, as hardware.yml full's
+#            serial tier. An `occ and display` test runs in both.
+#   noocc    cpu runner, Python-only job venv (no conda, no pythonocc).
+#            Exactly ci/no_occ_tests.txt: the tests that skip wherever
+#            OCC is installed (they pin the no-OCC path), each of which
+#            must PASS (ci/no_occ_shard.py). Never a gate runner.
+#   judge    ci/release_judge.py over every shard's JUnit: any failure,
+#            error, XPASS(strict) or collection error is red; a skip is
+#            red unless ci/release_skip_allowlist.txt lists its nodeid; a
+#            stale allowlist entry is red; a collected test no shard ran
+#            is red. ci/release_pinned_outputs.txt is reported as its own
+#            subset in the summary. A waiver (lead-waiver, red-waiver)
+#            passes only while its GitHub issue is open; the judge reads
+#            the state with GITHUB_TOKEN (issues: read), and a closed or
+#            unreadable issue is red. Releases are dispatch or v* tag only.
+# Tools: ci/release_extras.txt (pip) and ci/release_tools.sh (gitleaks
+# 8.28.0, LibreDWG 0.11.3876) install what the suite needs; a missing
+# package or tool is never allowlisted.
+# Pins: tests/test_release_tier.py (workflow), tests/test_release_judge.py
+# (the judge and the allowlist).
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONNOUSERSITE: '1'
+  OCC_GATE_WORKERS: '4'
+
+jobs:
+
+  occ:
+    name: release occ + pure (every -m occ, then the pure tier; 8.0.1.2)
+    runs-on: [self-hosted, linux, kf-occ-gate]
+    # occ side cap 45 + gap-fill + the pure cap 60 + prep and collect.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@v5
+        with:
+          path: head
+
+      - name: Runner kind (occ-gate runners only)
+        shell: bash
+        run: bash head/ci/runner_kind.sh occ-gate
+
+      - name: Runner resources and the knob
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "OUT=$RUNNER_TEMP/occ-gate" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/occ-gate"
+          python3 head/ci/occ_gate.py check-workers "$OCC_GATE_WORKERS"
+
+      - name: Locked env and job venv (8.0.1.2)
+        shell: bash
+        run: bash head/ci/occ-gate/prep.sh head
+
+      # A skip because a package is missing is never allowlisted: the
+      # release env installs it (ci/release_extras.txt) into the job venv
+      # BEFORE the occ side, because occ tests need these too (PyQt6 for
+      # the tests/_qt.py users, pypdfium2 and cairosvg for the drawing
+      # and render-sheet occ tests). A failed install or import is infra:
+      # the later steps do not run and the judge sees no shard (red).
+      - name: Release extras (ui, PDF and SVG rasterisers)
+        id: extras
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$OCC_VENV/bin/python" -m pip install --no-user -q -c head/ci/constraints-qt.txt \
+            -e "head[dev,ui]" -r head/ci/release_extras.txt
+          "$OCC_VENV/bin/python" -c "import OCC, PyQt6.QtWidgets, OpenGL, pypdfium2, cairosvg, pypdf, osqp, jax; print('release extras on', OCC.VERSION)"
+
+      # gitleaks 8.28.0 (ci.yml's pin and sha256) and the LibreDWG CLI
+      # (conda-forge libredwg 0.11.3876 from ci/release-libredwg.lock), so
+      # the tests that need them run (Lead 2026-09-29 06:13 CT). The
+      # micromamba is the one prep.sh installed.
+      - name: Release tools (gitleaks, LibreDWG)
+        shell: bash
+        run: bash head/ci/release_tools.sh head "$RUNNER_TEMP/release-tools" "$OCC_GATE_ROOT/bin/micromamba-2.0.5/micromamba"
+
+      - name: 8.0.1.2 full -m occ
+        shell: bash
+        env:
+          OCC_GATE_SIDE_MINUTES: '45'
+        run: |
+          set -euo pipefail
+          bash head/ci/occ-gate/run.sh side 8.0.1.2 head head "$OCC_VENV"
+          bash head/ci/occ-gate/run.sh gap 8.0.1.2 head head "$OCC_VENV"
+
+      # Every nodeid in the suite, for the judge's coverage check: a
+      # collected test that no shard reported is red.
+      - name: Collect every test (manifest)
+        if: ${{ !cancelled() && steps.extras.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -uo pipefail
+          cd head
+          rc=0
+          "$OCC_VENV/bin/python" -m pytest tests --collect-only -q --run-scale -p no:cacheprovider \
+            > "$OUT/manifest.txt" 2> "$OUT/manifest.err" || rc=$?
+          echo "$rc" > "$OUT/manifest.rc"
+          echo "collect-only exit $rc: $(grep -c '::' "$OUT/manifest.txt") nodeids"
+
+      # Everything the occ side and the laptop do not own: the
+      # pure-Python tests, as hardware.yml quick's pure tier (offscreen
+      # Qt, no display). display, gpu, latex, timing and the
+      # real_display_focus group go to the laptop, which has a real
+      # desktop session; a GCE runner skips them (KF_RUNNER_KIND=cloud-gpu).
+      - name: Pure tier
+        if: ${{ !cancelled() && steps.extras.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COLUMNS: '400'
+        run: |
+          set -uo pipefail
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          cd head
+          rc=0
+          timeout --signal=INT --kill-after=60 60m "$OCC_VENV/bin/python" -m pytest tests \
+            -m "not occ and not (display or gpu or latex or timing or xdist_group)" --run-scale \
+            -n "$OCC_GATE_WORKERS" --dist worksteal -p no:cacheprovider -rfEs -o junit_family=xunit1 \
+            --basetemp="$RUNNER_TEMP/bt-pure" --junitxml="$OUT/pure.xml" > "$OUT/pure.log" 2>&1 || rc=$?
+          echo "$rc" > "$OUT/pure.rc"
+          echo "pure: pytest exit $rc"
+          tail -3 "$OUT/pure.log"
+
+      - name: Summary
+        id: summary
+        if: always()
+        shell: bash
+        run: |
+          reason=""; [[ -f "$OUT/infra.txt" ]] && reason=$(cat "$OUT/infra.txt")
+          python3 head/ci/occ_gate.py summary --tier release --absolute --out "$OUT" \
+            --head-sha "$GITHUB_SHA" --base-sha "none" --workers "$OCC_GATE_WORKERS" \
+            --attempt "$GITHUB_RUN_ATTEMPT" --runner "$RUNNER_NAME" \
+            --job-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --infra-reason "$reason" | tee -a "$GITHUB_OUTPUT"
+          cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload junit, logs and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-occ-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/occ-gate/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Red unless full OCC passed
+        if: always()
+        shell: bash
+        env:
+          STATUS: ${{ steps.summary.outputs.status }}
+        run: |
+          echo "release occ: ${STATUS:-no summary}"
+          [[ "$STATUS" == pass ]]
+
+      - name: Remove job-local venvs
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/venv-8.0.1.2" "$RUNNER_TEMP"/bt-* "$RUNNER_TEMP"/home-* "$RUNNER_TEMP/mamba-pkgs" "$RUNNER_TEMP/mamba-root"
+
+  laptop:
+    name: release laptop (display, gpu, latex, timing, focus group; 8.0.1.2)
+    runs-on: [self-hosted, linux, gpu]
+    # hardware.yml full's serial GPU/display/latex tier currently hangs
+    # until its 60-minute cancel (being diagnosed separately); this shard
+    # cannot go green until that is fixed. --timeout 900 turns a hung
+    # test into a failure with a traceback instead of a silent cancel.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@v5
+        with:
+          path: head
+
+      - name: Runner kind
+        shell: bash
+        run: bash head/ci/runner_kind.sh laptop
+
+      - name: Output directory
+        shell: bash
+        run: |
+          echo "OUT=$RUNNER_TEMP/release-laptop" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/release-laptop"
+
+      - name: Locked env and job venv (8.0.1.2)
+        shell: bash
+        run: bash head/ci/occ-gate/prep.sh head
+
+      # jax from pip, as in hardware.yml full; the laptop's own CUDA jax
+      # is in ~/.local, which PYTHONNOUSERSITE=1 hides.
+      - name: Release extras (ui, gpu, PDF and SVG rasterisers)
+        id: extras
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$OCC_VENV/bin/python" -m pip install --no-user -q -c head/ci/constraints-qt.txt \
+            -e "head[dev,ui]" -r head/ci/release_extras.txt 'jax[cuda12]==0.10.0'
+          "$OCC_VENV/bin/python" -c "import OCC, PyQt6.QtWidgets, pypdfium2, cairosvg, pypdf, osqp; print('release extras on', OCC.VERSION)"
+          "$OCC_VENV/bin/python" -c 'import sys, jax; gpu = [d for d in jax.devices() if getattr(d, "platform", None) == "gpu"]; sys.exit(0 if gpu else "jax.devices() has no GPU")'
+
+      # Serial on one xdist worker, as hardware.yml full's GPU/display/
+      # latex tier: a segfault kills only the worker, xdist reports the
+      # running test as FAILED and restarts (at most 5 times).
+      - name: Laptop tiers (serial)
+        if: ${{ !cancelled() && steps.extras.outcome == 'success' }}
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COLUMNS: '400'
+        run: |
+          set -uo pipefail
+          eval "$(conda shell.bash hook)"
+          # Same choice as ci/setup_job_venv.sh: this job uses occ-gate
+          # prep, not that script, so KF_CONDA_ENV is not in GITHUB_ENV yet.
+          if [[ -z "${KF_CONDA_ENV:-}" ]]; then
+            names="$(conda env list | awk 'NF && $1 !~ /^#/ { print $1 }')"
+            if printf '%s\n' "$names" | grep -qx kenforma-801; then
+              KF_CONDA_ENV=kenforma-801
+            else
+              KF_CONDA_ENV=kenforma
+            fi
+            export KF_CONDA_ENV
+            echo "KF_CONDA_ENV=$KF_CONDA_ENV" >> "$GITHUB_ENV"
+          fi
+          conda activate "$KF_CONDA_ENV"
+          : "${KF_RUNNER_KIND:?set by the Runner kind step}"
+          command -v latexmk || { echo "::error::latexmk is not on PATH on $RUNNER_NAME; the latex tier cannot run"; exit 1; }
+          cd head
+          rc=0
+          "$OCC_VENV/bin/python" -m pytest tests -m "display or gpu or latex or timing or xdist_group" --run-scale \
+            -n 1 --dist worksteal --max-worker-restart 5 --timeout 900 \
+            -p no:cacheprovider -rfEs --tb=short -o junit_family=xunit1 \
+            --basetemp="$RUNNER_TEMP/bt-laptop" --junitxml="$OUT/laptop.xml" 2>&1 | tee "$OUT/laptop.log" || rc=$?
+          if grep -Eq '^maximum crashed workers reached: [0-9]+' "$OUT/laptop.log"; then
+            echo "::error::laptop shard: worker restart cap (5) reached; the tests after it did not run"
+            exit 1
+          fi
+          exit "$rc"
+
+      - name: Upload junit and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-laptop-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-laptop/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Remove job-local venvs
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/venv-8.0.1.2" "$RUNNER_TEMP"/bt-* "$RUNNER_TEMP/mamba-pkgs" "$RUNNER_TEMP/mamba-root"
+
+  # The tests that only run WITHOUT pythonocc (ci/no_occ_tests.txt). A
+  # Python-only venv on a cpu runner: no conda, no gate runner. The judge
+  # reads its JUnit as shard noocc, so each of them must run and pass.
+  noocc:
+    name: release no-OCC shard (Python-only venv, no pythonocc)
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      - name: Python-only job venv (core deps and the dev extra; no pythonocc)
+        shell: bash
+        env:
+          KF_BOOTSTRAP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: bash ci/setup_job_venv.sh -e '.[dev]'
+
+      - name: No-OCC shard (every listed test must pass without OCC)
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p "$RUNNER_TEMP/release-noocc"
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/no_occ_shard.py run --list ci/no_occ_tests.txt \
+            --junit "$RUNNER_TEMP/release-noocc/noocc.xml" 2>&1 | tee "$RUNNER_TEMP/release-noocc/noocc.log"
+
+      - name: Upload junit and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-noocc-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-noocc/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Remove job-local Python and venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/kf-python"
+
+  judge:
+    name: release verdict (every test, absolute, skip allowlist)
+    needs: [occ, laptop, noocc]
+    if: ${{ always() }}
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 15
+    # issues: read so the judge can check that every waiver's issue is
+    # still open (a closed or unreadable issue is red).
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v5
+
+      # The pinned CPython ci.yml uses, not the cpu runner's python3.
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      # A shard that died uploads nothing; the judge then reports it
+      # missing (red) instead of this step failing first.
+      - name: Download the occ + pure shard
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: release-occ-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: shards/occ
+
+      - name: Download the laptop shard
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: release-laptop-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: shards/laptop
+
+      - name: Download the no-OCC shard
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: release-noocc-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: shards/noocc
+
+      - name: Judge
+        shell: bash
+        env:
+          PY: ${{ steps.python.outputs.python-path }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          rc=0
+          "$PY" ci/release_judge.py --repo "$GITHUB_REPOSITORY" \
+            --junit occ=shards/occ/8.0.1.2/head.xml --junit occ=shards/occ/8.0.1.2/head_gap.xml \
+            --junit pure=shards/occ/pure.xml --junit laptop=shards/laptop/laptop.xml \
+            --junit noocc=shards/noocc/noocc.xml \
+            --expect occ --expect pure --expect laptop --expect noocc \
+            --manifest shards/occ/manifest.txt \
+            --allowlist ci/release_skip_allowlist.txt \
+            --pinned ci/release_pinned_outputs.txt \
+            --summary verdict.md --json verdict.json || rc=$?
+          cat verdict.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$rc"
+
+      - name: Upload the verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verdict-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: |
+            verdict.md
+            verdict.json
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,0 +1,617 @@
+{
+  "description": "Frozen pass-02 geometry as of 8e0b7de5: overlapping HX instrument cluster, vent/line-label collision, truncated tank size, and notes vs footer stamp. Used as a failing drawing-check fixture.",
+  "engine": "graphviz",
+  "notes": [
+    "High temperature at TSHH-1001 trips pump P-1001.",
+    "Makeup water arrives off-sheet at OS-1001.",
+    "TI-1002 added on the exchanger inlet (TBD). FI-1001 is retired."
+  ],
+  "symbols": [
+    {
+      "tag": "OS-1001",
+      "kind": "off_sheet",
+      "x": 66.0,
+      "y": 306.0,
+      "w": 48.0,
+      "h": 28.0,
+      "is_vent": false,
+      "is_off_sheet": true
+    },
+    {
+      "tag": "TK-1001",
+      "kind": "tank",
+      "x": 194.0,
+      "y": 272.0,
+      "w": 72.0,
+      "h": 96.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "V-1001",
+      "kind": "isolation_valve",
+      "x": 350.0,
+      "y": 306.0,
+      "w": 40.0,
+      "h": 28.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "P-1001",
+      "kind": "pump",
+      "x": 486.0,
+      "y": 296.0,
+      "w": 48.0,
+      "h": 48.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "V-1002",
+      "kind": "isolation_valve",
+      "x": 630.0,
+      "y": 306.0,
+      "w": 40.0,
+      "h": 28.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "FE-1001",
+      "kind": "flow_element",
+      "x": 773.0,
+      "y": 303.0,
+      "w": 34.0,
+      "h": 34.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "FT-1001",
+      "kind": "flow_transmitter",
+      "x": 725.0,
+      "y": 433.0,
+      "w": 34.0,
+      "h": 34.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "HX-1001",
+      "kind": "heat_exchanger",
+      "x": 886.0,
+      "y": 292.0,
+      "w": 88.0,
+      "h": 56.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "TE-1001",
+      "kind": "temperature_element",
+      "x": 865.0,
+      "y": 433.0,
+      "w": 34.0,
+      "h": 34.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "TT-1001",
+      "kind": "temperature_transmitter",
+      "x": 865.0,
+      "y": 441.0,
+      "w": 34.0,
+      "h": 34.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "TSHH-1001",
+      "kind": "temperature_switch",
+      "x": 817.0,
+      "y": 433.0,
+      "w": 34.0,
+      "h": 34.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "V-1003",
+      "kind": "isolation_valve",
+      "x": 1050.0,
+      "y": 306.0,
+      "w": 40.0,
+      "h": 28.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "PSV-1001",
+      "kind": "relief",
+      "x": 442.0,
+      "y": 430.0,
+      "w": 40.0,
+      "h": 40.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "VENT-1001",
+      "kind": "vent",
+      "x": 446.0,
+      "y": 508.0,
+      "w": 32.0,
+      "h": 44.0,
+      "is_vent": true,
+      "is_off_sheet": false
+    },
+    {
+      "tag": "TI-1002",
+      "kind": "temperature_indicator",
+      "x": 913.0,
+      "y": 441.0,
+      "w": 34.0,
+      "h": 34.0,
+      "is_vent": false,
+      "is_off_sheet": false
+    }
+  ],
+  "labels": [
+    {
+      "text": "OS-1001",
+      "x": 64.3,
+      "y": 286.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "TK-1001",
+      "x": 204.3,
+      "y": 252.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "50 gal (189 L) (ENGINEERING ESTIM...",
+      "x": 170.0,
+      "y": 235.0,
+      "w": 120.0,
+      "h": 14.0,
+      "kind": "size"
+    },
+    {
+      "text": "V-1001",
+      "x": 347.4,
+      "y": 286.0,
+      "w": 45.2,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "P-1001",
+      "x": 487.4,
+      "y": 276.0,
+      "w": 45.2,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "2 in (50 mm) (ASSUMED)",
+      "x": 450.0,
+      "y": 259.0,
+      "w": 120.0,
+      "h": 14.0,
+      "kind": "size"
+    },
+    {
+      "text": "V-1002",
+      "x": 627.4,
+      "y": 286.0,
+      "w": 45.2,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "FE-1001",
+      "x": 764.3,
+      "y": 283.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "FT-1001",
+      "x": 716.3,
+      "y": 413.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "HX-1001",
+      "x": 904.3,
+      "y": 272.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "TE-1001",
+      "x": 856.3,
+      "y": 413.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "TT-1001",
+      "x": 862.3,
+      "y": 438.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "TSHH-1001",
+      "x": 820.1,
+      "y": 464.0,
+      "w": 63.800000000000004,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "V-1003",
+      "x": 1047.4,
+      "y": 286.0,
+      "w": 45.2,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "PSV-1001",
+      "x": 433.2,
+      "y": 410.0,
+      "w": 57.6,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "VENT-1001",
+      "x": 430.1,
+      "y": 488.0,
+      "w": 63.800000000000004,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "TI-1002",
+      "x": 916.3,
+      "y": 455.0,
+      "w": 51.4,
+      "h": 14.0,
+      "kind": "tag"
+    },
+    {
+      "text": "1\"-MU-1001",
+      "x": 119.0,
+      "y": 334.0,
+      "w": 70.0,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "2\"-CW-1001",
+      "x": 273.0,
+      "y": 334.0,
+      "w": 70.0,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "2\"-CW-1002",
+      "x": 547.0,
+      "y": 334.0,
+      "w": 70.0,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "2\"-CW-1003",
+      "x": 1055.0,
+      "y": 255.0,
+      "w": 70.0,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "3/4\"-CW-PSV-1001",
+      "x": 492.4,
+      "y": 433.0,
+      "w": 107.2,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "3/4\"-CW-VENT-1001",
+      "x": 425.3,
+      "y": 504.0,
+      "w": 113.4,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "1/2\"-CW-TE-1001",
+      "x": 903.5,
+      "y": 481.0,
+      "w": 101.0,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "1/2\"-CW-TI-1002",
+      "x": 871.5,
+      "y": 505.0,
+      "w": 101.0,
+      "h": 14.0,
+      "kind": "line"
+    },
+    {
+      "text": "Notes",
+      "x": 36.0,
+      "y": 64.0,
+      "w": 22.224,
+      "h": 7.3999999999999995,
+      "kind": "note_header"
+    },
+    {
+      "text": "1. High temperature at TSHH-1001 trips pump P-1001.",
+      "x": 36.0,
+      "y": 48.0,
+      "w": 193.856,
+      "h": 11.0,
+      "kind": "note"
+    },
+    {
+      "text": "2. Makeup water arrives off-sheet at OS-1001.",
+      "x": 36.0,
+      "y": 37.0,
+      "w": 164.072,
+      "h": 11.0,
+      "kind": "note"
+    },
+    {
+      "text": "3. TI-1002 added on the exchanger inlet (TBD). FI-1001 is retired.",
+      "x": 36.0,
+      "y": 26.0,
+      "w": 232.552,
+      "h": 11.0,
+      "kind": "note"
+    },
+    {
+      "text": "Layout: graphviz  \u00b7  15 tags  \u00b7  pass-02",
+      "x": 36.0,
+      "y": 28.0,
+      "w": 135.632,
+      "h": 10.0,
+      "kind": "footer"
+    }
+  ],
+  "segments": [
+    {
+      "ax": 114.0,
+      "ay": 320.0,
+      "bx": 194.0,
+      "by": 320.0,
+      "line_id": "1\"-MU-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 266.0,
+      "ay": 320.0,
+      "bx": 350.0,
+      "by": 320.0,
+      "line_id": "2\"-CW-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 390.0,
+      "ay": 320.0,
+      "bx": 486.0,
+      "by": 320.0,
+      "line_id": "2\"-CW-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 534.0,
+      "ay": 320.0,
+      "bx": 630.0,
+      "by": 320.0,
+      "line_id": "2\"-CW-1002",
+      "kind": "process"
+    },
+    {
+      "ax": 670.0,
+      "ay": 320.0,
+      "bx": 773.0,
+      "by": 320.0,
+      "line_id": "2\"-CW-1002",
+      "kind": "process"
+    },
+    {
+      "ax": 807.0,
+      "ay": 320.0,
+      "bx": 886.0,
+      "by": 320.0,
+      "line_id": "2\"-CW-1002",
+      "kind": "process"
+    },
+    {
+      "ax": 974.0,
+      "ay": 320.0,
+      "bx": 1050.0,
+      "by": 320.0,
+      "line_id": "2\"-CW-1003",
+      "kind": "process"
+    },
+    {
+      "ax": 1090.0,
+      "ay": 320.0,
+      "bx": 1090.0,
+      "by": 162.0,
+      "line_id": "2\"-CW-1003",
+      "kind": "process"
+    },
+    {
+      "ax": 1090.0,
+      "ay": 162.0,
+      "bx": 230.0,
+      "by": 162.0,
+      "line_id": "2\"-CW-1003",
+      "kind": "process"
+    },
+    {
+      "ax": 230.0,
+      "ay": 162.0,
+      "bx": 230.0,
+      "by": 272.0,
+      "line_id": "2\"-CW-1003",
+      "kind": "process"
+    },
+    {
+      "ax": 534.0,
+      "ay": 320.0,
+      "bx": 534.0,
+      "by": 450.0,
+      "line_id": "3/4\"-CW-PSV-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 534.0,
+      "ay": 450.0,
+      "bx": 442.0,
+      "by": 450.0,
+      "line_id": "3/4\"-CW-PSV-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 482.0,
+      "ay": 450.0,
+      "bx": 482.0,
+      "by": 530.0,
+      "line_id": "3/4\"-CW-VENT-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 482.0,
+      "ay": 530.0,
+      "bx": 446.0,
+      "by": 530.0,
+      "line_id": "3/4\"-CW-VENT-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 930.0,
+      "ay": 348.0,
+      "bx": 930.0,
+      "by": 450.0,
+      "line_id": "1/2\"-CW-TE-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 930.0,
+      "ay": 450.0,
+      "bx": 865.0,
+      "by": 450.0,
+      "line_id": "1/2\"-CW-TE-1001",
+      "kind": "process"
+    },
+    {
+      "ax": 790.0,
+      "ay": 337.0,
+      "bx": 790.0,
+      "by": 450.0,
+      "line_id": "SIG-FT-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 790.0,
+      "ay": 450.0,
+      "bx": 725.0,
+      "by": 450.0,
+      "line_id": "SIG-FT-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 882.0,
+      "ay": 467.0,
+      "bx": 858.0,
+      "by": 467.0,
+      "line_id": "SIG-TT-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 858.0,
+      "ay": 467.0,
+      "bx": 858.0,
+      "by": 458.0,
+      "line_id": "SIG-TT-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 858.0,
+      "ay": 458.0,
+      "bx": 865.0,
+      "by": 458.0,
+      "line_id": "SIG-TT-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 882.0,
+      "ay": 467.0,
+      "bx": 849.5,
+      "by": 467.0,
+      "line_id": "SIG-TSHH-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 849.5,
+      "ay": 467.0,
+      "bx": 849.5,
+      "by": 450.0,
+      "line_id": "SIG-TSHH-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 849.5,
+      "ay": 450.0,
+      "bx": 817.0,
+      "by": 450.0,
+      "line_id": "SIG-TSHH-1001",
+      "kind": "signal"
+    },
+    {
+      "ax": 886.0,
+      "ay": 320.0,
+      "bx": 886.0,
+      "by": 458.0,
+      "line_id": "1/2\"-CW-TI-1002",
+      "kind": "process"
+    },
+    {
+      "ax": 886.0,
+      "ay": 458.0,
+      "bx": 913.0,
+      "by": 458.0,
+      "line_id": "1/2\"-CW-TI-1002",
+      "kind": "process"
+    }
+  ],
+  "off_sheet_flags": [
+    "1\"-MU-1001",
+    "OS-1001"
+  ]
+}

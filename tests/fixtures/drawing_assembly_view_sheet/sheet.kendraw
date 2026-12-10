@@ -1,0 +1,13 @@
+from kenforma.assembly import Assembly
+from kenforma.drawing import AssemblyView, Drawing, DrawingMetadata, Sheet
+from kenforma.units import UnitSystem
+
+units = UnitSystem('mm', 'degree')
+assembly = Assembly(name='pad_stack', units=units, base_path=__file__)
+assembly.insert('pad.kenforma', name='pad_0')
+
+d = Drawing(
+    sheet=Sheet.B(scale='1:1'),
+    metadata=DrawingMetadata(title='AssemblyView title-block fixture'),
+)
+d.view(AssemblyView(assembly=assembly, projection='front', pos=(150.0, 150.0)))

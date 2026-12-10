@@ -1,0 +1,153 @@
+{
+  "id": "t_slot_rail_cadena",
+  "task": "Extruded T-slot structural rail with 1 mm end chamfer.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "rail_sk",
+        "kind": "polyline",
+        "name": "t_prof",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          [
+            40,
+            20
+          ],
+          [
+            28,
+            20
+          ],
+          [
+            28,
+            12
+          ],
+          [
+            32,
+            12
+          ],
+          [
+            32,
+            6
+          ],
+          [
+            8,
+            6
+          ],
+          [
+            8,
+            12
+          ],
+          [
+            12,
+            12
+          ],
+          [
+            12,
+            20
+          ],
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "rail_sk",
+        "depth": 100,
+        "name": "TSlotRail",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "NoRail.top",
+        "distance": 1,
+        "name": "EndChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "chamfer",
+      "arguments": {
+        "face": "TSlotRail.top",
+        "distance": 1,
+        "name": "EndChamfer",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "chamfer"
+    ],
+    "feature_names": [
+      "rail_sk",
+      "TSlotRail",
+      "EndChamfer"
+    ],
+    "min_n_features": 3,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "TSlotRail.top"
+    ]
+  }
+}

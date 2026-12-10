@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+changelog:
+- id: '001'
+  at: '2026-11-30'
+  text: Initial demo utility and transfer skid (PROPOSED). All sizes ASSUMED, TBD, or ENGINEERING ESTIMATE.

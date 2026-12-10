@@ -1,0 +1,145 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_compressor.kenforma
+# Author:         Kenforma examples
+# Description:    Compressor wheel. A revolved hub and
+#                 twelve axial-flow lofted blades out to
+#                 tip Ø66. The bore is SHAFT_DIA plus
+#                 0.4 mm. An index hole at the same radius
+#                 as the shaft's clocks the roll.
+#
+#                 Local frame: +Z aft. NutFace is the forward
+#                 face. HubRear is the aft face, the one that
+#                 sits on the shaft shoulder. The wheel is
+#                 placed in the intake bell, forward of the
+#                 tunnel flange.
+#
+#                 Demonstrates: revolve, loft, polyline,
+#                               plane_through_points,
+#                               pattern_circular, cut_extrude.
+#
+#                 Specification: twelve two-guide lofted
+#                 axial-flow airfoils. Hub and tip NACA
+#                 sections (r = 14.8, 33.0 mm) sit on
+#                 offset_plane(YZ, r). Each section is a
+#                 closed polyline. The chord lies in the
+#                 θ–z flowpath plane, staggered 38–52°
+#                 from the axis, more at the tip.
+#                 guides=['le', 'te'] run along the radial
+#                 span. Camber is the rotor sign. From the
+#                 front each blade is a thin sliver.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import sys
+from pathlib import Path
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+_AIRFOILS = str(Path(__file__).with_name('airfoils.py').resolve())
+_KEY = 'mtj_airfoils:' + _AIRFOILS
+_A = sys.modules.get(_KEY)
+if _A is None:
+    import importlib.util
+    _SPEC = importlib.util.spec_from_file_location(_KEY, _AIRFOILS)
+    _A = importlib.util.module_from_spec(_SPEC)
+    sys.modules[_KEY] = _A
+    _SPEC.loader.exec_module(_A)
+
+units = UnitSystem('mm', 'degree')
+
+SHAFT_DIA = 8.0 * mm
+WHEEL_DIA = 66.0 * mm
+BORE      = SHAFT_DIA + 0.4 * mm
+N_BLADES  = 12
+assert float((WHEEL_DIA / 2.0).to('mm').magnitude) == _A.COMPRESSOR['stations_mm'][-1]
+
+part = Part(
+    name='micro_turbojet_compressor',
+    units=units,
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+    color_hue=30.0,
+    part_number='KF-MTJ-0400',
+    description='WHEEL, COMPRESSOR, 12 BLADE',
+)
+
+@part.sketch(part.XZ_plane, name='sk_hub')
+def hub(sk):
+    bore_r = BORE / 2.0
+    sk.polyline([
+        (bore_r,  0.0 * mm),
+        (11.0 * mm, 0.0 * mm),
+        (14.0 * mm, 3.0 * mm),
+        (16.0 * mm, 6.0 * mm),
+        (15.0 * mm, 9.0 * mm),
+        (12.0 * mm, 12.0 * mm),
+        (bore_r, 12.0 * mm),
+    ], name='meridian')
+    return sk
+
+part.revolve(hub, name='Hub', axis=part.axis.Z)
+
+# Axial-flow θ–z blades. Other rows call the shared helper;
+# that helper is this sequence.
+stations = _A.stations_for('compressor')
+_hub_name, hub_off, hub_pts = stations[0]
+_tip_name, tip_off, tip_pts = stations[-1]
+hub_poly = hub_pts[::_A.N_LOFT_STRIDE]
+tip_poly = tip_pts[::_A.N_LOFT_STRIDE]
+hub_plane = part.offset_plane(
+    part.YZ_plane, offset=hub_off * mm, name='section_hub')
+tip_plane = part.offset_plane(
+    part.YZ_plane, offset=tip_off * mm, name='section_tip')
+
+def _draw(sk, pts):
+    sk.polyline(
+        [(u * mm, v * mm) for u, v in pts], name='outline')
+    return sk
+
+# Functional form, same as the shared helper: loft calls the
+# wrappers. Drop the sketch handles after the loft so they
+# don't appear twice in the tree.
+hub_sk = part.sketch(hub_plane, name='section_hub')(
+    lambda sk, pts=hub_poly: _draw(sk, pts))
+tip_sk = part.sketch(tip_plane, name='section_tip')(
+    lambda sk, pts=tip_poly: _draw(sk, pts))
+
+hub_suction, _hub_p = _A.split_airfoil_sides(hub_poly)
+tip_suction, _tip_p = _A.split_airfoil_sides(tip_poly)
+_A.add_line_rail(
+    part, 'le',
+    (hub_off, hub_suction[0][0], hub_suction[0][1]),
+    (tip_off, tip_suction[0][0], tip_suction[0][1]),
+)
+_A.add_line_rail(
+    part, 'te',
+    (hub_off, hub_suction[-1][0], hub_suction[-1][1]),
+    (tip_off, tip_suction[-1][0], tip_suction[-1][1]),
+)
+blade = part.loft(
+    hub_sk, tip_sk, guides=['le', 'te'], name='Blade')
+del hub_sk, tip_sk
+part.pattern_circular(
+    blade, axis=part.axis.Z, count=N_BLADES, name='Blades')
+
+aft = part.offset_plane(part.XY_plane, offset=12.0 * mm)
+
+@part.sketch(aft, name='sk_index')
+def index(sk):
+    centre = sk.point(6.2 * mm, 0.0 * mm, name='c')
+    h = sk.circle(centre, radius=0.7 * mm, name='h')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(h) == 0.7 * mm,
+    )
+    return sk
+
+part.cut_extrude(index, depth=3.0 * mm, name='Index')
+
+part.rename_face('Hub.lateral_0', 'NutFace')
+part.rename_face('Hub.lateral_5', 'HubRear')
+part.rename_face('Hub.lateral_6', 'HubBore')
+part.rename_face('Index.wall',    'Index')

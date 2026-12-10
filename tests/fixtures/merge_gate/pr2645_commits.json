@@ -1,0 +1,46 @@
+[
+  {
+    "sha": "616e8c0abc16d3eb891fc206c2c59db9d5336be5",
+    "message": "docs: TJ-T7 lofted blade-row performance spec [skip ci]\n\nRecord the baseline OCC profile and the row-closes-when spec.\nNo product code in this commit.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "3748ac7fb5becd94adcf1153782c49bf849001b9",
+    "message": "docs: fold Kernel's four TJ-T7 review items [skip ci]\n\nPin the proxy builder, record NGV and compressor timings on f0789307,\nand scope parallel+OBB to the pattern fuse and the tip cut.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "6c69209894f7a0e0bdb4258afc4b1105c271016a",
+    "message": "docs: split TJ-T7 single-Build from the multi-tool fuse [skip ci]\n\nThe 0.00148 mm\u00b3 shift and the 783-face reorder are the one-call fuse\non every additive pattern. Single-Build is its own bit-identical step.\nDefine the tip cut, and make the tool-order test force the fallback.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "63b1d670252038b367e2eb6224e176da6115678b",
+    "message": "perf: drop the second Build in _fuse and _cut [skip ci]\n\nLead ruling: this PR is step 1. The constructor already runs the\nboolean. Volume and face count stay put. The multi-tool fuse is a\nseparate PR, and the under-5 s row stays open.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "0ce5e5c1bdf35df281ff7b3517bd846e8ed03bef",
+    "message": "test: pin NGV and compressor identity to the pre-change evaluate [skip ci]\n\nThe row tests compare FeatureEvaluator.evaluate with the second Build\nrestored: volume, face count, explorer order, and STEP bytes. The\ncompressor BRepCheck gate is waived (invalid on base). The timing\ngate is the same-session head/base ratio.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "5d2be2bc325f6a09038dab51d286b6a2208b5b79",
+    "message": "docs: record Lead's waiver of the compressor validity gate [skip ci]\n\nThe proxy fails BRepCheck on base and head alike. Single-Build is\nbit-identical, so validity is unchanged. The model fix is a backlog\nitem that lands before the fuse, after the transparency_inner fix.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "6cd714b8466478e352a969264b71021c794aebea",
+    "message": "merge main 96c3e86f into the blade-row branch [skip ci]\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "9617f11e262983c9053af66c65c9fe8e011feac5",
+    "message": "test: pin compressor volume on OCC.VERSION [skip ci]\n\nThe solid fails BRepCheck, so the absolute volume depends on the\nOCC build. 7.9.0 measures 52134.648889 mm\u00b3, 0.139 mm\u00b3 above the\n8.0.1 capture of 52134.509560. Head still matches the pre-change\npath on each version.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "9144e7389b51574fe78874ae29e938c53c5de57e",
+    "message": "docs: record the blade-row rerun against main 96c3e86f\n\nTouched occ tests are 6 passed and 1 skipped on pythonocc 7.9.0\nand 8.0.1. The plain tier has no head-only failures against main.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "3452539a7ebb52f7e1d552da0ce226737202f23b",
+    "message": "test: fall back compressor pin and refuse a second Build [skip ci]\n\nUnknown OCC.VERSION values keep the 7.9.0 and 8.0.1 pins exact and\nuse rel=1e-5 instead of raising. An ast check refuses Build() in\n_fuse and _cut. The 0.75 ratio gate is unchanged.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  },
+  {
+    "sha": "b5f677f1b3c513e4dd44fcfa75c57cac761dd727",
+    "message": "docs: record the version-robust pin rerun\n\nThe blade-row file is 13 passed, 1 skipped, and 0 xfailed on\npythonocc 7.9.0 and 8.0.1. The plain tier has no head-only\nfailures against main. All 67 example hashes match at version 1.\n\nCo-authored-by: Andrew Duggleby <maintainer@users.noreply.github.com>"
+  }
+]

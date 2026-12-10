@@ -1,0 +1,32 @@
+# ═══════════════════════════════════════════════════════════════════
+# ASSEMBLY:       transparency_demo.kenforma
+# Description:    Demonstrates PartInstance.set_transparency(): an
+#                 outer shell rendered semi-transparent reveals the
+#                 inner part it encases.
+#
+#                 The shell is set to 0.30 alpha — about 30% opaque.
+#                 You'll still see the shell as a tinted overlay, but
+#                 the impeller hub + vanes inside are clearly visible.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.assembly import Assembly
+
+units = UnitSystem('mm', 'degree')
+
+assembly = Assembly(
+    name      = 'transparency_demo',
+    units     = units,
+    base_path = __file__,
+)
+
+# ── Inner impeller ────────────────────────────────────────────────
+inner = assembly.insert('transparency_inner.kenforma', name='inner')
+inner.fixed()
+
+# ── Outer shell (transparent) ─────────────────────────────────────
+shell = assembly.insert('transparency_shell.kenforma', name='shell')
+shell.fixed()
+shell.set_transparency(0.30)

@@ -1,0 +1,156 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           starfighter_engine.kenforma
+# Author:         Kenforma
+# Description:    Engine nacelle for the four-wing starfighter — one
+#                 revolved body with a bell nozzle aft, a rolled intake
+#                 lip forward, and an intake bore turned out of its
+#                 forward end. Four are fitted, one per wing.
+#
+#                 Local frame: the nacelle axis is +Z, intake forward
+#                 at z = LENGTH, exhaust at z = 0.
+#
+#                 Demonstrates:
+#                   - revolve       stepped nacelle, one profile
+#                   - cut_revolve   the intake duct, overshot forward
+#                                   so it opens into a real mouth
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.units import UnitSystem, degree, inch
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('inch', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+LENGTH      = 9.50 * inch   # exhaust (z = 0) to intake lip
+R_NOZZLE    = 1.05 * inch   # exhaust throat radius
+R_BARREL    = 1.55 * inch   # radius of the parallel section
+R_LIP       = 1.75 * inch   # intake lip, flared
+Z_THROAT    = 1.20 * inch   # where the nozzle flares into the barrel
+Z_LIP       = 8.30 * inch   # where the barrel flares into the lip
+
+INTAKE_R    = 1.15 * inch   # intake duct radius
+INTAKE_DEEP = 5.40 * inch   # how far aft the duct runs
+OVERSHOOT   = 0.40 * inch   # past the lip, so the mouth opens
+
+ZERO = 0.0 * inch
+
+part = Part(
+    name      = 'starfighter_engine',
+    units     = units,
+    material  = Material.inconel(),
+    registry  = reg,
+    color_hue = 18.0,
+)
+
+# ── Nacelle: one revolved profile ──────────────────────────
+# Three shapes rather than two steps, because a nacelle that is a tube
+# with a chamfer at each end reads as a tube:
+#
+#   - a **bell nozzle** at the exhaust, flaring aft on a cosine, the
+#     shape that says engine at a glance and the one part of this ship
+#     a viewer will recognise from any angle;
+#   - the parallel barrel, unchanged;
+#   - a **rolled intake lip**, three chords turning the mouth over
+#     rather than one straight flare.
+#
+# Points on a profile that was already being revolved. The segment
+# count is the render budget — the GLSL compiler inlines one polygon
+# edge test per segment per fragment — so both curves are sampled at
+# the coarsest count that still reads: measured before and after in the
+# PR body.
+# Two chords each, not three. Every segment on this part is paid four
+# times over — one nacelle per wing — and the third chord on either
+# curve was not visible at the size the nacelle appears on screen.
+# docs/gpu-frame-time-2026-09-07.md measures frame time growing faster
+# than linearly in operation count, so a segment that does not show is
+# not a rounding error.
+BELL_SEGMENTS = 2
+LIP_SEGMENTS  = 2
+
+R_BELL   = 1.42 * inch   # exhaust bell mouth, aft of the throat
+Z_THROAT_STATION = 0.85 * inch   # the throat sits here, not at z = 0
+
+
+def _bell_points():
+    """Exhaust bell: throat to mouth, flaring aft on a quarter-cosine."""
+    r0 = R_NOZZLE.to(inch).magnitude
+    r1 = R_BELL.to(inch).magnitude
+    z0 = Z_THROAT_STATION.to(inch).magnitude
+
+    points = []
+    for i in range(BELL_SEGMENTS, 0, -1):
+        t = i / BELL_SEGMENTS
+        r = r0 + (r1 - r0) * (1.0 - math.cos(t * math.pi / 2.0))
+        points.append((r * inch, ((1.0 - t) * z0) * inch))
+    return points
+
+
+def _lip_points():
+    """Intake lip: barrel to mouth, rolled over rather than chamfered."""
+    r0 = R_BARREL.to(inch).magnitude
+    r1 = R_LIP.to(inch).magnitude
+    z0 = Z_LIP.to(inch).magnitude
+    z1 = LENGTH.to(inch).magnitude
+
+    points = []
+    for i in range(1, LIP_SEGMENTS + 1):
+        t = i / LIP_SEGMENTS
+        r = r0 + (r1 - r0) * math.sin(t * math.pi / 2.0)
+        points.append((r * inch, (z0 + (z1 - z0) * t) * inch))
+    return points
+
+
+NACELLE_PROFILE = (
+    [(ZERO, ZERO)]              # on the axis at the exhaust mouth
+    + _bell_points()            # bell, mouth first, closing on the throat
+    + [(R_BARREL, Z_THROAT),    # flare into the barrel
+       (R_BARREL, Z_LIP)]       # parallel section
+    + _lip_points()             # rolled intake lip
+    + [(ZERO, LENGTH)]          # close across the intake face
+)
+
+# The parallel barrel, for the alias below — found, not counted.
+NACELLE_BARREL_SEGMENT = next(
+    i for i in range(len(NACELLE_PROFILE) - 1)
+    if NACELLE_PROFILE[i][0] == R_BARREL
+    and NACELLE_PROFILE[i + 1][0] == R_BARREL
+)
+
+
+@part.sketch(part.XZ_plane, name='nacelle_profile')
+def nacelle_profile(sk):
+    sk.polyline(NACELLE_PROFILE, name='nacelle')
+    return sk
+
+Nacelle = part.revolve(nacelle_profile, axis=part.axis.Z,
+                       angle=360 * degree, name='Nacelle')
+
+# ── Intake duct, turned out of the forward end ─────────────
+# Runs from LENGTH + OVERSHOOT aft to the duct floor. The overshoot is
+# what makes it a mouth rather than a closed shell.
+@part.sketch(part.XZ_plane, name='intake_profile')
+def intake_profile(sk):
+    z_floor = LENGTH - INTAKE_DEEP
+    sk.polyline(
+        [
+            (ZERO,     z_floor),
+            (INTAKE_R, z_floor),
+            (INTAKE_R, LENGTH + OVERSHOOT),
+            (ZERO,     LENGTH + OVERSHOOT),
+        ],
+        name = 'intake',
+    )
+    return sk
+
+Intake = part.cut_revolve(intake_profile, axis=part.axis.Z,
+                          angle=360 * degree, name='Intake')
+
+# ── The names a .kendraw uses ──────────────────────────────
+part.rename_face(f'Nacelle.lateral_{NACELLE_BARREL_SEGMENT}', 'NacelleBarrel')
+part.rename_face('Intake.lateral_1',  'IntakeDuct')

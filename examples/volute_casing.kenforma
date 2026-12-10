@@ -1,0 +1,160 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           volute_casing.kenforma
+# Author:         Kenforma
+# Description:    Centrifugal pump volute casing (scroll housing)
+#
+#                 A volute casing encloses the impeller and collects
+#                 pressurized flow, converting velocity to pressure.
+#                 The defining geometry:
+#
+#                   1. Outer scroll wall: Archimedean spiral that grows
+#                      from the cutwater to the discharge throat
+#                   2. Inner bore: cylindrical space for the impeller
+#                   3. Discharge nozzle: tangential exit at the top
+#                   4. Inlet eye: axial inlet pipe on the front face
+#                   5. Casing wall: thin shell — the spiral is hollow
+#
+#                 Cross-section geometry (all mm):
+#                   Impeller OD:      60 mm  (bore = impeller + clearance)
+#                   Cutwater radius:  65 mm  (spiral starts here)
+#                   Discharge OD:    120 mm  (spiral ends here at 360°)
+#                   Casing width:     50 mm  (axial)
+#                   Wall thickness:    8 mm
+#                   Discharge pipe:   40 mm radius, exits tangentially
+#                   Inlet eye:        28 mm radius (axial inlet)
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+import math
+
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters — int or math.* to avoid AST ambient wrapping ──
+R_IMP    = 60 * mm   # impeller outer radius mm (fluid passage bore)
+R_CUT    = 65 * mm         # cutwater radius mm — spiral starts here
+R_OUT    = 120 * mm  # outer wall radius at 360° discharge
+R_DISC   = 38 * mm   # discharge pipe radius mm
+R_INLET  = 28 * mm   # inlet eye radius mm
+WIDTH    = 50 * mm   # casing axial width mm
+WALL     = 8 * mm    # wall thickness mm
+N_PTS    = 72              # spiral resolution — 5° per step
+
+def _f(num, den):
+    """Plain float fraction — avoids bare float literal AST wrapping."""
+    return math.fabs(num) / math.fabs(den)
+
+# ── Outer scroll wall: Archimedean spiral r(θ) = R_CUT + growth*θ/2π ─
+# The spiral outer wall profile (72 points, 0° to 360°)
+def spiral_outer(r_start, r_end, n):
+    pts = []
+    for i in range(n + 1):
+        theta = 2 * math.pi * i / n
+        r = r_start + (r_end - r_start) * theta / (2 * math.pi)
+        pts.append((r * math.cos(theta), r * math.sin(theta)))
+    return pts
+
+# Inner bore wall: offset spiral (WALL thickness inside outer)
+def spiral_inner(r_start, r_end, wall, n):
+    pts = []
+    for i in range(n, -1, -1):   # reversed for correct winding
+        theta = 2 * math.pi * i / n
+        r = (r_start - wall) + (r_end - r_start) * theta / (2 * math.pi)
+        pts.append((r * math.cos(theta), r * math.sin(theta)))
+    return pts
+
+outer_wall = spiral_outer(R_CUT, R_OUT, N_PTS)
+inner_wall = spiral_inner(R_CUT, R_OUT, WALL, N_PTS)
+
+# Close the scroll: connect outer tip → inner tip at the cutwater
+# The cutwater (tongue) is a sharp point at θ=0
+scroll_profile = outer_wall + inner_wall  # closed polygon
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name      = 'volute_casing',
+    units     = units,
+    material  = Material.aluminum(),
+    registry  = reg,
+    color_hue = 195,
+)
+
+# ── Feature 1: scroll wall body (the spiral shell) ─────────
+@part.sketch(part.XY_plane)
+def scroll_wall(sk):
+    sk.polyline(scroll_profile, name='scroll')
+    return sk
+
+ScrollBody = part.extrude(scroll_wall, depth=WIDTH, name='ScrollBody')
+
+# ── Feature 2: front face ring (closes the front of the casing) ──
+# Annular ring from R_IMP to R_OUT + small overhang at front face
+@part.sketch(part.XY_plane)
+def front_ring(sk):
+    O = sk.point(0 * mm, 0 * mm, name='O')
+    sk.circle(O, radius=R_OUT,  name='outer_ring')
+    sk.circle(O, radius=R_IMP,  name='inner_ring')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+FrontRing = part.extrude(front_ring, depth=WALL, name='FrontRing')
+
+# ── Feature 3: back face ring (rear wall) ──────────────────
+back_plane = part.offset_plane(part.XY_plane, offset=WIDTH - WALL)
+
+@part.sketch(back_plane)
+def back_ring(sk):
+    O = sk.point(0 * mm, 0 * mm, name='O')
+    sk.circle(O, radius=R_OUT,  name='outer_ring')
+    sk.circle(O, radius=R_IMP,  name='inner_ring')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+BackRing = part.extrude(back_ring, depth=WALL, name='BackRing')
+
+# ── Feature 4: discharge nozzle (tangential exit at top) ───
+# Discharge exits tangentially at Y = R_OUT (top of scroll at θ=90°)
+# Nozzle centre at (0, R_OUT + R_DISC) — above the scroll
+disc_plane = part.offset_plane(part.XY_plane, offset=WIDTH / 2)
+
+@part.sketch(disc_plane)
+def discharge(sk):
+    # Nozzle sits at top of scroll, exits upward (tangential)
+    DISC_CX = 0 * mm
+    DISC_CY = R_OUT - R_DISC / 2
+    ctr = sk.point(DISC_CX, DISC_CY, name='disc_ctr')
+    sk.circle(ctr, radius=R_DISC, name='nozzle')
+    sk.constrain(sk.fixed_point(ctr))
+    return sk
+
+DischargePipe = part.extrude(discharge, depth=WIDTH * 2, name='DischargePipe')
+
+# ── Feature 5: inlet eye (axial — centred on impeller axis) ─
+# Cut a circular passage in the front face for the impeller shaft/eye
+inlet_plane = part.offset_plane(part.XY_plane, offset=0 * mm)
+
+@part.sketch(inlet_plane)
+def inlet_eye(sk):
+    O = sk.point(0 * mm, 0 * mm, name='O')
+    sk.circle(O, radius=R_INLET, name='eye')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+InletEye = part.extrude(inlet_eye, depth=WIDTH * 2, name='InletEye')
+
+# ── Feature 6: impeller bore (hollow interior for impeller) ─
+# Sketched on the back face: a cut travels along its sketch
+# plane's *negative* normal, so one sketched on XY_plane aims
+# -Z, away from a casing extruded +Z from that same plane.
+@part.sketch(part.offset_plane(part.XY_plane, offset=WIDTH))
+def impeller_bore(sk):
+    O = sk.point(0 * mm, 0 * mm, name='O')
+    sk.circle(O, radius=R_IMP, name='bore')
+    sk.constrain(sk.fixed_point(O))
+    return sk
+
+ImpellerBore = part.cut_extrude(impeller_bore, depth=WIDTH, name='ImpellerBore')

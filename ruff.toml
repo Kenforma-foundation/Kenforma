@@ -1,0 +1,111 @@
+# Kenforma ruff configuration
+# ===========================
+# Owned by the QA seat (docs/team-plan.md §2, seat Q; §3 item 5).
+#
+# This is the *first* lint gate, and it is deliberately permissive: its
+# job today is to fail a PR that introduces a syntax error or an outright
+# broken construct, not to reformat 68k lines of working code. `ruff
+# check` on the tree at the commit that added this file reports zero
+# errors.
+#
+# Every code in `ignore` below is a rule the current tree violates. Each
+# is a real cleanup task, listed with its count at the time of writing so
+# the backlog is visible; they get turned on one at a time, by the seat
+# that owns the files, once the tree is clean for that rule. Nothing here
+# is a statement that the rule is wrong.
+#
+# black and mypy are NOT wired up yet — deliberately (team plan §3 item
+# 5 lists them, but a formatter gate would rewrite every file in the repo
+# and a type gate needs annotations that do not exist yet).
+
+target-version = "py311"
+line-length    = 100          # informational; E501 is not selected
+
+exclude = [
+    ".git",
+    "build",
+    "dist",
+    "*.egg-info",
+]
+
+[lint]
+# Ruff's default rule set: pyflakes (F) plus the pycodestyle errors that
+# catch real breakage (E4 imports, E7 statements, E9 syntax/IO).
+select = ["E4", "E7", "E9", "F"]
+
+# Counts are live as of the commit that last touched this list. Refresh
+# them whenever a rule graduates:
+#
+#     ruff check . --isolated --select E4,E7,E9,F \
+#                  --target-version py311 --statistics
+#
+# Graduated so far — do not put these back:
+#   E731  lambda assignment (was 2). Both were the same `energy_jax` in
+#         assembly/solver.py's JAX branch, one of them dead. Rewritten as
+#         a def.
+#   E712  comparison to True/False (was 10). All ten were
+#         `assert x == True` / `== False` on genuine bools in tests/,
+#         rewritten to `is True` / `is False` — a strictly stronger
+#         assertion, and the suite still passes, which is what proves
+#         the values really were bools and not merely truthy.
+#   E401  multiple imports on one line (was 10). Ruff's own autofix,
+#         one import per line, no reordering. Six in tests/, three in
+#         kernel/UI files, one in diagnose_vane.py.
+#   F541  f-string without placeholders (was 58). Ruff's own autofix.
+#   F841  assigned but never used (was 45). NOT autofixed — ruff marks
+#         that fix unsafe and it is right to. Across the 45: most were a
+#         binding on a call kept for its side effect (drop the name, keep
+#         the call), some were genuinely dead computations, one in tests/
+#         was an assertion someone had forgotten (restored, PR #35), and
+#         one in ui/viewport.py reads as an unfinished guard and carries
+#         a line-level noqa with the owner named rather than being
+#         deleted. If you are tempted to run --fix --unsafe-fixes on
+#         this rule, re-read that list first.
+#   F811  redefined while unused (11 total across the tree: 7 in
+#         kernel/UI/GPU files, sequenced by owning seat per
+#         docs/decisions.md 2026-09-08, plus 4 in tests/*, permanently
+#         exempt under the per-file-ignore below and never part of
+#         this count — earlier notes said 12 for the whole tree, one
+#         stale by the time #219 landed, since kernel's one site had
+#         already cleared). Kernel #181 (one redundant `Q_` import);
+#         seat 5 #219 (five, runner.py and ui/app.py, all redundant
+#         function-local imports already covered at module scope);
+#         seat 4 #212 (two, ui/gl/compiler.py). `tests/
+#         test_f811_graduation.py` is the permanent regression guard
+#         now that F811 is live — see its own docstring.
+#   F821  undefined name (was 6: five string annotations in kernel-seat
+#         files for names never imported at module scope, one in
+#         tests/). Not mechanical — fixing it means importing the type
+#         or restructuring around a real circular-import risk, not a
+#         `--fix`. Kernel #196 (five: four were a redundant re-import
+#         of names already at module scope in sketch/_sketch.py; the
+#         fifth, assembly/__init__.py's `MateSolveResult`, needed a
+#         `TYPE_CHECKING` guard for a genuine mutual import with
+#         assembly/solver.py). QA (one: tests/test_polygon_convexity.py's
+#         `RunResult`, same `TYPE_CHECKING` shape, no circularity —
+#         kenforma.runner is imported at module level by other test
+#         files with no issue). `tests/test_f821_graduation.py` is the
+#         permanent regression guard now that F821 is live, same
+#         shape as F811's.
+ignore = [
+    # ── Import hygiene ───────────────────────────────────────────────
+    "F401",  # unused import (351) — mostly re-exports in __init__.py,
+             # which are deliberate and must not be "fixed"
+    "E402",  # module import not at top of file (49) — the OCC- and
+             # display-gated test modules import past their guard on
+             # purpose
+    # ── Style the codebase uses on purpose ───────────────────────────
+    "E701",  # multiple statements on one line, colon (51)
+    "E702",  # multiple statements on one line, semicolon (72)
+    "E741",  # ambiguous variable name (35) — `l` for line, `I` for
+             # second moment of area; both are the domain's spelling
+    #
+    # That leaves E701/E702/E741 (158 between them), which are style
+    # the codebase uses on purpose, and F401, which is mostly
+    # deliberate re-exports. Nothing on this list is "just run ruff
+    # --fix" any more.
+]
+
+[lint.per-file-ignores]
+# Test files legitimately import for side effects and shadow fixtures.
+"tests/*" = ["F811"]

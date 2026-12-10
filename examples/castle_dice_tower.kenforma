@@ -1,0 +1,713 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           castle_dice_tower.kenforma
+# Description:    Single-part castle dice tower. Rebuild-host
+#                 grade: a long feature tree for stress and
+#                 rebuild work, past the first-hour examples.
+#                 Dice dropped on the bore centre meet four
+#                 ramps, then a sloped floor carries them out
+#                 of a pointed arch onto the tray. Every
+#                 masonry joint is its own cut.
+#
+#                 Each ramp is a triangular wedge. An 8 mm leg
+#                 sits 1 mm into the bore wall. The ramp face
+#                 runs 52 mm at 45–50° and finishes 10 mm past
+#                 the centre, so a centred 16 mm cube lies
+#                 inside the run. The leg stays short and
+#                 narrow: a full-rise triangle on that run is
+#                 about 50 mm tall, and a wide leg fills an
+#                 arrow slit. An inboard shelf on the same
+#                 slope closes the open shaft. The shelf is
+#                 ±28 mm across and ends on the Ø82 chord,
+#                 about 30 mm from the axis.
+#                 Any 16 mm square whose centre is at r ≤ 33 mm
+#                 meets a shelf. Baffle 1 stops at x = +8 mm
+#                 and baffle 2 at y = +9 mm. Past those edges
+#                 the landing is the high side of the next
+#                 ramp and the solids meet.
+#
+#                 Consecutive footprints overlap in plan. The
+#                 tightest vertical gap from an underside down
+#                 to the next ramp, over that overlap, is
+#                 24 mm. That number is the air under the
+#                 ramp. It is not a claim that a 16 mm cube
+#                 clears the gap while tumbling.
+#
+#                 Specification (frozen, millimetres):
+#                   tower   96 OD / 82 ID / 220 high
+#                   tray    156 × 138 × 5, toward −Y
+#                   exit    pointed arch 38 wide × 43 high.
+#                           Five walls, named for what they
+#                           are: sill, two jambs, two haunches.
+#                           The opening is the void they bound.
+#                   baffles four wedges, 47/45/50/46°,
+#                           52 mm run, 8 mm wall leg,
+#                           1 mm into the wall, plus an
+#                           inboard shelf on the same slope
+#                   floor   about 15.8° from a lip 4 mm under
+#                           baffle 3's knife down to the sill.
+#                           The lip stays level under the rest
+#                           of the shelf.
+#                   masonry seven courses × 16 staggered
+#                           joints, each a cut_extrude
+#                   mortar  six circumferential cut_revolve
+#                           grooves
+#                   crown   sixteen crenels on the 220 mm rim,
+#                           eight arrow slits with frame +
+#                           inner splay
+#                   hood    shallow pointed reveal whose
+#                           edges are parallel to the haunches
+#                   edges   fillet the tray, then the tower;
+#                           chamfer the inlet, then baffles,
+#                           shelves, floor, mortar, crenels
+#
+#                 Geometry-changing features: 177
+#                   11 extrude (tray, tower, 4 baffles,
+#                     4 shelves, floor)
+#                   158 cut_extrude (bore, exit, 4 reveals,
+#                     112 joints, 8 frames, 8 splays,
+#                     8 slits, 16 crenels)
+#                   6 hollow revolve (mortar, cut_revolve)
+#                   1 fillet + 1 chamfer
+#                   Sketches are not counted.
+# HONEST_FEATURE_COUNT: 352
+#
+#                 The part material is aluminum because no
+#                 print polymer is defined. Aluminum is a
+#                 stand-in for that missing material.
+#
+#                 Inspiration, not a port: hirthwork/
+#                 dice-tower.scad (BSD-2-Clause). No BOSL
+#                 spiral, no Minkowski, no mesh import.
+#                 Notes: docs/castle-dice-tower-2026-09-22/
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+import math
+
+from kenforma.units import UnitSystem, degree, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Frozen parameters ──────────────────────────────────────
+# Every list below is a literal or a closed form of these
+# literals. Nothing in this file draws from an RNG.
+TOWER_OD   = 96.0 * mm
+TOWER_ID   = 82.0 * mm
+TOWER_H    = 220.0 * mm
+R_OUT      = TOWER_OD / 2          # 48 mm
+R_IN       = TOWER_ID / 2          # 41 mm
+
+TRAY_W     = 156.0 * mm
+TRAY_D     = 138.0 * mm
+TRAY_T     = 5.0 * mm
+# Tray occupies x ∈ [−78, 78], y ∈ [−87, 51] (depth 138).
+# More of the slab hangs toward −Y. The +Y edge stays 3 mm
+# past the 48 mm tower, so the tube sits inside the tray
+# footprint by more than the 1.5 mm base fillet.
+TRAY_X0    = -78.0 * mm
+TRAY_X1    =  78.0 * mm
+TRAY_Y0    = -87.0 * mm
+TRAY_Y1    =  51.0 * mm
+
+EXIT_W     = 38.0 * mm             # pointed opening width
+EXIT_H     = 43.0 * mm             # pointed opening height
+EXIT_Z0    = TRAY_T                # sill flush with the tray top
+EXIT_HALF  = EXIT_W / 2            # 19 mm
+# Shoulder of the point, then the apex. 5-gon, not a rectangle.
+EXIT_SHOULDER = 26.0 * mm
+EXIT_Y_PLANE  = -50.0 * mm         # just outside the OD
+EXIT_DEPTH    =  16.0 * mm         # reaches past the ID at x=±19
+
+# Baffles. Ramp face stays inside 45–50°. The leg is 8 mm,
+# buried 1 mm into the wall (coordinate 42, bore radius 41).
+# A 52 mm run from that wall finishes 10 mm past the centre,
+# so a centred 16 mm cube (±8 mm) sits inside the tip.
+BAFFLE_EMBED = 42.0
+BAFFLE_RUN   = 52.0
+BAFFLE_LEG   = 8.0
+# Minimum vertical air from an underside to the next ramp
+# over their plan overlap. Not a cube-clearance claim.
+RAMP_GAP     = 24.0
+Z_TIP_LOW    = 22.0                # baffle 3 tip, mm
+
+# Cross-axis span (lo, hi), mm. The leg is at radius 42.
+# ±12 keeps that leg inside the joint kerf (the kerf starts
+# at r ≈ 46.6) and clear of the arrow slits, which sit off
+# the cardinals on purpose. Wider than this, the leg fills
+# a slit. Baffle 1's leg stops at x = +8. Baffle 2's leg
+# stops at y = +9: the 20° splay reaches y ≈ 10.3, and the
+# leg there would plug it. The shelf uses the same edges,
+# so the landing stays on the low side of the next ramp.
+BAFFLE_SPAN = (
+    (-12.0, 12.0),
+    (-12.0,  8.0),
+    (-12.0,  9.0),
+    (-12.0, 12.0),
+)
+# Inboard shelves on the same slope. Half-width 28 mm meets
+# the Ø82 bore on a chord about 30 mm from the axis. Baffle 1
+# keeps x = +8 and baffle 2 keeps y = +9: those are the high
+# side of the next ramp. A shelf past them closes the 24 mm
+# gap and the solids meet. With the landing held at x = +8,
+# the top of baffle 0 is about 212 mm.
+SHELF_HALF = 28.0
+SHELF_REACH = math.sqrt((R_IN / mm) ** 2 - SHELF_HALF ** 2)
+SHELF_SPAN = (
+    (-SHELF_HALF, SHELF_HALF),
+    (-SHELF_HALF, BAFFLE_SPAN[1][1]),
+    (-SHELF_HALF, BAFFLE_SPAN[2][1]),
+    (-SHELF_HALF, SHELF_HALF),
+)
+assert abs(math.hypot(SHELF_REACH, SHELF_HALF) - (R_IN / mm)) < 1e-6
+# (index, slope axis, wall sign, angle deg)
+# slope axis 'y' sketches on YZ; 'x' sketches on XZ.
+# wall sign +1 attaches to the +axis wall and slopes down
+# toward the origin; −1 is the opposite wall.
+BAFFLE_SPEC = (
+    (0, 'y', +1, 47.0),
+    (1, 'y', -1, 45.0),
+    (2, 'x', +1, 50.0),
+    (3, 'x', -1, 46.0),
+)
+
+
+def _baffle_rise(angle_deg):
+    return BAFFLE_RUN * math.tan(math.radians(angle_deg))
+
+
+_BAFFLE_RISE = tuple(_baffle_rise(spec[3]) for spec in BAFFLE_SPEC)
+# Each run crosses the centre by (RUN − EMBED). Opposing tips
+# overlap by twice that.
+_BAFFLE_OVERLAP = 2.0 * (BAFFLE_RUN - BAFFLE_EMBED)
+# Baffle 2's tip is at x = EMBED − RUN. The landing is baffle
+# 1's +X edge, shared by the leg and the shelf.
+_B2_TIP_X = BAFFLE_EMBED - BAFFLE_RUN
+_LAND_ON_2 = SHELF_SPAN[1][1] - _B2_TIP_X
+
+_Z_TIP = [0.0, 0.0, 0.0, Z_TIP_LOW]
+_Z_TIP[2] = (
+    _Z_TIP[3]
+    + (_BAFFLE_OVERLAP / BAFFLE_RUN) * _BAFFLE_RISE[3]
+    + RAMP_GAP
+)
+_Z_TIP[1] = (
+    _Z_TIP[2]
+    + (_LAND_ON_2 / BAFFLE_RUN) * _BAFFLE_RISE[2]
+    + RAMP_GAP
+)
+_Z_TIP[0] = (
+    _Z_TIP[1]
+    + (_BAFFLE_OVERLAP / BAFFLE_RUN) * _BAFFLE_RISE[1]
+    + RAMP_GAP
+)
+# Top of baffle 0's wall leg. The 24 mm cascade with the
+# landing held at x = +8 puts it near 212 mm, under the rim
+# and clear of the 1 mm inlet chamfer.
+_BAFFLE0_TOP = _Z_TIP[0] + _BAFFLE_RISE[0]
+assert 210.0 < _BAFFLE0_TOP < 214.0
+assert _BAFFLE0_TOP < (TOWER_H / mm) - 2.0
+
+# Floor under the chute. The lip is 4 mm under baffle 3's
+# knife. Sill y = −34, z = 5; lip y = 12, z = 18.
+# Grade atan(13/46) ≈ 15.8°. From the lip out to y = 32 the
+# top stays at that height, so the wider shelf (y to ±28)
+# does not bury the slope. The prism is 64 mm wide.
+FLOOR_CLEAR = 4.0
+FLOOR_Y_SILL = -34.0
+FLOOR_Y_LIP = 12.0
+FLOOR_Z_LIP = Z_TIP_LOW - FLOOR_CLEAR
+FLOOR_Y_BACK = 32.0
+FLOOR_X_HALF = 32.0
+_TRAY_TOP_MM = TRAY_T / mm
+
+# Hood. Same slope as the haunches (17 mm rise over 19 mm),
+# lifted off the arch so the recess follows the point.
+HOOD_LIFT_IN = 3.5
+HOOD_LIFT_OUT = 8.0
+HOOD_HALF_X = 16.0
+HOOD_DEPTH = 4.6
+
+# Seven brick courses, six mortar grooves between them.
+N_COURSES  = 7
+N_JOINTS   = 16
+MASONRY_Z0 = 56.0                  # mm
+COURSE_H   = 14.0                  # mm
+GROOVE_H   = 1.2                   # mm
+GROOVE_DEPTH = 1.1                 # mm into the OD
+GROOVE_OVERSHOOT = 0.6             # mm past the OD
+JOINT_W    = 1.8                   # mm tangential
+JOINT_DEPTH = 1.4                  # mm into the OD
+JOINT_OVERSHOOT = 0.6              # mm past the OD
+JOINT_Z_OVERSHOOT = 0.4            # mm into the groove below
+# Stagger. Neither phase sits on a cardinal, so a joint is
+# not an axis-aligned rectangle by accident of the axes.
+JOINT_STEP_DEG = 22.5
+JOINT_PHASE_EVEN_DEG = 3.0
+JOINT_PHASE_ODD_DEG  = 14.25       # even phase + half a step
+
+# Eight arrow slits on the diagonal-ish ring, clear of the
+# cardinal baffle embeds and of the joint phases.
+WINDOW_DEG = (20.0, 65.0, 110.0, 155.0, 200.0, 245.0, 290.0, 335.0)
+SLIT_Z0, SLIT_Z1 = 108.0, 136.0    # 28 mm tall
+SLIT_HALF = 2.1
+SLIT_R_IN, SLIT_R_OUT = 39.5, 49.0 # through the wall, both ways
+FRAME_Z0, FRAME_Z1 = 105.5, 138.5
+FRAME_HALF = 3.0
+FRAME_R_IN, FRAME_R_OUT = 47.1, 48.8  # 0.9 mm outer reveal
+SPLAY_Z0, SPLAY_Z1 = 106.5, 137.5
+SPLAY_HALF = 3.6
+SPLAY_R_IN, SPLAY_R_OUT = 40.0, 45.5  # wider inside, stops in the wall
+
+# Sixteen crenels. Literal degrees, half-step of the joint ring.
+CRENEL_DEG = (
+    0.0, 22.5, 45.0, 67.5, 90.0, 112.5, 135.0, 157.5,
+    180.0, 202.5, 225.0, 247.5, 270.0, 292.5, 315.0, 337.5,
+)
+CRENEL_Z_TOP = TOWER_H / mm
+CRENEL_DEPTH = 14.0                # mm down from the rim
+CRENEL_HALF  = 4.7                 # mm tangential → ~9.4 mm slot
+CRENEL_R_IN, CRENEL_R_OUT = 39.5, 49.0
+
+# One fillet, one chamfer. The fillet is smaller than half
+# the tray so it cannot eat Tray.top. It is applied to the
+# slab before the tower is fused on. The chamfer is applied
+# to the inlet before the baffles, grooves, and crenels.
+FILLET_R  = 1.5 * mm
+CHAMFER_D = 1.0 * mm
+
+ZERO = 0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'castle_dice_tower',
+    units       = units,
+    material    = Material.aluminum(),  # stand-in; no print polymer is defined
+    registry    = reg,
+    color_hue   = 28.0,
+    part_number = 'KF-EX-DICE-TOWER',
+    description = 'CASTLE DICE TOWER, SINGLE PART, REBUILD HOST',
+)
+
+
+def _radial_quad(theta_deg, r_in, r_out, half_w):
+    """CCW slot in plan: inner edge, then the outer edge.
+
+    Constant tangential half-width, so the sides run radially.
+    """
+    th = math.radians(theta_deg)
+    ur = (math.cos(th), math.sin(th))
+    ut = (-math.sin(th), math.cos(th))
+
+    def _at(radius, tangential):
+        return (
+            radius * ur[0] + tangential * ut[0],
+            radius * ur[1] + tangential * ut[1],
+        )
+
+    return (
+        _at(r_in, -half_w),
+        _at(r_out, -half_w),
+        _at(r_out, half_w),
+        _at(r_in, half_w),
+    )
+
+
+def _cut_xy(name, corners, z_top, depth):
+    """Vertical prism: sketch on z = z_top, cut downward."""
+    plane = part.offset_plane(
+        part.XY_plane, offset=z_top * mm, name=f'{name}_plane',
+    )
+    frozen = tuple(corners)
+
+    @part.sketch(plane, name=f'{name}_profile')
+    def profile(sk, corners=frozen):
+        sk.polyline(
+            [(x * mm, y * mm) for x, y in corners],
+            name='slot',
+        )
+        return sk
+
+    part.cut_extrude(
+        profile, depth=depth * mm, direction='-Z', name=name,
+    )
+
+
+def _course_z0(index):
+    return MASONRY_Z0 + index * (COURSE_H + GROOVE_H)
+
+
+# ── Tray, then the tower tube (outer extrude + inner cut) ─
+@part.sketch(part.XY_plane)
+def tray_profile(sk):
+    sk.polyline([
+        (TRAY_X0, TRAY_Y0),
+        (TRAY_X1, TRAY_Y0),
+        (TRAY_X1, TRAY_Y1),
+        (TRAY_X0, TRAY_Y1),
+    ], name='outline')
+    return sk
+
+part.extrude(tray_profile, depth=TRAY_T, name='Tray')
+
+# Round the tray before the tower lands on the same plane. Once
+# the tube sits inside the slab, the two bottoms are one face
+# and the matcher cannot tell Tray.bottom from Tower.bottom.
+# Nothing stands between the slab and this fillet, and the
+# tower stays 3 mm inside the outline, clear of the 1.5 mm arc.
+part.fillet(
+    part.named_face('Tray.bottom'),
+    radius=FILLET_R,
+    name='BaseFillet',
+)
+
+
+@part.sketch(part.XY_plane)
+def tower_profile(sk):
+    origin = sk.point(ZERO, ZERO, name='O')
+    sk.circle(origin, radius=R_OUT, name='outer')
+    sk.constrain(sk.fixed_point(origin))
+    return sk
+
+part.extrude(tower_profile, depth=TOWER_H, name='Tower')
+
+bore_plane = part.offset_plane(part.XY_plane, offset=TOWER_H, name='Bore_plane')
+
+
+@part.sketch(bore_plane)
+def bore_profile(sk):
+    origin = sk.point(ZERO, ZERO, name='O')
+    sk.circle(origin, radius=R_IN, name='inner')
+    sk.constrain(sk.fixed_point(origin))
+    return sk
+
+# Floor of the bore is the tray top (z = 5). The entry face is
+# the rim, so the inlet is open without a second shell.
+part.cut_extrude(
+    bore_profile,
+    depth=TOWER_H - TRAY_T,
+    direction='-Z',
+    name='Bore',
+)
+
+# Baffles, mortar grooves, and crenels are built after the
+# fillet and chamfer. They still follow this bore, so the
+# tube does not swallow the wedges. See the end of the file.
+
+# ── Pointed exit, then a shallow reveal around it ─────────
+exit_plane = part.offset_plane(
+    part.XZ_plane, offset=EXIT_Y_PLANE, name='Exit_plane',
+)
+
+
+@part.sketch(exit_plane)
+def exit_profile(sk):
+    z_apex = EXIT_Z0 + EXIT_H
+    z_shoulder = EXIT_Z0 + EXIT_SHOULDER
+    sk.polyline([
+        (-EXIT_HALF, EXIT_Z0),
+        ( EXIT_HALF, EXIT_Z0),
+        ( EXIT_HALF, z_shoulder),
+        ( ZERO,      z_apex),
+        (-EXIT_HALF, z_shoulder),
+    ], name='arch')
+    return sk
+
+part.cut_extrude(
+    exit_profile, depth=EXIT_DEPTH, direction='+Y', name='Exit',
+)
+
+# Jambs, hood, and threshold are real recesses: each one
+# bites the outer wall (or the sill) and stops inside it.
+reveal_plane = part.offset_plane(
+    part.XZ_plane, offset=-44.5 * mm, name='Reveal_jamb_plane',
+)
+hood_plane = part.offset_plane(
+    part.XZ_plane, offset=-49.0 * mm, name='Reveal_hood_plane',
+)
+sill_plane = part.offset_plane(
+    part.XY_plane, offset=5.6 * mm, name='Reveal_sill_plane',
+)
+
+
+def _cut_xz(name, plane, corners, depth):
+    frozen = tuple(corners)
+
+    @part.sketch(plane, name=f'{name}_profile')
+    def profile(sk, corners=frozen):
+        sk.polyline(
+            [(a * mm, b * mm) for a, b in corners],
+            name='reveal',
+        )
+        return sk
+
+    part.cut_extrude(
+        profile, depth=depth * mm, direction='+Y', name=name,
+    )
+
+
+_cut_xz('Reveal_left', reveal_plane,
+        ((-28.0, 8.0), (-21.0, 8.0), (-21.0, 40.0), (-28.0, 40.0)),
+        6.7)
+_cut_xz('Reveal_right', reveal_plane,
+        ((21.0, 8.0), (28.0, 8.0), (28.0, 40.0), (21.0, 40.0)),
+        6.7)
+# Pointed hood. Both long edges use the haunch slope, so the
+# recess tracks the arch instead of a flat lintel above it.
+_hood_slope = (EXIT_H / mm - EXIT_SHOULDER / mm) / (EXIT_HALF / mm)
+_hood_apex = EXIT_Z0 / mm + EXIT_H / mm
+_hood_dz = HOOD_HALF_X * _hood_slope
+_cut_xz('Reveal_hood', hood_plane, (
+    (0.0, _hood_apex + HOOD_LIFT_OUT),
+    (HOOD_HALF_X, _hood_apex + HOOD_LIFT_OUT - _hood_dz),
+    (HOOD_HALF_X, _hood_apex + HOOD_LIFT_IN - _hood_dz),
+    (0.0, _hood_apex + HOOD_LIFT_IN),
+    (-HOOD_HALF_X, _hood_apex + HOOD_LIFT_IN - _hood_dz),
+    (-HOOD_HALF_X, _hood_apex + HOOD_LIFT_OUT - _hood_dz),
+), HOOD_DEPTH)
+
+sill_corners = ((-14.0, -52.0), (14.0, -52.0), (14.0, -44.0), (-14.0, -44.0))
+
+
+@part.sketch(sill_plane, name='Reveal_sill_profile')
+def sill_profile(sk, corners=sill_corners):
+    sk.polyline([(a * mm, b * mm) for a, b in corners], name='sill')
+    return sk
+
+part.cut_extrude(
+    sill_profile, depth=1.4 * mm, direction='-Z', name='Reveal_sill',
+)
+
+# ── Seven courses × sixteen independent joint cuts ────────
+r_joint_in = (R_OUT / mm) - JOINT_DEPTH
+r_joint_out = (R_OUT / mm) + JOINT_OVERSHOOT
+half_joint = JOINT_W / 2.0
+for course in range(N_COURSES):
+    phase = JOINT_PHASE_EVEN_DEG if course % 2 == 0 else JOINT_PHASE_ODD_DEG
+    z_top = _course_z0(course) + COURSE_H
+    for joint in range(N_JOINTS):
+        theta = phase + joint * JOINT_STEP_DEG
+        _cut_xy(
+            f'Joint_c{course}_j{joint}',
+            _radial_quad(theta, r_joint_in, r_joint_out, half_joint),
+            z_top,
+            COURSE_H + JOINT_Z_OVERSHOOT,
+        )
+
+# ── Arrow slits: frame, inner splay, then the through cut ─
+for window_index, theta in enumerate(WINDOW_DEG):
+    _cut_xy(
+        f'Frame_{window_index}',
+        _radial_quad(theta, FRAME_R_IN, FRAME_R_OUT, FRAME_HALF),
+        FRAME_Z1,
+        FRAME_Z1 - FRAME_Z0,
+    )
+    _cut_xy(
+        f'Splay_{window_index}',
+        _radial_quad(theta, SPLAY_R_IN, SPLAY_R_OUT, SPLAY_HALF),
+        SPLAY_Z1,
+        SPLAY_Z1 - SPLAY_Z0,
+    )
+    _cut_xy(
+        f'Slit_{window_index}',
+        _radial_quad(theta, SLIT_R_IN, SLIT_R_OUT, SLIT_HALF),
+        SLIT_Z1,
+        SLIT_Z1 - SLIT_Z0,
+    )
+
+# ── Inlet chamfer, then the features past that seam ───────
+# The crenels cut the inlet rim, so they reach this chamfer.
+# later_features_ok keeps that order: it is the order the
+# viewport can draw. The tray fillet does not set it; the
+# tower stays clear of the bottom seam.
+part.chamfer(
+    part.named_face('Tower.top'),
+    distance=CHAMFER_D,
+    name='InletChamfer',
+    later_features_ok=True,
+)
+
+# ── Four wedge baffles, after the bore so they survive it ─
+# The long edge is the ramp. The short edge is the wall leg.
+# side_1 of the sketch is that ramp, for both wall signs.
+for index, axis, sign, angle_deg in BAFFLE_SPEC:
+    rise = _BAFFLE_RISE[index]
+    z_tip = _Z_TIP[index]
+    wall = sign * BAFFLE_EMBED
+    gap = wall - sign * BAFFLE_RUN
+    z_hi = z_tip + rise
+    if sign > 0:
+        corners = (
+            (wall, z_hi - BAFFLE_LEG),
+            (wall, z_hi),
+            (gap, z_tip),
+        )
+    else:
+        corners = (
+            (wall, z_hi - BAFFLE_LEG),
+            (gap, z_tip),
+            (wall, z_hi),
+        )
+    cross_lo, cross_hi = BAFFLE_SPAN[index]
+    if axis == 'y':
+        plane = part.offset_plane(
+            part.YZ_plane,
+            offset=cross_lo * mm,
+            name=f'Baffle_{index}_plane',
+        )
+        direction = '+X'
+    else:
+        plane = part.offset_plane(
+            part.XZ_plane,
+            offset=cross_lo * mm,
+            name=f'Baffle_{index}_plane',
+        )
+        direction = '+Y'
+    frozen = tuple(corners)
+
+    @part.sketch(plane, name=f'baffle_{index}_profile')
+    def baffle_profile(sk, corners=frozen):
+        sk.polyline(
+            [(a * mm, b * mm) for a, b in corners],
+            name='wedge',
+        )
+        return sk
+
+    part.extrude(
+        baffle_profile,
+        depth=(cross_hi - cross_lo) * mm,
+        direction=direction,
+        name=f'Baffle_{index}',
+    )
+
+    # Same triangle, cut off inboard of the slits. The vertical
+    # edge is the slice at SHELF_REACH, not the bore wall.
+    # side_1 is the ramp, same corner order as the leg.
+    tip = gap
+    shelf_end = sign * SHELF_REACH
+    frac = abs(shelf_end - tip) / BAFFLE_RUN
+    z_ramp = z_tip + frac * rise
+    z_under = z_tip + frac * (rise - BAFFLE_LEG)
+    if sign > 0:
+        shelf_corners = (
+            (shelf_end, z_under),
+            (shelf_end, z_ramp),
+            (tip, z_tip),
+        )
+    else:
+        shelf_corners = (
+            (shelf_end, z_under),
+            (tip, z_tip),
+            (shelf_end, z_ramp),
+        )
+    shelf_lo, shelf_hi = SHELF_SPAN[index]
+    if axis == 'y':
+        shelf_plane = part.offset_plane(
+            part.YZ_plane,
+            offset=shelf_lo * mm,
+            name=f'Shelf_{index}_plane',
+        )
+        shelf_direction = '+X'
+    else:
+        shelf_plane = part.offset_plane(
+            part.XZ_plane,
+            offset=shelf_lo * mm,
+            name=f'Shelf_{index}_plane',
+        )
+        shelf_direction = '+Y'
+    frozen_shelf = tuple(shelf_corners)
+
+    @part.sketch(shelf_plane, name=f'shelf_{index}_profile')
+    def shelf_profile(sk, corners=frozen_shelf):
+        sk.polyline(
+            [(a * mm, b * mm) for a, b in corners],
+            name='shelf',
+        )
+        return sk
+
+    part.extrude(
+        shelf_profile,
+        depth=(shelf_hi - shelf_lo) * mm,
+        direction=shelf_direction,
+        name=f'Shelf_{index}',
+    )
+
+# Lip 4 mm under baffle 3, then level under the rest of the
+# shelf, then down to the arch sill. side_2 is that slope.
+# The low edge is the sill, flush with the tray.
+floor_plane = part.offset_plane(
+    part.YZ_plane,
+    offset=(-FLOOR_X_HALF) * mm,
+    name='ChuteFloor_plane',
+)
+_floor_corners = (
+    (FLOOR_Y_BACK, _TRAY_TOP_MM),
+    (FLOOR_Y_BACK, FLOOR_Z_LIP),
+    (FLOOR_Y_LIP, FLOOR_Z_LIP),
+    (FLOOR_Y_SILL, _TRAY_TOP_MM),
+)
+
+
+@part.sketch(floor_plane, name='chute_floor_profile')
+def chute_floor_profile(sk, corners=_floor_corners):
+    sk.polyline([(a * mm, b * mm) for a, b in corners], name='slope')
+    return sk
+
+part.extrude(
+    chute_floor_profile,
+    depth=(2.0 * FLOOR_X_HALF) * mm,
+    direction='+X',
+    name='ChuteFloor',
+)
+
+# ── Six mortar grooves (cut_revolve of a rectangular kerf) ─
+for groove_index in range(N_COURSES - 1):
+    z0 = _course_z0(groove_index) + COURSE_H
+    z1 = z0 + GROOVE_H
+    r_in = (R_OUT / mm) - GROOVE_DEPTH
+    r_out = (R_OUT / mm) + GROOVE_OVERSHOOT
+    corners = ((r_in, z0), (r_out, z0), (r_out, z1), (r_in, z1))
+
+    @part.sketch(part.XZ_plane, name=f'groove_{groove_index}_profile')
+    def groove_profile(sk, corners=corners):
+        sk.polyline(
+            [(a * mm, b * mm) for a, b in corners],
+            name='kerf',
+        )
+        return sk
+
+    part.cut_revolve(
+        groove_profile,
+        axis=part.axis.Z,
+        angle=360.0 * degree,
+        name=f'Groove_{groove_index}',
+    )
+
+# ── Sixteen crenels down from the rim ─────────────────────
+for crenel_index, theta in enumerate(CRENEL_DEG):
+    _cut_xy(
+        f'Crenel_{crenel_index}',
+        _radial_quad(theta, CRENEL_R_IN, CRENEL_R_OUT, CRENEL_HALF),
+        CRENEL_Z_TOP,
+        CRENEL_DEPTH,
+    )
+
+# Names are aliases. The generated identifiers stay valid.
+part.rename_face('Tray.top', 'tray_floor')
+part.rename_face('Tower.lateral', 'tower_outer')
+part.rename_face('Bore.wall', 'chute_inner')
+part.rename_face('ChuteFloor.side_2', 'chute_floor')
+# The arch is a through cut. These five faces are the tunnel,
+# not a single "opening" face. wall_2 is a haunch.
+part.rename_face('Exit.wall_0', 'exit_sill')
+part.rename_face('Exit.wall_1', 'exit_jamb_right')
+part.rename_face('Exit.wall_2', 'exit_haunch_right')
+part.rename_face('Exit.wall_3', 'exit_haunch_left')
+part.rename_face('Exit.wall_4', 'exit_jamb_left')
+for _i in range(4):
+    part.rename_face(f'Baffle_{_i}.side_1', f'baffle_{_i}')
+    part.rename_face(f'Shelf_{_i}.side_1', f'shelf_{_i}')

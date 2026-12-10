@@ -1,0 +1,392 @@
+# Kenforma cloud CI
+# =================
+# Owned by the QA seat (docs/team-plan.md §2, seat Q; §3 items 1 and 5).
+#
+# 2026-09-07 (Andrew's decision): hosted-runner minutes ran out. The
+# shape that day was one gate, gitleaks, because token-scanning does
+# not depend on which machine is available. Everything else — lint,
+# the pure-Python tier, occ, the gpu/display/latex tiers — moved to
+# Andrew's self-hosted laptop via hardware.yml's "quick" and "full"
+# jobs (the draft then lived at docs/draft-workflows/hardware.yml;
+# the live file is .github/workflows/hardware.yml), using pytest-xdist
+# so the laptop's 14 cores (8 workers; Andrew works on the same
+# machine) absorb what the hosted runners used to. Since 2026-09-25
+# this workflow is on that runner too; see the paragraph below.
+#
+# Why: the account's hosted-runner minutes for the month ran out mid-
+# round — every ci.yml run from #269 (2026-09-07T14:38:44Z) on failed in
+# seconds, the quota refusing to start a job rather than a code failure.
+# Andrew raised the cap once already; moving the recurring cost off
+# metered hosted minutes and onto hardware he already owns is the fix
+# that does not recur next month.
+#
+# Python 3.11 is dropped, not merely unhosted: Andrew's decision the
+# same day, since the laptop is now the only test machine and it has
+# one 3.12 env. setup.py's python_requires is '>=3.12'.
+#
+# Since 2026-09-25 (Andrew's decision (b), relayed by Lead): hosted jobs
+# refused to start again from about 2026-09-24 09:51Z. Every ci.yml run
+# failed in about 3 s with 0 steps and no runner assigned — the same
+# signature as the 2026-09-07 quota refusal above — so there was no
+# secret scanning. It was not a leak; the scan never ran. Andrew chose
+# to move this workflow onto the self-hosted laptop runner (the same
+# labels as hardware.yml). The hosted option is dropped. The runner is
+# online only while the laptop is; jobs queue as pending rather than
+# fail when it is offline. Advisory only: this does not change branch
+# protection, required checks, or repo settings.
+#
+# Every job asks for [self-hosted, linux, cpu], so only the cpu-labelled
+# runners take them: the GCP VM kf-runner-cpu-2, the laptop's second
+# runner aduggleby-cpu-2, and the always-on T4 kf-runner-gpu-1
+# (Andrew 2026-11-28). The laptop's main runner aduggleby (label
+# `gpu`) stays free for hardware.yml, whose jobs all ask for `gpu`
+# (#2682). Nothing here may need
+# what only the laptop has: no conda, pythonocc, CUDA or X server.
+# Python 3.12 comes from ci/fetch_python.sh in each job: a pinned,
+# sha256-checked, relocatable CPython under $RUNNER_TEMP/kf-python. The
+# secret-scan steps call it by path instead of the system python3.
+# Not actions/setup-python: on a self-hosted runner its build needs
+# LD_LIBRARY_PATH, which ci/record_qt_pins.py refuses. Nothing here sets
+# a loader variable. ci/setup_job_venv.sh builds the job venv from that
+# interpreter (KF_BOOTSTRAP_PYTHON) and nothing pip-installs into a
+# conda env or ~/.local. A runner that
+# lacks git or the Qt system libraries fails early with ::error::.
+# tests/test_runner_labels.py pins the labels, installs and checks.
+# This workflow stays unfiltered: a docs-only pull request still runs
+# gitleaks.
+
+name: ci
+
+# PR runs start only once a PR is ready for review (Andrew's CI cost
+# cut, 2026-09-26). A draft PR still gets a run on open or push, but
+# every job's `if` skips it. ready_for_review starts the run when the
+# PR is undrafted, and pushes to a ready PR run as before. Pushes to
+# main are unaffected. tests/test_ci_triggers.py pins this.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+
+# A PR's runs share one group (github.ref is refs/pull/<number>/merge),
+# so a new push cancels the stale run. Every other event gets its own
+# group: a group holds one pending run, and a shared main group would
+# discard a queued main run. Pinned by tests/test_ci_concurrency.py.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# ~/.local must not satisfy imports or pip. Same as hardware.yml.
+env:
+  PYTHONNOUSERSITE: '1'
+  # A runner started with PYTHONPATH set must not put another checkout
+  # ahead of the job venv. Empty is ignored. Same as hardware.yml.
+  PYTHONPATH: ''
+
+jobs:
+
+  # ── Secret scanning ─────────────────────────────────────────────────
+  # Runs on push to main only (not pull_request): gitleaks is ignored by
+  # the per-PR merge bar (docs/team-plan.md) and takes ~6 min per PR on
+  # the fixed self-hosted cpu pool.
+  secrets:
+    name: secret scan (gitleaks)
+    if: github.event_name != 'pull_request'
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: '8.28.0'
+      GITLEAKS_SHA256: 'a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb'
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0         # gitleaks scans commits, not just the tree
+
+      # GitHub-hosted disks are ephemeral. Restore a previously verified
+      # tarball so Fetch Python / Install gitleaks skip the network.
+      # Self-hosted runners keep $RUNNER_TOOL_CACHE/kenforma on disk.
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-tools-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41-${{ env.GITLEAKS_SHA256 }}
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      # Without git on PATH, actions/checkout downloads a tarball and
+      # there is no history for gitleaks to scan.
+      - name: Require git history
+        shell: bash
+        run: |
+          if ! command -v git >/dev/null 2>&1; then
+            echo "::error::git is not on PATH on runner $RUNNER_NAME; the secret scan needs it (install the git package)"
+            exit 1
+          fi
+          if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != "false" ]]; then
+            echo "::error::no full git history in the workspace on runner $RUNNER_NAME; actions/checkout needs git 2.18 or later for fetch-depth: 0"
+            exit 1
+          fi
+
+      # Into the job workspace only. No sudo, no apt, on either runner.
+      # Cache check, curl with a transfer deadline, sha256, extract.
+      # A checksum mismatch deletes the partial file and retries once.
+      - name: Install gitleaks
+        shell: bash
+        run: bash ci/install_gitleaks.sh
+
+      # The pin skips when gitleaks is not on PATH. Every other job
+      # leaves it that way, so this step is the one that runs the live
+      # cases. The binary is ./gitleaks in this workspace, not a system
+      # package. pytest is the only extra install; the file is stdlib
+      # plus pytest. It goes into the job venv, not the conda env.
+      - name: Install pytest into the job venv
+        shell: bash
+        env:
+          KF_BOOTSTRAP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: bash ci/setup_job_venv.sh pytest
+
+      - name: Allowlist regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$PWD:$PATH"
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests/test_gitleaks_allowlist.py -q --tb=short -p no:cacheprovider
+
+      # --redact keeps any hit out of the log: a workflow log is a worse
+      # place to publish a secret than the commit that leaked it.
+      # .gitleaksignore (repo root) holds the revoked historical token.
+      # .gitleaks.toml extends the default rules and allowlists the
+      # literal secret depth=KEY_LEN on generic-api-key, in top-level
+      # examples/*.kenforma and in the allowlist pin. gitleaks' default
+      # --gitleaks-ignore-path is ".", and a repo-root .gitleaks.toml is
+      # loaded with no --config, so this command reads both files with
+      # no extra flag.
+      - name: Scan the full history
+        run: ./gitleaks git --redact --no-banner --exit-code 1 .
+
+      # Same check as tests/test_repo_path_length.py. Stdlib only, so
+      # this step uses the fetched python3 and does not install the suite.
+      # hardware.yml's quick job does not start for a docs-only pull
+      # request, and the long paths lived under docs/.
+      - name: Tracked path length
+        run: '"$RUNNER_TEMP/kf-python/bin/python3" tests/test_repo_path_length.py'
+
+      # Same check as tests/test_repo_file_size.py. Stdlib only,
+      # the fetched python3, same reason as the path-length step above.
+      - name: Tracked file size
+        run: '"$RUNNER_TEMP/kf-python/bin/python3" tests/test_repo_file_size.py'
+
+      # Same check as ci/check_unspecified_encoding.py. Stdlib only.
+      # Ruff PLW1514 is preview-only and misses variable receivers, so
+      # this AST walk is the #3320 stay-fixed gate for kenforma/, ci/,
+      # tests/, and scripts/.
+      - name: Unspecified text encoding
+        run: '"$RUNNER_TEMP/kf-python/bin/python3" ci/check_unspecified_encoding.py'
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/kf-python"
+
+  # ── What hardware.yml quick skips ───────────────────────────────────
+  # quick's allowlist does not include docs, root markdown, this
+  # workflow, .gitleaksignore, fem/ or spikes/. The file list is
+  # tests/ci_targeted_subset.py. That list includes tests that walk
+  # docs/, spikes/ and tools/ (tests/test_sketch_point_arguments.py).
+  # Those directories stay off hardware.yml. Covering them here, rather
+  # than excluding them from the sweep, is QA's choice. Four workers,
+  # not auto: Andrew works on this laptop. Budget is 5 minutes of
+  # tests; the job cap is 8 so install still fits.
+  # The ui extra is installed with ci/constraints-qt.txt, then
+  # ci/record_qt_pins.py runs. PYTHONNOUSERSITE=1 would otherwise hide
+  # ~/.local, and the Qt modules in this subset would skip. The
+  # QtWidgets import below fails the job before pytest if that happens.
+  # The step runs targeted_pytest_args(): the files, then --deselect
+  # lines for TARGETED_DESELECT (load-flaky timing nodes that
+  # hardware.yml still runs). No `--` before the list, or pytest would
+  # read those options as paths.
+  targeted:
+    name: targeted subset (self-hosted)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 8
+    env:
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      - name: Install kenforma and the test tools
+        id: install
+        shell: bash
+        env:
+          KF_BOOTSTRAP_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: bash ci/setup_job_venv.sh -e '.[dev,ui]' -c ci/constraints-qt.txt
+
+      # The Qt wheels bundle Qt, not the system libraries it links. The
+      # laptop has them; a fresh VM may not. No X server or GPU is needed:
+      # the subset runs with QT_QPA_PLATFORM=offscreen.
+      - name: Require Qt system libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ldd >/dev/null 2>&1; then
+            echo "::error::ldd is not on PATH on runner $RUNNER_NAME; cannot check the Qt system libraries"
+            exit 1
+          fi
+          site="$("$RUNNER_TEMP/kf-venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+          libs=("$site/PyQt6/Qt6/plugins/platforms/libqoffscreen.so")
+          for mod in QtCore QtGui QtWidgets QtOpenGL QtOpenGLWidgets QtSvg QtSvgWidgets QtTest Qsci; do
+            libs+=("$site/PyQt6/$mod.abi3.so")
+          done
+          for lib in "${libs[@]}"; do
+            if [[ ! -f "$lib" ]]; then
+              echo "::error::$lib is missing from the job venv on runner $RUNNER_NAME"
+              exit 1
+            fi
+          done
+          missing="$(ldd "${libs[@]}" | awk '/=> not found/ {print $1}' | sort -u | tr '\n' ' ')"
+          if [[ -n "$missing" ]]; then
+            echo "::error::Qt system libraries missing on runner $RUNNER_NAME: ${missing}(Ubuntu 24.04: apt install libegl1 libgl1 libfontconfig1 libxkbcommon0 libdbus-1-3 libglib2.0-0t64)"
+            exit 1
+          fi
+
+      # No conda and no LD_LIBRARY_PATH here: the venv comes from
+      # ci/fetch_python.sh on either runner.
+      - name: Record Qt and PyOpenGL versions
+        id: record
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/kf-venv/bin/python" ci/record_qt_pins.py ci/constraints-qt.txt
+
+      # Before pytest. A missing QtWidgets or Qsci used to become a green
+      # skip once ~/.local was hidden. A pyvenv.cfg that turns
+      # include-system-site-packages back on would import the laptop's
+      # Qt. This step fails the job instead.
+      - name: Require PyQt6.QtWidgets
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cfg="$RUNNER_TEMP/kf-venv/pyvenv.cfg"
+          if [[ ! -f "$cfg" ]] || grep -E -q '^include-system-site-packages[[:space:]]*=[[:space:]]*true[[:space:]]*$' "$cfg"; then
+            echo "::error::job venv pyvenv.cfg enables include-system-site-packages; refusing to run the targeted subset"
+            exit 1
+          fi
+          if ! "$RUNNER_TEMP/kf-venv/bin/python" -c 'import PyQt6.QtWidgets, PyQt6.Qsci'; then
+            echo "::error::import PyQt6.QtWidgets, PyQt6.Qsci failed in the job venv; refusing to run the targeted subset"
+            exit 1
+          fi
+
+      - name: Targeted subset
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          # A failing python must fail the step. Process substitution
+          # would hide that status, and an empty list would make pytest
+          # run the whole suite.
+          list_status=0
+          list_out="$(mktemp)"
+          "$RUNNER_TEMP/kf-venv/bin/python" -c 'from tests.ci_targeted_subset import targeted_pytest_args; print("\n".join(targeted_pytest_args()))' > "$list_out" || list_status=$?
+          if [[ "$list_status" -ne 0 ]]; then
+            rm -f "$list_out"
+            exit "$list_status"
+          fi
+          mapfile -t files < "$list_out"
+          rm -f "$list_out"
+          cleaned=()
+          for path in "${files[@]+"${files[@]}"}"; do
+            if [[ -n "$path" ]]; then
+              cleaned+=("$path")
+            fi
+          done
+          if [[ ${#cleaned[@]} -eq 0 ]]; then
+            echo "TARGETED_SUBSET is empty; refusing to run pytest with no file arguments."
+            exit 1
+          fi
+          "$RUNNER_TEMP/kf-venv/bin/python" -m pytest -q --tb=short -n 8 -p no:cacheprovider "${cleaned[@]}"
+
+      - name: Remove job-local venv
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-venv" "$RUNNER_TEMP/kf-python"
+
+  # ── Merge gate: skip tokens ─────────────────────────────────────────
+  # QA merge-gate check 2. GitHub starts no workflow for a push whose
+  # head commit carries [skip ci] or one of its variants, so a PR could
+  # reach review with no run on its head. This job fails a ready PR
+  # whose title or any commit headline (base..head) carries a GitHub
+  # skip token. Commit bodies may. Headlines committed before #2704's
+  # merge (2026-09-27T04:09:30Z) are not scanned; the title always is.
+  # Pull requests only; a push to main has no PR to read. It cannot see
+  # a push it was skipped for, but the next push scans every headline
+  # again (from the cutoff on), and ci/check_pr_body_ci.py
+  # (Lead's merge step) refuses a head with no terminal run.
+  # Same cpu runners as the jobs above (#2702).
+  # Stdlib only: the fetched python3, no venv, no pip. The title comes
+  # from the event and the current title and commits from the REST API
+  # with the read-only GITHUB_TOKEN. The untrusted title reaches the
+  # script only through env; no ${{ }} expression is inside run.
+  # tests/test_check_skip_tokens.py pins this job.
+  skip-tokens:
+    name: merge gate (skip tokens)
+    if: github.event_name == 'pull_request' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: [self-hosted, linux, cpu]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      PYTHONNOUSERSITE: '1'
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache pinned tool tarballs
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/kenforma
+          key: kf-python-269b2c99e4db15b242bf01832f4fea1e8f1a664f273cff519393f296e9820b41
+
+      - name: Fetch Python
+        id: python
+        shell: bash
+        run: bash ci/fetch_python.sh
+
+      - name: Refuse skip tokens in the PR title and commit headlines
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: '"$RUNNER_TEMP/kf-python/bin/python3" ci/check_skip_tokens.py --repo "$REPO" --pr-number "$PR_NUMBER"'
+
+      - name: Remove job-local Python
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/kf-python"

@@ -1,0 +1,56 @@
+# Trimmed from hardware full 39289784814 job 118187114651 (#3457).
+# 1-indexed source line offsets in that job's downloaded log:
+#   327-363     progress, glued Fatal Python error, stacks
+#   364         skipped (Extension modules)
+#   365-366     glued [gw7] node down + next progress
+#   432-436     FAILURES header + crash line
+#   48461-48462 FAILED + closing summary
+2026-10-19T19:06:32.4876251Z .............................................................................................................................................................................................................................................s.........ss............................................................................................................................................... [ 15%]
+2026-10-19T19:06:33.2454298Z ..................................................................................................................Fatal Python error: Segmentation fault
+2026-10-19T19:06:33.2455270Z 
+2026-10-19T19:06:33.2455686Z Thread 0x00007a3f5fbff6c0 (most recent call first):
+2026-10-19T19:06:33.2457051Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 534 in read
+2026-10-19T19:06:33.2458637Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 567 in from_io
+2026-10-19T19:06:33.2460235Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1160 in _thread_receiver
+2026-10-19T19:06:33.2462998Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 341 in run
+2026-10-19T19:06:33.2465346Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 411 in _perform_spawn
+2026-10-19T19:06:33.2466711Z 
+2026-10-19T19:06:33.2467028Z Current thread 0x00007a3f62ed8740 (most recent call first):
+2026-10-19T19:06:33.2468197Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 150 in runtestprotocol
+2026-10-19T19:06:33.2469733Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/_pytest/runner.py", line 118 in pytest_runtest_protocol
+2026-10-19T19:06:33.2471268Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_execution.py", line 147 in _multicall
+2026-10-19T19:06:33.2472736Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+2026-10-19T19:06:33.2474230Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+2026-10-19T19:06:33.2475719Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/xdist/remote.py", line 227 in run_one_test
+2026-10-19T19:06:33.2477097Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/xdist/remote.py", line 206 in pytest_runtestloop
+2026-10-19T19:06:33.2478467Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_execution.py", line 147 in _multicall
+2026-10-19T19:06:33.2479805Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+2026-10-19T19:06:33.2481115Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+2026-10-19T19:06:33.2482420Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/_pytest/main.py", line 384 in _main
+2026-10-19T19:06:33.2483720Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/_pytest/main.py", line 330 in wrap_session
+2026-10-19T19:06:33.2485411Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/_pytest/main.py", line 377 in pytest_cmdline_main
+2026-10-19T19:06:33.2487053Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_execution.py", line 147 in _multicall
+2026-10-19T19:06:33.2488829Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_manager.py", line 183 in _hookexec
+2026-10-19T19:06:33.2490445Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/pluggy/_caller.py", line 197 in __call__
+2026-10-19T19:06:33.2491898Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/xdist/remote.py", line 427 in <module>
+2026-10-19T19:06:33.2493411Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1291 in executetask
+2026-10-19T19:06:33.2495052Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 341 in run
+2026-10-19T19:06:33.2496611Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 411 in _perform_spawn
+2026-10-19T19:06:33.2498224Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 389 in integrate_as_primary_thread
+2026-10-19T19:06:33.2499859Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1273 in serve
+2026-10-19T19:06:33.2501348Z   File "/home/runner/actions-runner/_work/_temp/kf-venv/lib/python3.12/site-packages/execnet/gateway_base.py", line 1806 in serve
+2026-10-19T19:06:33.2502403Z   File "<string>", line 8 in <module>
+2026-10-19T19:06:33.2503381Z   File "<string>", line 1 in <module>
+2026-10-19T19:06:33.2503755Z 
+
+2026-10-19T19:06:34.4464912Z ...........................................................[gw7] node down: Not properly terminated
+2026-10-19T19:06:47.7281629Z F....................................................................................................................................................................................................................................................................................................................................................................................................... [ 17%]
+
+2026-10-19T19:19:54.9475911Z .....................................................................................................................................................................................................................                                                                                                                                                                                    [100%]
+2026-10-19T19:19:54.9476714Z =================================================================================================================================================================================================== FAILURES ===================================================================================================================================================================================================
+2026-10-19T19:19:54.9477542Z __________________________________________________________________________________________________________________________________________________________________________________________ tests/test_drawing_menu.py __________________________________________________________________________________________________________________________________________________________________________________________
+2026-10-19T19:19:54.9478258Z [gw7] linux -- Python 3.12.14 /home/runner/actions-runner/_work/_temp/kf-venv/bin/python
+2026-10-19T19:19:54.9482931Z worker 'gw7' crashed while running 'tests/test_drawing_menu.py::test_drawing_menu_everyday_top_and_group_submenus'
+
+2026-10-19T19:27:29.3102136Z FAILED tests/test_drawing_menu.py::test_drawing_menu_everyday_top_and_group_submenus - worker 'gw7' crashed while running 'tests/test_drawing_menu.py::test_drawing_menu_everyday_top_and_group_submenus'
+2026-10-19T19:27:29.3102237Z 1 failed, 30844 passed, 91 skipped, 26 xfailed, 197 warnings in 1377.91s (0:22:57)

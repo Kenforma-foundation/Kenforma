@@ -1,0 +1,40 @@
+{
+  "capacity_pt2": [
+    1921761.6,
+    1921761.6,
+    1921761.6
+  ],
+  "crossing_keys": 9,
+  "crossings": 9,
+  "cut_cost": 35.215696,
+  "cut_edges": 4,
+  "cut_len_pt": 7192.0,
+  "cut_signals": 0,
+  "feasible": true,
+  "fill": [
+    0.01608,
+    0.015429,
+    0.025118
+  ],
+  "flag_pairs": 4,
+  "free_supernodes": 6,
+  "load_pt2": [
+    56184.1,
+    53912.1,
+    87764.5
+  ],
+  "locality_cost": 0.0,
+  "method": "warm start + refine",
+  "move_cost": 0.0,
+  "moved_supernodes": 0,
+  "notes": [
+    "direct-class edges contracted: 0"
+  ],
+  "objective": 125.215696,
+  "supernodes": 77,
+  "tags_per_sheet": {
+    "1": 28,
+    "2": 24,
+    "3": 25
+  }
+}

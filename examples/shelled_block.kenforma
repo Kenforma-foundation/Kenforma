@@ -1,0 +1,54 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           shelled_block.kenforma
+# Description:    50 × 40 × 25 mm block, shelled 2.5 mm with
+#                 the top open. One-feature tutorial for
+#                 part.shell — a uniform wall and one named
+#                 opening, no later rounding on the same tree.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part  import Part, Material
+from kenforma.color import ColorRegistry
+
+# ── Unit System ────────────────────────────────────────────
+units = UnitSystem('mm', 'degree')
+reg   = ColorRegistry()
+
+# ── Parameters ─────────────────────────────────────────────
+WIDTH = 50.0 * mm
+DEPTH = 40.0 * mm
+THICK = 25.0 * mm
+WALL  =  2.5 * mm
+ZERO  =  0.0 * mm
+
+# ── Part ───────────────────────────────────────────────────
+part = Part(
+    name        = 'shelled_block',
+    units       = units,
+    material    = Material.aluminum(),
+    registry    = reg,
+    color_hue   = 48.0,
+    part_number = 'KF-SHL-0001',
+    description = 'BLOCK, OPEN-SHELL TUTORIAL, 6061-T6',
+)
+
+# ── Host block ─────────────────────────────────────────────
+@part.sketch(part.XY_plane)
+def block_profile(sk):
+    sk.polyline([
+        (ZERO,  ZERO),
+        (WIDTH, ZERO),
+        (WIDTH, DEPTH),
+        (ZERO,  DEPTH),
+    ], name='outline')
+    return sk
+
+Block = part.extrude(block_profile, depth=THICK, name='Block')
+
+# ── Taught feature: shell, top face removed ────────────────
+# openings= stores the identifier and resolves it late. The
+# cavity is a tray, not a closed hollow. Skin.inner / Skin.outer
+# are the offset faces the propagator names after the wall.
+part.shell(WALL, openings='Block.top', name='Skin')

@@ -1,0 +1,132 @@
+{
+  "id": "mirror_bracket_cadena",
+  "task": "Symmetric bracket arm mirrored across YZ plane with a 2 mm fillet.",
+  "edits": [
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "arm_sk",
+        "kind": "polyline",
+        "name": "arm",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          [
+            40,
+            15
+          ],
+          [
+            0,
+            15
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "extrude_sketch",
+      "arguments": {
+        "sketch": "arm_sk",
+        "depth": 12,
+        "name": "Arm",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "mirror",
+      "arguments": {
+        "feature": "NoSuchFeature",
+        "plane": "YZ",
+        "name": "MirrorArm"
+      },
+      "expect_ok": false,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "mirror",
+      "arguments": {
+        "feature": "Arm",
+        "plane": "YZ",
+        "name": "MirrorArm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "fillet",
+      "arguments": {
+        "face": "Arm.top",
+        "radius": 2,
+        "name": "ArmFillet",
+        "unit": "mm"
+      },
+      "expect_ok": true,
+      "expect_decision": "ACCEPT"
+    },
+    {
+      "tool": "create_sketch_entity",
+      "arguments": {
+        "sketch": "extra",
+        "kind": "polyline",
+        "name": "noise",
+        "unit": "mm",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ]
+      },
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    },
+    {
+      "tool": "query_named_faces",
+      "arguments": {},
+      "expect_ok": true,
+      "expect_decision": "REJECT"
+    }
+  ],
+  "target": {
+    "target_kind": "part",
+    "feature_kinds": [
+      "sketch",
+      "extrude",
+      "mirror",
+      "fillet"
+    ],
+    "feature_names": [
+      "arm_sk",
+      "Arm",
+      "MirrorArm",
+      "ArmFillet"
+    ],
+    "min_n_features": 4,
+    "aabb_volume_si_gt": 0.0,
+    "named_faces": [
+      "Arm.top"
+    ]
+  }
+}

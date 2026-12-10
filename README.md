@@ -1,0 +1,252 @@
+# Kenforma
+
+**GPU-native text-driven parametric CAD.** Describe geometry in Python, render directly from signed distance fields on the GPU, never touch a mesh, share parts via git.
+
+```python
+from kenforma.units import UnitSystem, inch
+from kenforma.part  import Part, Material
+import math
+
+units = UnitSystem('inch', 'degree')
+part  = Part(name='nozzle', units=units, material=Material.inconel())
+
+# Parametric parabolic nozzle profile — every length is an explicit Quantity
+R_THROAT, R_EXIT, L_DIV = 1.0 * inch, math.sqrt(8) * inch, 8.0 * inch
+profile = [(R_THROAT + (R_EXIT - R_THROAT) * (i / 32) ** 2, L_DIV * i / 32)
+           for i in range(33)]
+
+@part.sketch(part.XZ_plane)
+def nozzle_profile(sk):
+    sk.polyline(profile, name='wall')
+    return sk
+
+NozzleBody = part.revolve(nozzle_profile, axis=part.axis.Z, name='Nozzle')
+```
+
+Hit `F5` and the GPU sphere-traces it directly. No mesh tessellation, no STL export, no rebuild step.
+
+---
+
+## What makes Kenforma different
+
+- **SDF-first.** All geometry is signed distance fields evaluated per-pixel on the GPU. Single parts up to entire aircraft assemblies use the same renderer.
+- **Differentiable.** Constraints solved via JAX autodiff through symbolic Sympy residuals. The solver knows exact gradients, not finite differences.
+- **Equation-driven.** Involute gears, parametric airfoils, parabolic nozzles, and Archimedean volutes work natively. Things that require add-ins or scripting in GUI CAD are 5 lines of Python here.
+- **Explicit units.** Every dimensional value is a pint `Quantity` — `6.0 * inch`, not `6.0`. A bare float is a type error, not a silent unit assumption.
+- **Drawings from the same source.** The feature tree becomes an OpenCASCADE solid, hidden-line projection, and a Y14.5-dimensioned drawing in SVG or PDF — authored as a `.kendraw` file pinned to the part by hash.
+- **AI-native.** Ships a zero-external-dependency **170-tool `kenforma mcp` JSON-RPC 2.0 server** (`kenforma mcp --workspace <dir> [--allow-occ]`, `allow_itar=False` enforced), `Part.to_semantic_graph()` for structured DAG/DOF/face-lineage inspection, and **4 CI-verified AI agent skills** in `skills/` (`kenforma-author`, `kenforma-debug`, `kenforma-mcp`, `kenforma-engineering`) plus `AGENTS.md`.
+- **GPU-accelerated solver.** JAX with CUDA backend; constraint solving runs on the same GPU as rendering.
+- **BVH-accelerated assemblies.** Bounding volume hierarchy in the shader scales rendering to thousands of parts.
+- **ITAR-aware.** Files are tagged at the top, the runner reads the classification, and STEP export refuses controlled parts unless explicitly overridden.
+- **Pull-based collaboration.** Assembly owners pull parts from team git repos via `kenforma pull` with commit/file-hash pinning and geometry hashes (`--status`, `--update`, `--record-geometry`), keeping parts and drawings as plain text in git with no central PLM database.
+
+---
+
+## `v0.2.0` Highlights & AI Agent Skills
+
+- **95.8% SolidWorks / NX feature parity** (`250/261` shipped, `102/102` must-have rows) backed by a **100% plugin-driven `Part` kernel** (`90/90` feature methods) and **100/100** passing tasks on the deterministic Autonomous Engineering Benchmark (`kenforma.ai.bench_v20`).
+- **Deep CAD & Surfacing:** Sheet metal (`swept_flange`, `cross_break`, `insert_bends_rip`, `sm_vents`, `multibody_sheet_metal`, `band_parameters`, `unfold_fold_roundtrip`), 3D routing (`library_wizard`, `connection_points`, `route_assembly`, `harness_3d_router`, `pid_autorouter`), multi-body combine & intersect cavity, Class-A NURBS & unified surface controls, mold core/cavity splitting, 3D structural weldments, display states, freeze-bar ghosting, and 3D sketching.
+- **14 Live B-Rep-Coupled CAE / CAM / PLM Workflows:** Structural FEA, modal vibration, thermal resistance, internal CFD, DFM advisor, CAM feature recognition, tolerance stack-up, SE(3) clash kinematics, casting/AM orientation, sheet nesting, auto-drawing SVG sheets, ECO change-impact, and GO/NO-GO PLM release gates (`kenforma.analysis.canonical_registry` + `geom_engine_bridge`).
+- **Production Interop & Export (v11–v13):** Hierarchical STEP AP242 assemblies with semantic PMI & SHA-256 verification, Parasolid `.x_t` ASCII bridge, ERP/MRP indented BOM, AS9102 FAIR, and PDR/CDR/PRR Design-Review sign-off packs.
+
+### AI Agent Skills (`skills/*/SKILL.md`)
+
+All four skills are continuously verified by `tests/test_skill_docs.py` against the live Python API:
+
+| Skill | Purpose |
+|---|---|
+| [`skills/kenforma-author/SKILL.md`](skills/kenforma-author/SKILL.md) | Authoring `.kenforma` parts, assemblies, sheet metal, routing, surfacing, and drawings |
+| [`skills/kenforma-debug/SKILL.md`](skills/kenforma-debug/SKILL.md) | Diagnosing sketch conflicts, silent SDF failures, B-Rep healing, TNP lineage, and STEP import repair |
+| [`skills/kenforma-mcp/SKILL.md`](skills/kenforma-mcp/SKILL.md) | Driving the 170-tool `kenforma mcp` JSON-RPC 2.0 server, `Part.to_semantic_graph()`, and live CAD loops |
+| [`skills/kenforma-engineering/SKILL.md`](skills/kenforma-engineering/SKILL.md) | Running the 29-domain canonical engineering registry, 14 live B-Rep-coupled workflows, and Export v11–v13 |
+
+---
+
+## Status
+
+See **[docs/STATUS.md](docs/STATUS.md)** — the single current-state document:
+per-subsystem shipped/deferred status, test and example counts measured with
+the command and date used, known bugs, and what could not be verified without
+OpenCASCADE, CUDA, or a display.
+
+[ROADMAP.md](ROADMAP.md) is what's next, grouped by the seats in
+[docs/team-plan.md](docs/team-plan.md). [docs/decisions.md](docs/decisions.md)
+is the dated decision log.
+
+---
+
+## Quick start
+
+Linux (a **venv is required** — system pip is externally managed):
+
+```bash
+sudo apt install -y python3.12 python3.12-venv python3-pip git
+git clone https://github.com/Kenforma-foundation/kenforma.git
+cd kenforma
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e ".[ui]"
+python -m kenforma.ui
+```
+
+Open `examples/first_hour.kenforma` and hit `F5`. That is the first-hour
+path: sketch on `Pad.top` → union → shop-sheet □. Writeup:
+**[docs/first-hour.md](docs/first-hour.md)**. In the app: **Help → Hour
+path**. CLI: `kenforma tour`.
+
+Windows is the same venv from PowerShell (`py -3.12 -m venv .venv`).
+Notes in **[INSTALL.md](INSTALL.md)**.
+
+Kernel only, no GUI:
+
+```bash
+pip install -e .
+kenforma check examples/first_hour.kenforma
+```
+
+Prerequisites, platform notes, GPU setup, STEP export via conda, keyboard
+shortcuts and troubleshooting are all in **[INSTALL.md](INSTALL.md)**.
+
+---
+
+## Examples
+
+69 parts and assemblies ship in `examples/` (including the
+`micro_turbojet/` folder), and all 69 build (`tests/test_examples_sweep.py`).
+
+| File | Demonstrates |
+|------|-------------|
+| `first_hour.kenforma` | Hour path: sketch on `Pad.top`, Union, shop-sheet □ |
+| `drilled_block.kenforma` | Through-hole via `part.difference`: an Ø8 mm cylinder subtracted from a 40 × 40 × 24 mm block |
+| `bracket.kenforma` | Basic extrude + cut, 4-hole linear pattern |
+| `angle_bracket.kenforma` | Two brackets joined at 90° — L-frame assembly |
+| `mount_plate.kenforma` | 2×2 bolt pattern with constraints |
+| `bolt_stack.kenforma` | 6-instance assembly, BVH rendering |
+| `engine_mount.kenforma` | Bracket bolted to a mount plate — assembly with mates |
+| `rocker_arm.kenforma` | 3-body linkage, 12 simultaneous mates |
+| `gearbox_flange.kenforma` | 10-bolt BCD, key slot, DOF=0 solve |
+| `spur_gear.kenforma` | AGMA involute spur gear (toggle HIGH_DETAIL) |
+| `pipe_reducer.kenforma` | ASME B36.10M `pipe_size()` lookup, sweep frustum |
+| `volute_casing.kenforma` | Archimedean spiral polyline |
+| `coffee_mug.kenforma` | `cut_revolve` + extrude + cut_extrude — handle, hollow body, finger hole |
+| `castle_dice_tower.kenforma` | Dense single-part dice tower — 177 geometry-changing features, independent masonry joints. Notes in [`docs/castle-dice-tower-2026-09-22/README.md`](docs/castle-dice-tower-2026-09-22/README.md) |
+| `b165_flange.kenforma` | ASME B16.5 NPS 4 Class 150 raised-face slip-on |
+| `b165_rtj_flange.kenforma` | ASME B16.5 NPS 4 Class 300 ring-type-joint flange |
+| `tapped_flange.kenforma` | Four M6×1.0 tapped holes around a bore |
+| `sae_manifold.kenforma` | Three SAE J1926-1 straight-thread ports in a block |
+| `open_box.kenforma` | Tray: shell with a top opening + named-edge fillets |
+| `bolt.kenforma` | 3/8-16 UNC hex-head bolt, parametric |
+| `m8_hex_bolt.kenforma` | M8×1.25 hex-head bolt, 30 mm long |
+| `oring_endcap.kenforma` | AS568-214 face-seal o-ring groove |
+| `oring_housing.kenforma` | Internal AS568-214 radial groove |
+| `oring_piston.kenforma` | Two AS568-214 male radial grooves |
+| `transparency_demo.kenforma` | `PartInstance.set_transparency()` — see-through casing |
+| `transparency_shell.kenforma` | Hollow casing, the outer half of the demo |
+| `transparency_inner.kenforma` | Impeller-like part that sits inside the casing |
+| `nozzle.kenforma` | Parabolic de Laval nozzle (revolve, ITAR-tag demo) |
+| `turbopump_impeller.kenforma` | Mixed-flow impeller, 6-vane circular pattern |
+| `turbine_vane.kenforma` | 18-vane disk with ellipse SDF profiles |
+| `starfighter.kenforma` | Four-wing assembly — 13 instances, 28 mates, solved in ~10 ms |
+| `starfighter_fuselage.kenforma` | Revolved hull, canopy, cockpit recess, four wing-root pads |
+| `starfighter_wing.kenforma` | S-foil wing panel, placed four times by the assembly |
+| `starfighter_engine.kenforma` | Revolved nacelle with a bored intake duct |
+| `starfighter_cannon.kenforma` | Stepped, revolved barrel with a bored muzzle |
+| `micro_turbojet/micro_turbojet.kenforma` | Micro-turbojet assembly — 21 parts, 30 instances, 69 mates. File → Open and F5. Notes in [`docs/micro-turbojet-2026-09-25/README.md`](docs/micro-turbojet-2026-09-25/README.md); file list in [`examples/micro_turbojet/README.md`](examples/micro_turbojet/README.md) |
+| `micro_turbojet/micro_turbojet_compressor.kenforma` | Twelve axial-flow two-guide lofted NACA compressor blades (hub / tip, LE/TE rails) |
+| `micro_turbojet/micro_turbojet_diffuser.kenforma` | Twelve radial vaned two-guide lofted NACA diffuser vanes (hub / tip, LE/TE rails) |
+| `micro_turbojet/micro_turbojet_ngv.kenforma` | Eight two-guide lofted NACA NGV vanes (hub / tip, LE/TE rails) |
+| `micro_turbojet/micro_turbojet_turbine.kenforma` | Eight two-guide lofted NACA turbine blades (hub / tip, LE/TE rails) |
+| `micro_turbojet/micro_turbojet_*.kenforma` | The other seventeen parts (shaft, casing, liners, intake, exhaust, fasteners, …) |
+
+Drawings for `bracket`, `bracket_gdt` and `coffee_mug` live in `drawings/*.kendraw`.
+Render one with `kenforma draw drawings/bracket.kendraw` — this needs `pythonocc-core`.
+
+The three ITAR-tagged examples (`nozzle`, `turbine_vane`, `turbopump_impeller`)
+carry demo tags to exercise the classification workflow; none contains
+controlled data, and all three are tracked in the repo.
+
+---
+
+## Architecture
+
+```
+kenforma/
+├── bvh.py              # BVH builder + GLSL emitter
+├── pipe.py             # ASME B36.10M pipe sizes
+├── flange.py           # ASME B16.5 flanges; rtj.py, oring.py, thread.py, sae_port.py
+├── build_order.py      # Feature dependency ordering
+├── polygon_validation.py
+├── units/              # UnitSystem, strict explicit-Quantity API
+├── color/              # Material colors, Oklch space
+├── sketch/             # Point, Line, Arc, Circle, Ellipse, Polyline, Curve
+├── solver/             # Variational + JAX autodiff constraint solver
+├── part/               # Part, Material, FeatureNode, standards features
+├── geometry/           # NamedFace, NamedEdge, FaceRegistry, tag propagation
+├── assembly/           # Assembly, mate solver, warm-start
+├── export/             # step.py — OCC B-rep construction, ITAR guard
+├── drawing/            # .kendraw → SVG / PDF
+│   ├── view/           #   HLR orthographic, section, detail
+│   ├── annotation/     #   Y14.5 dimensions and tolerances
+│   ├── backend/        #   SVG and PDF renderers
+│   ├── layout/         #   Auto-layout, Y14.1 title block
+│   ├── binding/        #   NamedFace ↔ OCC face matching
+│   └── autodim/        #   Deterministic rules (LLM polish removed 2026-09-26)
+├── gpu/                # CuPy SDF evaluator, JAX solver backend, raymarcher
+├── runner.py           # Load .kenforma → Part or Assembly; the `kenforma` CLI
+└── ui/
+    ├── gl/             # GLSL SDF compiler + PBR + BVH
+    └── mainwindow.py   # Qt6 app
+```
+
+The pipeline:
+
+```
+.kenforma file
+    ↓ Python execution (explicit unit Quantities, no AST rewriting)
+Part / Assembly object
+    ↓ Constraint solve (JAX autodiff)
+    ↓ Feature tree → GLSL emission
+    ↓ BVH build (assemblies > 4 parts)
+GLSL fragment shader
+    ↓ Sphere-tracing per pixel on GPU
+    ↓ Cook-Torrance PBR shading
+Rendered frame
+```
+
+And, for manufacturing output, the same feature tree takes a second path:
+
+```
+Part
+    ↓ OCC B-rep construction (kenforma/export/_step/evaluator.py)
+    ↓ STEP file, or HLRBRep_Algo hidden-line projection
+    ↓ Views + Y14.5 annotations (kenforma/drawing/)
+SVG or PDF drawing
+```
+
+---
+
+## License
+
+Foundation-locked split (2026-09-20). See [LICENSE](LICENSE).
+
+- **AGPL-3.0** — geometry kernel, SDF renderer, drawings engine
+  ([`LICENSE.kernel`](LICENSE.kernel))
+- **Apache-2.0** — format spec, parser, CLI, conformance suite, desktop
+  application ([`LICENSE.desktop`](LICENSE.desktop))
+
+Contributions use a Developer Certificate of Origin
+([`DCO.txt`](DCO.txt), sign-off with `git commit -s`). How to contribute:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+Third-party content: sample mechanical drawings are listed in
+[`docs/drawing-references/measurements.yaml`](docs/drawing-references/measurements.yaml),
+fetched into `.cache/drawing-references/`, and are not committed. That
+manifest and the opt-in fetch stay permanently under Decision 2 (DIY,
+locked 2026-09-20). CC BY-SA
+sheets (3.0 or 4.0) are under `cc-by-sa/` in that layout. The three Launch
+chassis drawings are GPL-3 and are under `gpl-3/`. Logos on those sheets
+are trademarks and are reference use only.
+
+For project state: [docs/STATUS.md](docs/STATUS.md) and
+[docs/team-plan.md](docs/team-plan.md). The superseded session handoffs
+were removed from the working tree; private history still holds them.
+`docs/archive/` keeps [DESIGN-2026-04.md](docs/archive/DESIGN-2026-04.md).

@@ -1,0 +1,94 @@
+# ═══════════════════════════════════════════════════════════
+# PART:           micro_turbojet_combustor_head.kenforma
+# Author:         Kenforma examples
+# Description:    Combustor head. The Ø64 plug is the
+#                 pilot that sits in the outer liner's Ø65
+#                 counterbore, 0.5 mm radial clearance.
+#                 The Ø56 lip is inboard of that plug. The
+#                 through bore is Ø34, the same as the inner
+#                 liner, so the tunnel (Ø33.2) passes it
+#                 with 0.4 mm radial clearance.
+#
+#                 Local frame: +Z aft. OuterRim is z = 0.
+#                 The plug is Ø64 for 3 mm, then a Ø56 lip.
+#                 Both sit in the liner's Ø65 counterbore.
+#
+#                 Demonstrates: extrude, cut_extrude.
+#
+#                 Specification: a head, not a blank flange.
+#                 The bore is open around the tunnel.
+#
+# Classification: UNCONTROLLED
+# ═══════════════════════════════════════════════════════════
+
+from kenforma.units import UnitSystem, mm
+from kenforma.part import Part, Material
+from kenforma.color import ColorRegistry
+
+units = UnitSystem('mm', 'degree')
+
+part = Part(
+    name='micro_turbojet_combustor_head',
+    units=units,
+    material=Material.inconel(),
+    registry=ColorRegistry(),
+    color_hue=28.0,
+    part_number='KF-MTJ-0920',
+    description='HEAD, COMBUSTOR',
+)
+
+
+def _disk(name, z0, length, dia):
+    plane = part.offset_plane(part.XY_plane, offset=z0)
+
+    @part.sketch(plane, name='sk_' + name)
+    def profile(sk):
+        centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+        od = sk.circle(centre, radius=dia / 2.0, name='od')
+        sk.constrain(
+            sk.fixed_point(centre),
+            sk.radius(od) == dia / 2.0,
+        )
+        return sk
+
+    return part.extrude(profile, depth=length, name=name)
+
+
+_disk('Flange', 0.0 * mm, 3.0 * mm, 64.0 * mm)
+_disk('Lip',    3.0 * mm, 4.0 * mm, 56.0 * mm)
+_disk('Boss',   7.0 * mm, 4.0 * mm, 50.0 * mm)
+
+aft = part.offset_plane(part.XY_plane, offset=11.0 * mm)
+
+@part.sketch(aft, name='sk_bore')
+def bore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=17.0 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 17.0 * mm,
+    )
+    return sk
+
+part.cut_extrude(bore, depth=12.0 * mm, name='Bore')
+
+@part.sketch(aft, name='sk_counterbore')
+def counterbore(sk):
+    centre = sk.point(0.0 * mm, 0.0 * mm, name='c')
+    id = sk.circle(centre, radius=23.0 * mm, name='id')
+    sk.constrain(
+        sk.fixed_point(centre),
+        sk.radius(id) == 23.0 * mm,
+    )
+    return sk
+
+part.cut_extrude(counterbore, depth=4.0 * mm, name='Counterbore')
+
+# The counterbore floor is coplanar with Lip.top and has no
+# mate frame of its own. Lip.top is that plane: the inner
+# liner's pilot face lands on it, and the pilot body sits in
+# the counterbore.
+part.rename_face('Flange.bottom',    'OuterRim')
+part.rename_face('Flange.lateral',   'OuterPilot')
+part.rename_face('Lip.top',          'InnerRim')
+part.rename_face('Counterbore.wall', 'InnerPilot')

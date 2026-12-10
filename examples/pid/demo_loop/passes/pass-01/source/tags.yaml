@@ -1,0 +1,151 @@
+tags:
+  - tag: OS-1001
+    type: off_sheet
+    service: makeup water
+    size: 1 in (25 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Off-sheet connector (TBD)
+    status: PROPOSED
+    citation: ASSUMED
+    ports: [outlet]
+    description: Makeup water from off-sheet.
+  - tag: TK-1001
+    type: tank
+    service: cooling water
+    size: 50 gal (189 L) (ENGINEERING ESTIMATE)
+    rating: ATM (ASSUMED)
+    model: Generic atmospheric tank (TBD)
+    status: PROPOSED
+    citation: ENGINEERING ESTIMATE
+    ports: [makeup, outlet, return]
+    description: Cooling-water surge tank.
+  - tag: V-1001
+    type: isolation_valve
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic isolation valve (TBD)
+    status: PROPOSED
+    citation: ASSUMED
+    ports: [inlet, outlet]
+    description: Pump suction isolation.
+  - tag: P-1001
+    type: pump
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic centrifugal pump (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet, outlet]
+    description: Circulation pump.
+  - tag: V-1002
+    type: isolation_valve
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic isolation valve (TBD)
+    status: PROPOSED
+    citation: ASSUMED
+    ports: [inlet, outlet]
+    description: Pump discharge isolation.
+  - tag: FE-1001
+    type: flow_element
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic orifice flow element (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet, outlet, tap, signal]
+    description: In-line flow element.
+  - tag: FI-1001
+    type: flow_indicator
+    service: cooling water
+    size: 1/2 in (15 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic local flow indicator (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet]
+    description: Local flow indicator on FE-1001.
+  - tag: FT-1001
+    type: flow_transmitter
+    service: cooling water
+    size: signal (TBD)
+    rating: signal (TBD)
+    model: Generic flow transmitter (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet]
+    description: Transmits flow from FE-1001.
+  - tag: HX-1001
+    type: heat_exchanger
+    service: cooling water
+    size: 2 in (50 mm) / 40 000 Btu/h (11.7 kW) (ENGINEERING ESTIMATE)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic shell-and-tube exchanger (TBD)
+    status: PROPOSED
+    citation: ENGINEERING ESTIMATE
+    ports: [inlet, outlet, tap]
+    description: Rejects heat from the loop.
+  - tag: TE-1001
+    type: temperature_element
+    service: cooling water
+    size: 1/2 in (15 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic temperature element (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet, signal]
+    description: Temperature element on the exchanger outlet.
+  - tag: TT-1001
+    type: temperature_transmitter
+    service: cooling water
+    size: signal (TBD)
+    rating: signal (TBD)
+    model: Generic temperature transmitter (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet]
+    description: Transmits temperature from TE-1001.
+  - tag: TSHH-1001
+    type: temperature_switch
+    service: cooling water
+    size: signal (TBD)
+    rating: signal (TBD)
+    model: Generic high-high temperature switch (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet]
+    description: High temperature trips P-1001.
+  - tag: V-1003
+    type: isolation_valve
+    service: cooling water
+    size: 2 in (50 mm) (ASSUMED)
+    rating: 150 lb (PN20) (ASSUMED)
+    model: Generic isolation valve (TBD)
+    status: PROPOSED
+    citation: ASSUMED
+    ports: [inlet, outlet]
+    description: Return isolation.
+  - tag: PSV-1001
+    type: relief
+    service: cooling water
+    size: 3/4 in (20 mm) (TBD)
+    rating: 50 psi (345 kPa) (TBD)
+    model: Generic pressure relief valve (TBD)
+    status: PROPOSED
+    citation: TBD
+    ports: [inlet, outlet]
+    description: Pump-discharge relief to vent.
+  - tag: VENT-1001
+    type: vent
+    service: atmosphere
+    size: 3/4 in (20 mm) (ASSUMED)
+    rating: ATM (ASSUMED)
+    model: Generic vent (TBD)
+    status: PROPOSED
+    citation: ASSUMED
+    ports: [inlet]
+    description: Relief discharge to atmosphere.

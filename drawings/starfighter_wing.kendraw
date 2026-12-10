@@ -1,0 +1,229 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        starfighter_wing.kendraw
+# Author:         Andrew Duggleby
+# Description:    The starfighter's wing panel: planform, section
+#                 through the hinge, and the position tolerance that
+#                 decides whether the wing hangs straight.
+# ═══════════════════════════════════════════════════════════
+#
+# Run with:
+#   kenforma draw drawings/starfighter_wing.kendraw
+#
+# What this drawing is for
+# ------------------------
+# It is the first **two-view** sheet the project has, and it could not
+# have been drawn before the view frame was fixed: every canonical view
+# was a mirror image, and no two of them shared a screen axis, so
+# nothing lined up between views at any position or scale. See
+# docs/drawing-view-frame-2026-09-07.md. The two views here are in
+# third-angle relationship — the section above the planform, sharing
+# its horizontal — because that is now something the frame supports.
+#
+# The callout that matters is the position of the hinge bore to the
+# root face. PR #86 put it plainly: everything about whether the wing
+# hangs straight comes back to that one relationship. The bore is the
+# feature, the root rib that lands on the fuselage pad is datum A, and
+# the lower panel face is datum B.
+#
+# Which faces bind, and which do not
+# ----------------------------------
+#   * The datums are declared on the PART, in starfighter_wing.kenforma
+#     (D5-3): two drawings of one wing must not be able to disagree
+#     about which face is datum A, and Drawing.release() refuses a
+#     frame naming a datum the part never declared.
+#
+#   * Datum A (WingRoot = Panel.side_3) is edge-on in both views, so it
+#     resolves through the D5.3 NamedEdge fallback rather than through
+#     projected polylines. That is not an awkward choice of view — a
+#     root rib is edge-on in every view that shows the planform.
+#
+#   * HingeBoss (Boss.lateral) is deliberately NOT dimensioned. PR #86
+#     measured that it binds to nothing: the panel splits the boss into
+#     two disjoint cylinders and the binder's grouping rule declines
+#     them, correctly. The bore is dimensioned instead, which is the
+#     right call on its own merits — the pin runs in the bore.
+#
+# Why the span is a BaselineDimension and not a LinearDimension
+# -------------------------------------------------------------
+# The wing is swept, so the tip's mid-chord sits 55.88 mm aft of the
+# root's. A LinearDimension measures the straight line between its two
+# points, which here would read 410.2 mm — the diagonal, geometrically
+# true and not the span anyone wants. A baseline dimension measures
+# along one axis from a datum origin, which is what a swept planform's
+# span is.
+#
+# History:
+#   D6 — first version, once the view frame allowed a second view.
+
+from datetime import date
+
+from kenforma.drawing import (
+    Drawing, Sheet, DrawingMetadata,
+    OrthographicView,
+    BilateralTol,
+)
+from kenforma.drawing.annotation import (
+    BaselineDimension,
+    Characteristic,
+    DatumFeatureSymbol,
+    DatumReference,
+    DiametralDimension,
+    FeatureControlFrame,
+    LinearDimension,
+    Modifier,
+    RevisionBlock,
+    ToleranceZone,
+)
+from kenforma.drawing.layout.sheet_format import format_margin_mm
+
+# ── Drawing setup ───────────────────────────────────────────
+# C size, not B: the panel is 406.4 mm across, which leaves a B sheet
+# 12 mm a side before any dimension is drawn.
+d = Drawing(
+    sheet = Sheet.C(scale='1:1'),
+    metadata = DrawingMetadata(
+        title          = 'Starfighter Wing — Panel and Hinge Boss',
+        drawing_number = 'VAS-0003-01',
+        author         = 'Andrew Duggleby',
+        date           = date(2026, 9, 7),
+        notes          = 'Carbon fibre. Hinge bore to datums A and B. '
+                         'Boss not dimensioned - see part file.',
+    ),
+)
+
+part = d.load_part(
+    __file__,
+    '../examples/starfighter_wing.kenforma',
+)
+
+# ── The two views ───────────────────────────────────────────
+# front looks along +Y (eye at −Y), down the wing's thickness: the
+# planform, span horizontal and chord vertical. top looks along −Z,
+# down the chord: the section through the hinge, where the bore's axis
+# is parallel to the camera and so projects as a true circle. The
+# 2026-09-27 switch turned this sheet 180° about Z from the previous
+# front-faces-+Y convention.
+#
+# Both are 406.4 mm wide and share their horizontal axis, so a feature's
+# span station is at the same place on the sheet in both. That is what
+# puts the section directly above the planform rather than merely near
+# it.
+planform = d.view(OrthographicView(
+    part       = part,
+    projection = 'front',
+    pos        = (250, 170),    # sheet mm, lower-left origin
+))
+
+section = d.view(OrthographicView(
+    part       = part,
+    projection = 'top',
+    pos        = (250, 320),
+))
+
+# The root is drawn at the left-hand end of both views. That follows
+# from the part's own convention rather than from a choice here: the
+# wing's span runs +X, the front view puts +X to the right (the part's
+# front faces −Y, so a viewer in front of it has +X on their right), and
+# the root sits at X = 0.
+root_rib = part.named_face('WingRoot')
+tip_rib  = part.named_face('WingTip')
+
+# ── Span ────────────────────────────────────────────────────
+# Anchored on the upper corner of each rib rather than on its
+# mid-chord: a baseline dimension's extension lines run from the anchor
+# to the dimension line, so anchoring at mid-chord draws them straight
+# through the planform. From the upper corners they start where the
+# outline ends. base_offset carries the line up into the gap between
+# the two views, which is empty and is where a span dimension belongs.
+d.annotate(BaselineDimension(
+    origin      = planform.endpoint(root_rib.edges[2], at='midpoint'),
+    feature     = planform.endpoint(tip_rib.edges[2], at='midpoint'),
+    axis        = 'x',
+    level       = 0,
+    base_offset = 38.0,
+    tolerance   = BilateralTol(0.250),
+))
+
+# ── Chords ──────────────────────────────────────────────────
+# Root and tip, each measured across its own rib, so both are true
+# vertical distances rather than diagonals.
+d.annotate(LinearDimension(
+    from_     = planform.endpoint(root_rib.edges[1], at='midpoint'),
+    to_       = planform.endpoint(root_rib.edges[2], at='midpoint'),
+    pos       = (10, 170),
+    tolerance = BilateralTol(0.250),
+))
+d.annotate(LinearDimension(
+    from_     = planform.endpoint(tip_rib.edges[1], at='midpoint'),
+    to_       = planform.endpoint(tip_rib.edges[2], at='midpoint'),
+    pos       = (480, 226),
+    tolerance = BilateralTol(0.250),
+))
+
+# ── The reference frame ─────────────────────────────────────
+# A on the root rib, B on the lower panel face. Both are placed in the
+# section view: A is edge-on there as it is everywhere, and B — the
+# whole underside — projects to a line in this view rather than to the
+# outline it becomes in the planform, so its symbol lands on an edge
+# the way Y14.5 asks rather than in the middle of a face.
+# The 180° about the section centre would put this symbol at (−5, 343),
+# off the sheet. Clamped into the left margin; the root is the left-hand
+# end after the flip, so the leader still reaches it.
+d.annotate(DatumFeatureSymbol(
+    datum      = 'A',
+    applies_to = section.face(root_rib),
+    pos        = (12, 343),
+))
+d.annotate(DatumFeatureSymbol(
+    datum      = 'B',
+    applies_to = section.face(part.named_face('Panel.bottom')),
+    pos        = (340, 258),
+))
+
+# ── The hinge bore, and its position ────────────────────────
+# Size first, then position beneath it with no pos of its own, so the
+# frame follows if the callout is ever moved (Y14.5 form 1).
+#
+# 0.254 mm is 0.010 in, the figure PR #86 proposed. The sheet reads in
+# millimetres like every other Kenforma drawing, so it is written in
+# millimetres here rather than switching units mid-sheet.
+#
+# At MMC on both the feature and datum B: as the bore grows from its
+# minimum, the extra material is bonus tolerance on position, and the
+# panel's thickness at MMC is what the hinge actually sees.
+bore_dia = d.annotate(DiametralDimension(
+    circle    = section.circle(part.named_face('HingeBore')),
+    pos       = (150, 245),
+    tolerance = BilateralTol(0.050),
+))
+
+d.annotate(FeatureControlFrame(
+    characteristic = Characteristic.POSITION,
+    zone           = ToleranceZone(0.254, diametral=True,
+                                   modifier=Modifier.MMC),
+    datums         = (DatumReference('A'),
+                      DatumReference('B', Modifier.MMC)),
+    applies_to     = bore_dia,
+))
+
+
+# ── Revision history ────────────────────────────────────────
+# D6 item 5. Declared here rather than written back into this file by
+# release(): git already carries the history of the file itself (D4.1
+# autocommits it on every render), and a generated block inside a source
+# file shows up in every diff as noise a reviewer cannot tell from an
+# edit.
+#
+# The block is anchored at its TOP-left, on the inside of the format
+# border, lined up with the title block's right edge. The next
+# revision adds a row downward and every row already on the sheet
+# stays where it is.
+_format_margin = format_margin_mm(d.sheet)
+d.revise('A', 'Initial release', date=date(2026, 9, 7),
+         author='Andrew Duggleby')
+
+d.annotate(RevisionBlock(
+    revisions = d.revisions,
+    pos       = (d.sheet.width_mm - 120.0 - _format_margin,
+                 d.sheet.height_mm - _format_margin),
+))

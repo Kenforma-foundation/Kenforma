@@ -1,0 +1,1002 @@
+# SPDX-License-Identifier: Apache-2.0
+# Kenforma example P&ID: demo utility and transfer skid. Generic, made-up data.
+tags:
+- tag: BL-1101
+  type: off_sheet
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Battery-limit connection (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - outlet
+  description: Raw water from the site supply (battery limit).
+  sheet: '1'
+- tag: V-1101
+  type: isolation_valve
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed tank inlet isolation.
+  sheet: '1'
+- tag: TK-1101
+  type: tank
+  service: raw water
+  size: 500 gal (1 890 L) (ENGINEERING ESTIMATE)
+  rating: ATM (ASSUMED)
+  model: Generic tank (TBD)
+  status: PROPOSED
+  citation: ENGINEERING ESTIMATE
+  ports:
+  - inlet
+  - outlet
+  - drain
+  - lt_tap
+  - ls_tap
+  description: Feed tank.
+  sheet: '1'
+- tag: LT-1101
+  type: transmitter
+  service: raw water
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Feed tank level transmitter.
+  sheet: '1'
+- tag: LSL-1101
+  type: switch
+  service: raw water
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic switch (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Feed tank low-level switch.
+  sheet: '1'
+- tag: V-1102
+  type: isolation_valve
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed tank outlet isolation.
+  sheet: '1'
+- tag: V-1103
+  type: isolation_valve
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump A suction isolation.
+  sheet: '1'
+- tag: P-1101
+  type: pump
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pump (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump A.
+  sheet: '1'
+- tag: CK-1101
+  type: check_valve
+  service: raw water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic check valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump A discharge check.
+  sheet: '1'
+- tag: V-1104
+  type: isolation_valve
+  service: raw water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump A discharge isolation.
+  sheet: '1'
+- tag: V-1105
+  type: isolation_valve
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump B suction isolation.
+  sheet: '1'
+- tag: P-1102
+  type: pump
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pump (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump B (standby).
+  sheet: '1'
+- tag: CK-1102
+  type: check_valve
+  service: raw water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic check valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump B discharge check.
+  sheet: '1'
+- tag: V-1106
+  type: isolation_valve
+  service: raw water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed pump B discharge isolation.
+  sheet: '1'
+- tag: PI-1101
+  type: pressure_indicator
+  service: raw water
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pressure indicator (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Feed pump discharge header pressure.
+  sheet: '1'
+- tag: PSV-1101
+  type: relief
+  service: raw water
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 75 psi (517 kPa) (TBD)
+  model: Generic relief (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Discharge header relief to vent.
+  sheet: '1'
+- tag: VENT-1101
+  type: vent
+  service: atmosphere
+  size: 1 in (25 mm) (ASSUMED)
+  rating: ATM (ASSUMED)
+  model: Generic vent (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Relief discharge to atmosphere.
+  sheet: '1'
+- tag: V-1107
+  type: isolation_valve
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Filter A inlet isolation.
+  sheet: '1'
+- tag: F-1101
+  type: filter
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic filter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Cartridge filter A.
+  sheet: '1'
+- tag: V-1108
+  type: isolation_valve
+  service: filtered water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Filter A outlet isolation.
+  sheet: '1'
+- tag: V-1109
+  type: isolation_valve
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Filter B inlet isolation.
+  sheet: '1'
+- tag: F-1102
+  type: filter
+  service: raw water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic filter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Cartridge filter B.
+  sheet: '1'
+- tag: V-1110
+  type: isolation_valve
+  service: filtered water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Filter B outlet isolation.
+  sheet: '1'
+- tag: PDT-1101
+  type: differential_pressure_transmitter
+  service: filtered water
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic differential pressure transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - hi
+  - lo
+  description: Filter A differential pressure.
+  sheet: '1'
+- tag: FE-1101
+  type: flow_element
+  service: filtered water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic flow element (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  - signal
+  description: Filtered water flow element.
+  sheet: auto
+- tag: FT-1101
+  type: flow_transmitter
+  service: filtered water
+  size: signal (TBD)
+  rating: signal (TBD)
+  model: Generic flow transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Filtered water flow transmitter.
+  sheet: auto
+- tag: V-1111
+  type: isolation_valve
+  service: drain
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Feed tank drain.
+  sheet: '1'
+- tag: BL-1102
+  type: off_sheet
+  service: drain
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Battery-limit connection (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Drain to the site drain (battery limit).
+  sheet: '1'
+- tag: XV-2101
+  type: actuated_valve
+  service: filtered water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic actuated valve (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  - air
+  description: Mix tank inlet on/off valve (air to open, fail closed).
+  sheet: auto
+- tag: TK-2101
+  type: tank
+  service: product
+  size: 300 gal (1 136 L) (ENGINEERING ESTIMATE)
+  rating: 15 psi (103 kPa) (ASSUMED)
+  model: Generic tank (TBD)
+  status: PROPOSED
+  citation: ENGINEERING ESTIMATE
+  ports:
+  - inlet
+  - outlet
+  - drain
+  - relief
+  - lt_tap
+  - ls_tap
+  - lg_tap
+  - tt_tap
+  description: Mix tank.
+  sheet: '2'
+- tag: LG-2101
+  type: indicator
+  service: product
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic indicator (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Mix tank level gauge.
+  sheet: '2'
+- tag: LT-2101
+  type: transmitter
+  service: product
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Mix tank level transmitter.
+  sheet: '2'
+- tag: LSH-2101
+  type: switch
+  service: product
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic switch (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Mix tank high-level switch.
+  sheet: '2'
+- tag: TT-2101
+  type: temperature_transmitter
+  service: product
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic temperature transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Mix tank temperature.
+  sheet: '2'
+- tag: PSV-2101
+  type: relief
+  service: product
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 15 psi (103 kPa) (TBD)
+  model: Generic relief (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Mix tank relief to vent.
+  sheet: '2'
+- tag: VENT-2101
+  type: vent
+  service: atmosphere
+  size: 1 in (25 mm) (ASSUMED)
+  rating: ATM (ASSUMED)
+  model: Generic vent (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Mix tank relief discharge to atmosphere.
+  sheet: '2'
+- tag: V-2101
+  type: isolation_valve
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Mix tank bottom outlet.
+  sheet: '2'
+- tag: V-2102
+  type: isolation_valve
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Transfer pump suction isolation.
+  sheet: '2'
+- tag: P-2101
+  type: pump
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pump (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Transfer pump.
+  sheet: '2'
+- tag: CK-2101
+  type: check_valve
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic check valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Transfer pump discharge check.
+  sheet: '2'
+- tag: V-2103
+  type: isolation_valve
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Transfer pump discharge isolation.
+  sheet: '2'
+- tag: PI-2101
+  type: pressure_indicator
+  service: product
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pressure indicator (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Transfer pump discharge pressure.
+  sheet: '2'
+- tag: FE-2101
+  type: flow_element
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic flow element (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  - signal
+  description: Transfer flow element.
+  sheet: '2'
+- tag: FT-2101
+  type: flow_transmitter
+  service: product
+  size: signal (TBD)
+  rating: signal (TBD)
+  model: Generic flow transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - signal
+  description: Transfer flow transmitter.
+  sheet: '2'
+- tag: FIC-2101
+  type: instrument
+  service: product
+  size: signal (TBD)
+  rating: signal (TBD)
+  model: Generic instrument (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - signal
+  description: Transfer flow controller.
+  sheet: '2'
+- tag: FCV-2101
+  type: control_valve
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic control valve (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  - signal
+  description: Transfer flow control valve (electro-pneumatic positioner).
+  sheet: '2'
+- tag: HX-2101
+  type: heat_exchanger
+  service: product
+  size: 1-1/2 in (40 mm) / 30 000 Btu/h (8.8 kW) (ENGINEERING ESTIMATE)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic heat exchanger (TBD)
+  status: PROPOSED
+  citation: ENGINEERING ESTIMATE
+  ports:
+  - tube_in
+  - tube_out
+  - shell_in
+  - shell_out
+  - tt_tap
+  description: Product cooler (product in tubes, cooling water in shell).
+  sheet: '2'
+- tag: TT-2102
+  type: temperature_transmitter
+  service: product
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic temperature transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Product cooler outlet temperature.
+  sheet: '2'
+- tag: V-2104
+  type: isolation_valve
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Product outlet isolation.
+  sheet: '2'
+- tag: BL-2101
+  type: off_sheet
+  service: product
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Battery-limit connection (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Product to storage (battery limit).
+  sheet: '2'
+- tag: V-2105
+  type: isolation_valve
+  service: drain
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Mix tank drain.
+  sheet: '2'
+- tag: BL-2102
+  type: off_sheet
+  service: drain
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Battery-limit connection (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Drain to the site drain (battery limit).
+  sheet: '2'
+- tag: BL-3101
+  type: off_sheet
+  service: cooling water makeup
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Battery-limit connection (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - outlet
+  description: Cooling-water makeup from the site supply (battery limit).
+  sheet: '3'
+- tag: TK-3101
+  type: tank
+  service: cooling water
+  size: 80 gal (303 L) (ENGINEERING ESTIMATE)
+  rating: ATM (ASSUMED)
+  model: Generic tank (TBD)
+  status: PROPOSED
+  citation: ENGINEERING ESTIMATE
+  ports:
+  - makeup
+  - outlet
+  - return
+  description: Cooling-water surge tank.
+  sheet: '3'
+- tag: V-3102
+  type: isolation_valve
+  service: cooling water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water pump suction isolation.
+  sheet: '3'
+- tag: P-3101
+  type: pump
+  service: cooling water
+  size: 2 in (50 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pump (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water pump.
+  sheet: '3'
+- tag: CK-3101
+  type: check_valve
+  service: cooling water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic check valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water pump discharge check.
+  sheet: '3'
+- tag: V-3103
+  type: isolation_valve
+  service: cooling water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water pump discharge isolation.
+  sheet: '3'
+- tag: PSV-3101
+  type: relief
+  service: cooling water
+  size: 3/4 in (20 mm) (ASSUMED)
+  rating: 60 psi (414 kPa) (TBD)
+  model: Generic relief (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water pump discharge relief to vent.
+  sheet: '3'
+- tag: VENT-3101
+  type: vent
+  service: atmosphere
+  size: 3/4 in (20 mm) (ASSUMED)
+  rating: ATM (ASSUMED)
+  model: Generic vent (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Cooling-water relief discharge to atmosphere.
+  sheet: '3'
+- tag: HX-3101
+  type: heat_exchanger
+  service: cooling water
+  size: 1-1/2 in (40 mm) / 40 000 Btu/h (11.7 kW) (ENGINEERING ESTIMATE)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic heat exchanger (TBD)
+  status: PROPOSED
+  citation: ENGINEERING ESTIMATE
+  ports:
+  - inlet
+  - outlet
+  - tt_tap
+  description: Air-cooled cooling-water cooler.
+  sheet: '3'
+- tag: TT-3101
+  type: temperature_transmitter
+  service: cooling water
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic temperature transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - signal
+  description: Cooling-water supply temperature.
+  sheet: '3'
+- tag: TSHH-3101
+  type: temperature_switch
+  service: cooling water
+  size: signal (TBD)
+  rating: signal (TBD)
+  model: Generic temperature switch (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Cooling-water supply high-high temperature.
+  sheet: '3'
+- tag: FI-3101
+  type: flow_indicator
+  service: cooling water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic flow indicator (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water supply flow indicator (in-line).
+  sheet: '3'
+- tag: V-3104
+  type: isolation_valve
+  service: cooling water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water supply header isolation.
+  sheet: auto
+- tag: V-3105
+  type: isolation_valve
+  service: cooling water
+  size: 1-1/2 in (40 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Cooling-water return header isolation.
+  sheet: auto
+- tag: ATM-3101
+  type: atmosphere
+  service: air
+  size: 1 in (25 mm) (ASSUMED)
+  rating: ATM (ASSUMED)
+  model: Atmospheric intake (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - outlet
+  description: Compressor air intake from atmosphere.
+  sheet: '3'
+- tag: C-3101
+  type: compressor
+  service: instrument air
+  size: 1 in (25 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic compressor (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Instrument-air compressor.
+  sheet: '3'
+- tag: TK-3102
+  type: vessel
+  service: instrument air
+  size: 60 gal (227 L) (ENGINEERING ESTIMATE)
+  rating: 150 psi (1 034 kPa) (ASSUMED)
+  model: Generic vessel (TBD)
+  status: PROPOSED
+  citation: ENGINEERING ESTIMATE
+  ports:
+  - inlet
+  - outlet
+  - drain
+  - relief
+  - pt_tap
+  - ps_tap
+  description: Instrument-air receiver.
+  sheet: '3'
+- tag: PT-3101
+  type: pressure_transmitter
+  service: instrument air
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pressure transmitter (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Air receiver pressure transmitter.
+  sheet: '3'
+- tag: PSL-3101
+  type: switch
+  service: instrument air
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic switch (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  description: Air receiver low-pressure switch.
+  sheet: '3'
+- tag: PSV-3102
+  type: relief
+  service: instrument air
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 psi (1 034 kPa) (TBD)
+  model: Generic relief (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Air receiver relief to vent.
+  sheet: '3'
+- tag: VENT-3102
+  type: vent
+  service: atmosphere
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: ATM (ASSUMED)
+  model: Generic vent (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Air receiver relief discharge to atmosphere.
+  sheet: '3'
+- tag: V-3106
+  type: isolation_valve
+  service: drain
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Air receiver drain.
+  sheet: '3'
+- tag: BL-3102
+  type: off_sheet
+  service: drain
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Battery-limit connection (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  description: Drain to the site drain (battery limit).
+  sheet: '3'
+- tag: PCV-3101
+  type: pressure_regulator
+  service: instrument air
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic pressure regulator (TBD)
+  status: PROPOSED
+  citation: TBD
+  ports:
+  - inlet
+  - outlet
+  description: Instrument-air header pressure regulator.
+  sheet: '3'
+- tag: V-3107
+  type: isolation_valve
+  service: instrument air
+  size: 1/2 in (15 mm) (ASSUMED)
+  rating: 150 lb (PN20) (ASSUMED)
+  model: Generic isolation valve (TBD)
+  status: PROPOSED
+  citation: ASSUMED
+  ports:
+  - inlet
+  - outlet
+  description: Instrument-air header isolation.
+  sheet: auto
