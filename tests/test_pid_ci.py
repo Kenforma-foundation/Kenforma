@@ -32,8 +32,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOW = REPO_ROOT / '.github' / 'workflows' / 'pid.yml'
 FETCH_CALL = 'bash ci/fetch_python.sh'
 BOOTSTRAP_ENV = '${{ steps.python.outputs.python-path }}'
-GUARD = ("github.event_name != 'pull_request' || "
-         "github.event.pull_request.draft == false")
+GUARD = ("(github.event_name != 'pull_request' || "
+         "github.event.pull_request.draft == false) && "
+         "(github.event_name != 'pull_request' || "
+         "github.event.pull_request.head.repo.full_name == github.repository)")
 PID_PATHS = (
     'kenforma/pid/**',
     'tests/test_pid_*.py',
