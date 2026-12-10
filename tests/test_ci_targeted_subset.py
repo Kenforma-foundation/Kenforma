@@ -181,10 +181,12 @@ def assert_ci_workflow(doc: dict) -> None:
     assert secrets['steps'][0]['uses'] == 'actions/checkout@v5'
     assert targeted['runs-on'] == ['self-hosted', 'linux', 'cpu']
     assert targeted['timeout-minutes'] == 8
-    # The draft guard, and nothing else (tests/test_ci_triggers.py).
+    # Draft + same-repo fork guard (tests/test_ci_triggers.py).
     assert targeted.get('if') == (
-        "github.event_name != 'pull_request' || "
-        "github.event.pull_request.draft == false")
+        "(github.event_name != 'pull_request' || "
+        "github.event.pull_request.draft == false) && "
+        "(github.event_name != 'pull_request' || "
+        "github.event.pull_request.head.repo.full_name == github.repository)")
     assert 'continue-on-error' not in targeted
     assert targeted['steps'][0]['uses'] == 'actions/checkout@v5'
     for step in targeted['steps']:
