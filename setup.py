@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name         = 'kenforma',
-    version      = '0.2.0',
+    version      = '0.3.0',
     description  = 'GPU-native, text-driven parametric CAD',
     author       = 'Andrew Duggleby',
     author_email = 'hello@kenforma.org',
