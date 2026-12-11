@@ -70,36 +70,15 @@ def export_solids_streaming_step(
     out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.perf_counter()
 
-    if len(solids) >= 2:
-        from kenforma.export.parallel_step_writer import export_occ_solids_parallel_step
+    from kenforma.export.parallel_step_writer import export_occ_solids_parallel_step
 
-        res = export_occ_solids_parallel_step(list(solids), out, max_workers=max_workers)
-        raw = out.read_bytes()
-        dt = (time.perf_counter() - t0) * 1000.0
-        return StreamingStepExportResult(
-            path=out,
-            solid_count=len(solids),
-            entity_count=res.total_entities,
-            file_size_bytes=len(raw),
-            elapsed_ms=dt,
-            sha256_hex=hashlib.sha256(raw).hexdigest(),
-        )
-
-    from OCC.Core.IFSelect import IFSelect_RetDone
-    from OCC.Core.STEPControl import STEPControl_AsIs, STEPControl_Writer
-
-    writer = STEPControl_Writer()
-    writer.Transfer(solids[0], STEPControl_AsIs)
-    status = writer.Write(str(out))
-    if status != IFSelect_RetDone:
-        raise RuntimeError(f'STEPControl_Writer.Write returned status {status}')
+    res = export_occ_solids_parallel_step(list(solids), out, max_workers=max_workers)
     raw = out.read_bytes()
-    entity_count = sum(1 for ln in raw.splitlines() if ln.startswith(b'#'))
     dt = (time.perf_counter() - t0) * 1000.0
     return StreamingStepExportResult(
         path=out,
-        solid_count=1,
-        entity_count=entity_count,
+        solid_count=len(solids),
+        entity_count=res.total_entities,
         file_size_bytes=len(raw),
         elapsed_ms=dt,
         sha256_hex=hashlib.sha256(raw).hexdigest(),

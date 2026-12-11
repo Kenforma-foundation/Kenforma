@@ -4666,3 +4666,18 @@ class FeatureEvaluator(
     _LOFT_EMPTY_VOLUME_FRAC = 1e-6
     _STATION_AREA_FLOOR_MM2 = 1e-6
 
+    def _warn_if_cut_removed_nothing(self, node, before, after) -> None:
+        """Warn when a cut took no material off the accumulator."""
+        volume_before = self._solid_volume(before)
+        volume_after = self._solid_volume(after)
+        if volume_before <= 0.0:
+            return
+        if volume_before - volume_after > _CUT_VOLUME_EPS_MM3:
+            return
+        self._warnings.append(
+            f"Feature {node.name!r} (kind={node.kind}) removed no material: "
+            f"the solid's volume is unchanged at {volume_after:.3f} mm3. Its "
+            "cut tool does not reach the body — check the sketch plane, the "
+            "cut direction and the depth."
+        )
+

@@ -114,34 +114,6 @@ class EvalBoolNativeMixin:
             "exporting an uncut part."
         )
 
-    def _warn_if_cut_removed_nothing(self, node, before, after) -> None:
-        """Warn when a cut took no material off the accumulator.
-
-        A cut tool authored so it never reaches the material leaves the
-        solid's volume unchanged, and the boolean still imprints the
-        tool's footprint on whatever face it grazes — so the part looks
-        subtly wrong rather than obviously wrong, and the named faces the
-        cut declares have nothing to bind to. spur_gear's tooth gaps are
-        the shipped example: sketched on the XY plane and cut along -Z
-        while the blank extrudes +Z, so every one of the 24 tools sits
-        entirely below the gear.
-
-        Silence here is what let that ship. The check costs one volume
-        computation per cut and is worth it.
-        """
-        volume_before = self._solid_volume(before)
-        volume_after = self._solid_volume(after)
-        if volume_before <= 0.0:
-            return
-        if volume_before - volume_after > _CUT_VOLUME_EPS_MM3:
-            return
-        self._warnings.append(
-            f"Feature {node.name!r} (kind={node.kind}) removed no material: "
-            f"the solid's volume is unchanged at {volume_after:.3f} mm3. Its "
-            "cut tool does not reach the body — check the sketch plane, the "
-            "cut direction and the depth."
-        )
-
     def _resolve_sketch(self, params):
         """Look up the Sketch + ReferencePlane referenced by a feature."""
         ref = params.get('sketch')
