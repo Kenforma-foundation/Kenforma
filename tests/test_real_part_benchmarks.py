@@ -64,6 +64,7 @@ def test_performance_benchmarks_doc_has_real_measured_tables() -> None:
 @pytest.mark.occ
 def test_real_part_benchmarks_occ_tier() -> None:
     """Verify live OCC B-Rep build + cache + parallel HLR drawing benchmarks execute cleanly."""
+    pytest.importorskip("OCC.Core.BRepPrimAPI", reason="pythonocc-core required")
     mod = _load_bench_module()
     rows = mod.bench_occ_build_and_drawing()
     assert len(rows) >= 5
