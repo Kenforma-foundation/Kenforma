@@ -152,16 +152,14 @@ def test_distinct_parts_have_different_geometry_hashes(tmp_path):
 
 
 def test_explicit_and_loop_agree_on_poses_and_mate_kinds(tmp_path):
+    import numpy as np
     from kenforma.runner import KenformaRunner
 
     def poses(path):
         result = KenformaRunner().run(str(path))
         assert result.success, getattr(result, 'errors', None)
         assembly = result.assembly
-        found = []
-        for inst in assembly.instances:
-            flat = tuple(round(float(v), 9) for v in inst.transform.reshape(-1))
-            found.append((inst.name, flat))
+        found = [(inst.name, np.asarray(inst.transform, dtype=float)) for inst in assembly.instances]
         kinds = tuple(sorted(
             mate.kind.name for mate in assembly.mates))
         return found, kinds, assembly.n_instances, assembly.n_mates
@@ -170,7 +168,12 @@ def test_explicit_and_loop_agree_on_poses_and_mate_kinds(tmp_path):
         manifest = gen.generate(family, 8, tmp_path, seed=1, mates_per_instance=2)
         explicit = poses(manifest['forms']['explicit']['path'])
         loop = poses(manifest['forms']['loop']['path'])
-        assert explicit == loop
+        assert [name for name, _ in explicit[0]] == [name for name, _ in loop[0]]
+        for (ename, emat), (_, lmat) in zip(explicit[0], loop[0]):
+            assert np.allclose(emat, lmat, rtol=0.0, atol=1e-8), (
+                f'{family} {ename}: max diff {float(np.max(np.abs(emat - lmat))):.3e}'
+            )
+        assert explicit[1:] == loop[1:]
         assert explicit[2] == 8
 
 

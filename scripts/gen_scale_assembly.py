@@ -300,7 +300,7 @@ def layout_distinct(n: int, n_parts: int, seed: int,
 
 
 def _mm(metres: float) -> str:
-    return f'{(metres * 1000.0):.6f} * mm'
+    return f'{(metres * 1000.0)!r} * mm'
 
 
 def _header(family: str, form: str, n: int, seed: int,
