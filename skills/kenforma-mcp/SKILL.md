@@ -1,11 +1,11 @@
 ---
 name: kenforma-mcp
-description: Connect to and drive Kenforma's 170-tool stdio JSON-RPC 2.0 MCP server (kenforma mcp), inspect Part.to_semantic_graph(), run deterministic multi-turn agentic CAD loops (live_cad_loop, cad_session_replay), and call sandboxed engineering, manufacturing, B-Rep, and export tools. Use whenever an AI agent needs to invoke Kenforma programmatically over MCP, query faces/DOF/B-Rep invariants, run engineering sizing calculators, or orchestrate automated CAD verification workflows.
+description: Connect to and drive Kenforma's 206-tool stdio JSON-RPC 2.0 MCP server (kenforma mcp), run headless CLI subcommands (kenforma export, analyze, diff), inspect Part.to_semantic_graph(), run deterministic multi-turn agentic CAD loops (live_cad_loop, cad_session_replay), and call sandboxed engineering, manufacturing, B-Rep, and export tools. Use whenever an AI agent needs to invoke Kenforma programmatically over MCP, query faces/DOF/B-Rep invariants, run engineering sizing calculators, or orchestrate automated CAD verification workflows.
 ---
 
-# Driving Kenforma via MCP (`kenforma mcp`, 170 Tools)
+# Driving Kenforma via MCP (`kenforma mcp`, 206 Tools)
 
-Kenforma ships a zero-external-dependency **stdio JSON-RPC 2.0 MCP server** (`kenforma mcp`) exposing **170 deterministic tools** across CAD verification, B-Rep/PMI export, structural/thermal/fluid physics, CAM/sheet metal/routing, PLM/LCA/ERP, GPU/solver primitives, and agentic verification harnesses.
+Kenforma ships a zero-external-dependency **stdio JSON-RPC 2.0 MCP server** (`kenforma mcp`) exposing **206 deterministic tools** across CAD verification, B-Rep/PMI export, structural/thermal/fluid physics, CAM/sheet metal/routing, PLM/LCA/ERP, GPU/solver primitives, and agentic verification harnesses.
 
 ## Starting the MCP Server & Security Boundaries
 
@@ -33,7 +33,7 @@ Send newline-delimited JSON-RPC 2.0 requests on `stdin`; read responses on `stdo
 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "cad-agent", "version": "1.0"}}}
 ```
 
-### 2. Discover All 170 Tools (`tools/list`)
+### 2. Discover All 206 Tools (`tools/list`)
 
 ```json
 {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
@@ -56,7 +56,7 @@ import json
 from pathlib import Path
 from kenforma.mcp.server import KenformaMCPServer, TOOL_NAMES
 
-assert len(TOOL_NAMES) == 170
+assert len(TOOL_NAMES) == 206
 server = KenformaMCPServer(Path('.'), allow_occ=False)
 resp = server.handle_request({
     'jsonrpc': '2.0',
@@ -81,9 +81,9 @@ part = Part(name='plate', units=UnitSystem('mm', 'degree'))
 graph = part.to_semantic_graph()
 ```
 
-## Grouped Catalog of All 170 MCP Tools (v1–v28)
+## Grouped Catalog of All 206 MCP Tools (v1–v34)
 
-Call `tools/list` for full JSON Schema input definitions. The 170 tools span seven domains:
+Call `tools/list` for full JSON Schema input definitions. The 206 tools span seven domains (including v29–v34 additions for SubD-to-NURBS, implicit TPMS hybrids, forming die tools, gear-train synthesis, harness EMC shielding, datum-scheme validation, glTF PBR / 3MF / USD / DXF-CAM export, NURBS G2 patch networks, direct sync edits, progressive strips, four-bar linkages, pipe spool isometrics, BOM balloon sync, mesh repair, PLMXML, and family tables):
 
 | Domain | Representative MCP Tool Names |
 |---|---|
@@ -123,6 +123,18 @@ state = replay_session(events)
 det = verify_replay_determinism(events, n_shuffles=5)
 assert det.deterministic
 ```
+
+## Headless CLI Subcommands & Live Wired Hot-Paths
+
+In addition to `kenforma mcp`, agents can invoke one-shot CLI commands directly:
+
+```bash
+kenforma export <file.kenforma> --format {step,glb,3mf,usda,dxf,parasolid} --out <path>
+kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate} [--json]
+kenforma diff <rev_a.kenforma> <rev_b.kenforma> [--json]
+```
+
+Or call the 9 first-class `Part.*` convenience methods in Python (`part.export_glb()`, `part.export_3mf()`, `part.export_usda()`, `part.export_parasolid()`, `part.analyze_dfm()`, `part.release_gate()`, `part.unfold_fold()`, `part.combine_bodies()`, `part.extract_cavity()`). All core hot paths are live-wired under the hood: evaluator boolean healing + persistent B-Rep disk cache + incremental tessellation cache, parallel HLR + visibility cache + TNP v2 drawing binding, sparse LM + cluster memo cache + typed AIDL IR bridge, sparse SE(3) mate solver + spatial-hash clash broadphase, and Hi-Z/MDI culling + incremental BVH refit (`-8,007 LOC` monolith burn-down across `evaluator.py`, `part/__init__.py`, `occ_attrs.py`, and `aidl.py`).
 
 ## When to Call `kenforma mcp` vs Write `.kenforma` Directly
 
