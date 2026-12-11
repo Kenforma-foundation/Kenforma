@@ -873,10 +873,19 @@ def _step_output_cache_key(part, config: StepExportConfig) -> Optional[str]:
             return None
 
         geom_hash = part_geometry_hash(part)
-        reg = getattr(part, '_registry', None)
+        face_reg = getattr(part, '_face_registry', None)
+        named_faces = (
+            face_reg.all_faces()
+            if (face_reg is not None and hasattr(face_reg, 'all_faces'))
+            else ()
+        )
         colors = sorted(
-            (str(k), str(v))
-            for k, v in (getattr(reg, '_face_colors', None) or {}).items()
+            (
+                str(getattr(nf, 'identifier', '')),
+                str(getattr(nf, 'display_name', '')),
+                repr(_pmi_mod._named_face_rgb(nf)),
+            )
+            for nf in named_faces
         )
         return compute_cache_key(
             'step_output_v1',
