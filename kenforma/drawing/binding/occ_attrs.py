@@ -334,6 +334,20 @@ _OCC_FACE_ATTRS_CACHE: dict = {}
 _OCC_FACE_ATTRS_CACHE_MAX = 20000
 
 
+def _occ_face_attrs_cache_key(occ_face, surf, loc):
+    try:
+        from kenforma.geometry.located import location_fingerprint
+
+        return (
+            int(occ_face.TShape().this),
+            location_fingerprint(loc),
+            int(occ_face.Orientation()),
+            int(surf.this),
+        )
+    except Exception:
+        return None
+
+
 def _occ_face_attrs_cached(occ_face) -> dict:
     """``occ_face_attrs`` with a shape-identity memo.
 
@@ -4009,7 +4023,6 @@ def clip_drawing_view_segments(
 # Wave 6A extracted helper modules (_occ_r3_*)
 from kenforma.drawing.binding._occ_r3_1 import (  # noqa: E402, F401
     _surface_and_location,
-    _occ_face_attrs_cache_key,
     _revolved_ellipse_attrs,
     _revolved_hyperbola_attrs,
     _revolved_parabola_attrs,

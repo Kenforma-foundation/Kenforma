@@ -44,20 +44,6 @@ def _surface_and_location(occ_face):
     return surf, loc
 
 
-def _occ_face_attrs_cache_key(occ_face, surf, loc):
-    try:
-        from kenforma.geometry.located import location_fingerprint
-
-        return (
-            int(occ_face.TShape().this),
-            location_fingerprint(loc),
-            int(occ_face.Orientation()),
-            int(surf.this),
-        )
-    except Exception:
-        return None
-
-
 def _revolved_ellipse_attrs(surf, basis, bbox):
     """``revolved_ellipse`` / ``ellipsoid`` from a revolution adaptor.
 
