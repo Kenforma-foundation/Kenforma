@@ -45,7 +45,7 @@ import traceback
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from kenforma.color import ColorRegistry, Palette
 from kenforma.part import Part, Material

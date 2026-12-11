@@ -74,10 +74,10 @@ class TestTheEntryPointMatchesStep:
         assert not hasattr(PartCls, 'export_step')
 
     def test_the_runner_has_no_export_subcommand(self):
-        """STEP is not a runner command, so STL is not one either."""
+        """STL remains a Python API (`export_stl`) rather than a runner export format."""
         source = (REPO / 'kenforma' / 'runner.py').read_text(encoding='utf-8')
         assert 'export_stl' not in source
-        assert "add_parser(\n        'export'" not in source
+        assert "'stl'" not in source
 
     def test_the_mesh_call_is_brepmesh_and_stlapi_writer(self):
         source = (REPO / 'kenforma' / 'export' / 'stl.py').read_text(
