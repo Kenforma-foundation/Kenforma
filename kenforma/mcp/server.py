@@ -1568,6 +1568,8 @@ class KenformaMCPServer:
 
 def add_mcp_subparser(subparsers: argparse._SubParsersAction) -> None:
     """Register ``kenforma mcp`` on the main CLI parser."""
+    from kenforma.mcp.tool_catalog import CATEGORY_ORDER
+
     p = subparsers.add_parser(
         'mcp',
         help='Run the headless stdio JSON-RPC 2.0 MCP server for external AI agents',
@@ -1582,10 +1584,36 @@ def add_mcp_subparser(subparsers: argparse._SubParsersAction) -> None:
         action='store_true',
         help='Enable OpenCASCADE-backed tools (verify_brep, clash_clearance, export)',
     )
+    p.add_argument(
+        '--list-tools',
+        action='store_true',
+        help='Print the categorized catalog of all registered MCP tools and exit',
+    )
+    p.add_argument(
+        '--category',
+        choices=CATEGORY_ORDER,
+        default=None,
+        help='Filter --list-tools output to a single tool category',
+    )
+    p.add_argument(
+        '--json',
+        action='store_true',
+        help='Format --list-tools output as JSON',
+    )
 
 
 def run_mcp_subcommand(args: argparse.Namespace) -> int:
-    """Execute ``kenforma mcp``."""
+    """Execute ``kenforma mcp`` (or ``--list-tools``)."""
+    if getattr(args, 'list_tools', False):
+        from kenforma.mcp.tool_catalog import format_tool_catalog
+
+        print(
+            format_tool_catalog(
+                category=getattr(args, 'category', None),
+                as_json=bool(getattr(args, 'json', False)),
+            )
+        )
+        return 0
     server = KenformaMCPServer(
         workspace=args.workspace,
         allow_occ=bool(getattr(args, 'allow_occ', False)),
