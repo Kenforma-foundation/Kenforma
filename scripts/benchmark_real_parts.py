@@ -45,49 +45,6 @@ def _occ_version() -> str:
         return "unavailable"
 
 
-def bench_gpu_first_paint_pipeline(n_instances: int = 4096) -> list[BenchmarkRow]:
-    """Benchmark wired GPU Hi-Z/MDI culler, incremental BVH refit, and 16-bit quantizer."""
-    from kenforma.gpu.first_paint_lod import FirstPaintGpuPipeline, first_paint_leaf_pack
-
-    t0 = time.perf_counter()
-    pack = first_paint_leaf_pack(n_instances, pitch=0.35, half=0.05)
-    pipe = FirstPaintGpuPipeline.from_leaf_pack(pack, leaf_size=8)
-    build_ms = (time.perf_counter() - t0) * 1000.0
-
-    rng = np.random.default_rng(153)
-    pos = rng.uniform(-50.0, 50.0, size=(2000, 3)).astype(np.float32)
-    norms = rng.normal(size=(2000, 3)).astype(np.float32)
-    norms /= np.maximum(np.linalg.norm(norms, axis=1, keepdims=True), 1e-6)
-    idx = np.arange(1998, dtype=np.uint32)
-
-    t1 = time.perf_counter()
-    qmesh = pipe.register_mesh(0, pos, norms, idx, quantize=True, normal_bits=16)
-    quant_ms = (time.perf_counter() - t1) * 1000.0
-
-    moved = np.arange(0, min(32, n_instances), dtype=np.int32)
-    new_min = pipe.aabb_min[moved] + np.array([0.04, 0.0, 0.0], dtype=np.float32)
-    new_max = pipe.aabb_max[moved] + np.array([0.04, 0.0, 0.0], dtype=np.float32)
-    t2 = time.perf_counter()
-    refit = pipe.refit_moved_instances(moved, new_min, new_max)
-    refit_ms = (time.perf_counter() - t2) * 1000.0
-
-    vp = np.eye(4, dtype=np.float32)
-    vp[0, 0] = 0.05
-    vp[1, 1] = 0.05
-    vp[2, 2] = 0.05
-    depth_buf = np.full((64, 64), 0.55, dtype=np.float32)
-    t3 = time.perf_counter()
-    cull = pipe.cull_frame(vp, depth_buffer=depth_buf)
-    cull_ms = (time.perf_counter() - t3) * 1000.0
-
-    return [
-        BenchmarkRow("GPU Pipeline", f"IncrementalBvh build ({n_instances:,} inst)", build_ms, detail=f"{pipe.telemetry().bvh_node_count} nodes"),
-        BenchmarkRow("GPU Pipeline", "16-bit mesh quantization (2,000 verts)", quant_ms, detail=f"{qmesh.vertex_compression_ratio:.2f}x vert ratio"),
-        BenchmarkRow("GPU Pipeline", "IncrementalBvh refit (32 moved)", refit_ms, detail=f"{refit.leaves_updated} leaves updated"),
-        BenchmarkRow("GPU Pipeline", f"Hi-Z + MDI cull ({n_instances:,} inst)", cull_ms, detail=f"{cull.hiz_survivors}/{cull.total_instances} vis, {cull.mdi_draw_count} MDI"),
-    ]
-
-
 def bench_solver_and_assembly() -> list[BenchmarkRow]:
     """Benchmark wired solver cluster_memo_cache + assembly sparse_se3 & spatial_hash."""
     from kenforma.assembly.spatial_hash_broadphase import spatial_hash_broadphase
@@ -285,9 +242,17 @@ def bench_occ_build_and_drawing() -> list[BenchmarkRow]:
             warm_ms = (time.perf_counter() - t1) * 1000.0
 
             step_path = root / f"{Path(rel).stem}.step"
+            step_warm_path = root / f"{Path(rel).stem}_warm.step"
+            from kenforma.export.step import clear_step_output_cache
+
+            clear_step_output_cache()
             t2 = time.perf_counter()
             step_res = export_step(part, str(step_path))
-            step_ms = (time.perf_counter() - t2) * 1000.0
+            step_cold_ms = (time.perf_counter() - t2) * 1000.0
+
+            t2w = time.perf_counter()
+            step_warm_res = export_step(part, str(step_warm_path))
+            step_warm_ms = (time.perf_counter() - t2w) * 1000.0
             size_kb = step_path.stat().st_size / 1024.0 if step_path.exists() else 0.0
 
             rows.append(
@@ -297,9 +262,20 @@ def bench_occ_build_and_drawing() -> list[BenchmarkRow]:
                     cold_ms,
                     warm_ms,
                     cold_ms / max(warm_ms, 1e-4),
-                    f"STEP {step_ms:.1f} ms ({size_kb:.1f} KB, ok={step_res.success})",
+                    f"STEP {step_cold_ms:.1f} ms -> {step_warm_ms:.2f} ms ({size_kb:.1f} KB, ok={step_res.success and step_warm_res.success})",
                 )
             )
+            if Path(rel).name == "castle_dice_tower.kenforma":
+                rows.append(
+                    BenchmarkRow(
+                        "OCC STEP Cache",
+                        "castle_dice_tower.kenforma (STEP export)",
+                        step_cold_ms,
+                        step_warm_ms,
+                        step_cold_ms / max(step_warm_ms, 1e-4),
+                        f"{size_kb:.1f} KB STEP, ok={step_res.success and step_warm_res.success}",
+                    )
+                )
 
         # Real multi-view drawing parallel HLR + HLR visibility cache (cold vs warm)
         kendraw = REPO_ROOT / "drawings/bracket.kendraw"
@@ -330,23 +306,40 @@ def bench_occ_build_and_drawing() -> list[BenchmarkRow]:
     return rows
 
 
-def run_all_benchmarks(*, include_occ: bool = True) -> dict[str, Any]:
+def _load_scale_helpers() -> Any:
+    import importlib.util
+
+    p = Path(__file__).resolve().parent / "_bench_scale_gpu.py"
+    spec = importlib.util.spec_from_file_location("_bench_scale_gpu", p)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["_bench_scale_gpu"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run_all_benchmarks(*, include_occ: bool = True, include_scale: bool = True) -> dict[str, Any]:
     """Execute all real-part benchmarks and return structured metadata + rows."""
-    rows: list[BenchmarkRow] = []
+    scale_mod = _load_scale_helpers()
+    rows: list[dict[str, Any]] = []
     if include_occ:
-        rows.extend(bench_occ_build_and_drawing())
-    rows.extend(bench_cli_subcommands(include_occ=include_occ))
-    rows.extend(bench_part_convenience_api())
-    rows.extend(bench_gpu_first_paint_pipeline())
-    rows.extend(bench_solver_and_assembly())
+        rows.extend(asdict(r) for r in bench_occ_build_and_drawing())
+    rows.extend(asdict(r) for r in bench_cli_subcommands(include_occ=include_occ))
+    rows.extend(asdict(r) for r in bench_part_convenience_api())
+    rows.extend(asdict(r) for r in bench_solver_and_assembly())
+    rows.extend(scale_mod.bench_multiphysics_cli_and_part_api(REPO_ROOT))
+    if include_scale:
+        rows.extend(scale_mod.bench_scale_gpu_pipeline())
+        rows.extend(scale_mod.bench_scale_assembly())
     return {
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),
             "processor": platform.processor() or platform.machine(),
+            "accelerator": scale_mod.detect_accelerator_device(),
             "occ_version": _occ_version() if include_occ else "skipped",
         },
-        "rows": [asdict(r) for r in rows],
+        "rows": rows,
     }
 
 
@@ -356,7 +349,7 @@ def render_markdown_report(data: dict[str, Any]) -> str:
     lines = [
         "# Kenforma Real-Part End-to-End Performance Benchmarks",
         "",
-        "Measured live on shipped `.kenforma` / `.kendraw` assets exercising Wave 1 + Wave 2 wired hot paths",
+        "Measured live on shipped `.kenforma` / `.kendraw` assets exercising Wave 1–4 wired hot paths",
         "(generated by `scripts/benchmark_real_parts.py` — zero synthetic/fabricated numbers).",
         "",
         "## Environment",
@@ -364,6 +357,7 @@ def render_markdown_report(data: dict[str, Any]) -> str:
         f"- **Python:** `{env['python']}`",
         f"- **Platform:** `{env['platform']}`",
         f"- **CPU / Arch:** `{env['processor']}`",
+        f"- **Accelerator / Compute Device:** `{env.get('accelerator', env['processor'])}`",
         f"- **OpenCASCADE (`pythonocc-core`):** `{env['occ_version']}`",
         "",
         "## Measured Results",
