@@ -150,19 +150,29 @@ def _head_sha():
     return proc.stdout.strip() or None
 
 
+def _has_pinned_base() -> bool:
+    """True when the pre-public-history ``_PINNED_BASE`` commit is reachable."""
+    return _git(['cat-file', '-e', f'{_PINNED_BASE}^{{commit}}']).returncode == 0
+
+
 def _has_dialog_blob(ref):
     """True when ``ref`` has the pre-migration Boolean source and is not HEAD.
 
-    After #4186 merges, ``merge-base HEAD origin/main`` is HEAD itself and
-    that blob is the migrated product. Never treat HEAD as the base.
+    After #4186 merges, ``merge-base HEAD origin/main`` is HEAD itself (or a
+    post-migration commit on a PR branch) and that blob is the migrated
+    product. Never treat HEAD or a post-migration commit as the base.
     """
     if not ref:
         return False
     head = _head_sha()
     if head and ref == head:
         return False
-    probe = _git(['cat-file', '-e', f'{ref}:kenforma/ui/boolean_dialog.py'])
-    return probe.returncode == 0
+    probe = _git(['show', f'{ref}:kenforma/ui/boolean_dialog.py'])
+    return (
+        probe.returncode == 0
+        and 'self._clamp_frame_to_available()' in probe.stdout
+        and 'dialog_row_fit' not in probe.stdout
+    )
 
 
 def _base_ref():
@@ -635,7 +645,9 @@ def test_activate_true_runs_the_layout(window, qapp):
 def test_base_ref_prefers_the_pinned_commit_over_head():
     # Fb1: preferring merge-base would pick HEAD after #4186 merges
     # (merge-base == HEAD) and the size pins would go tautological.
-    # Depth-1 (hardware full) has no pin blob: skip, do not fail.
+    # Depth-1 / fresh public-history checkouts have no pin blob: skip, do not fail.
+    if not _has_pinned_base():
+        _skip_missing_base()
     _reset_base_cache()
     _require_base_ref()
     real_git = _git
@@ -682,10 +694,12 @@ def test_make_base_skips_when_the_base_blob_is_missing():
 def test_base_module_file_is_not_the_working_tree():
     # Ff2: __file__ must not point at the working-tree source, or
     # inspect.getsource on a base method returns the post-migration text.
-    # Depth-1 (hardware full) has no pin blob: skip, do not fail.
+    # Depth-1 / fresh public-history checkouts have no pin blob: skip, do not fail.
     import inspect
     from kenforma.ui.boolean_dialog import BooleanDialog as Live
 
+    if not _has_pinned_base():
+        _skip_missing_base()
     _reset_base_cache()
     try:
         _require_base_ref()
