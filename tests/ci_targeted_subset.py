@@ -138,6 +138,7 @@ TARGETED_SUBSET: tuple[str, ...] = (
     'tests/test_probe_workflow.py',
     'tests/test_profile_castle_build.py',
     'tests/test_quarantine_marker.py',
+    'tests/test_real_part_benchmarks.py',
     'tests/test_release_tier.py',
     'tests/test_render_benchmark_workflow.py',
     'tests/test_render_examples_workflow.py',
