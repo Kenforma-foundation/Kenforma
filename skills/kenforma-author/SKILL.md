@@ -999,10 +999,41 @@ from kenforma.features.weldment_structural_3d import WeldmentFrameSpec, analyze_
 from kenforma.mold.core_cavity_splitter import CoreCavitySplitSpec, analyze_parting_and_shutoffs
 ```
 
+### First-Class `Part.*` Convenience API & Headless CLI (`kenforma/part/_part_convenience_api.py`)
+
+`Part` exposes nine convenience methods directly on any built part (delegating to the v0.2.0 export, DFM, PLM, sheet-metal, multibody, and mold engines):
+
+```python
+# Export & interop
+part.export_glb('out/part.glb')
+part.export_3mf('out/part.3mf')
+part.export_usda('out/part.usda')
+part.export_parasolid('out/part.x_t')
+
+# DFM, PLM release gate, sheet-metal unfold/fold, multibody combine & mold cavity
+dfm = part.analyze_dfm(process='cnc_3axis', use_occ=False)       # use_occ=True for live OCC B-Rep
+gate = part.release_gate(stage='CDR', revision='A', use_occ=False)
+unfold = part.unfold_fold(thickness_mm=2.0, bend_radius_mm=4.0, build_occ=False)
+merged = part.combine_bodies('add', 'Base', ['Boss'], new_name='MergedSolid')
+cavity = part.extract_cavity(wall_thickness_mm=3.0, draft_angle_deg=2.0, build_occ=False)
+```
+
+From the shell, run headless export, engineering analysis, and revision diffing without writing a wrapper script:
+
+```bash
+kenforma export examples/first_hour.kenforma --format glb --out out/first_hour.glb
+# --format: step | glb | 3mf | usda | dxf | parasolid
+
+kenforma analyze examples/first_hour.kenforma --mode dfm --json
+# --mode: dfm | bom | fair | rfq | release-gate
+
+kenforma diff rev_a.kenforma rev_b.kenforma --json
+```
+
 ### Companion `v0.2.0` Agent Skills
 
-- **`kenforma-mcp`** (`skills/kenforma-mcp/SKILL.md`): headless 170-tool JSON-RPC 2.0 MCP server (`kenforma mcp`), `Part.to_semantic_graph()`, live CAD-loop & multi-agent session replay.
-- **`kenforma-engineering`** (`skills/kenforma-engineering/SKILL.md`): canonical 29-domain engineering registry, live B-Rep-coupled CAE/CAM/PLM workflows, Export v11–v13 (ERP BOM, AS9102 FAIR, PDR/CDR/PRR sign-off, STEP AP242, Parasolid), and Hero Assemblies v2–v9.
+- **`kenforma-mcp`** (`skills/kenforma-mcp/SKILL.md`): headless 206-tool JSON-RPC 2.0 MCP server (`kenforma mcp`), CLI subcommands, `Part.to_semantic_graph()`, live CAD-loop & multi-agent session replay.
+- **`kenforma-engineering`** (`skills/kenforma-engineering/SKILL.md`): canonical 29-domain engineering registry, live B-Rep-coupled CAE/CAM/PLM workflows, `Part.*` convenience methods, Export v11–v13 (ERP BOM, AS9102 FAIR, PDR/CDR/PRR sign-off, STEP AP242, Parasolid), and Hero Assemblies v2–v9.
 - **`kenforma-debug`** (`skills/kenforma-debug/SKILL.md`): diagnosing failing `.kenforma` builds, B-Rep boolean healing, `brep_invariants_v2`, TNP history survival, and SVD sketch conflict analysis.
 
 ## Reference examples in the kenforma repo

@@ -506,7 +506,39 @@ part.fillet(part.named_face('Base.top'), radius=2.0 * mm, name='TopFillet')
 
 ---
 
-## 7. Common Pitfalls
+## 7. Headless CLI, First-Class `Part.*` API & Live Wired Hot-Paths
+
+### Headless Engineering CLI (`kenforma/runner.py`)
+
+```bash
+# Multi-format export (step, glb, 3mf, usda, dxf, parasolid)
+kenforma export examples/first_hour.kenforma --format glb --out out/first_hour.glb
+
+# Engineering & PLM analysis (dfm, bom, fair, rfq, release-gate)
+kenforma analyze examples/first_hour.kenforma --mode release-gate --json
+
+# Structural Part IR revision diff
+kenforma diff rev_a.kenforma rev_b.kenforma --json
+```
+
+### First-Class `Part.*` Convenience Methods (`kenforma/part/_part_convenience_api.py`)
+
+Any `Part` instance exposes nine direct convenience methods without manual boilerplate:
+
+- **Export:** `part.export_glb(...)`, `part.export_3mf(...)`, `part.export_usda(...)`, `part.export_parasolid(...)`
+- **Analysis & Release:** `part.analyze_dfm(process='cnc_3axis', use_occ=False)` and `part.release_gate(stage='CDR', revision='A', use_occ=False)` (set `use_occ=True` for live OCC B-Rep inspection)
+- **Sheet Metal, Multibody & Mold:** `part.unfold_fold(...)`, `part.combine_bodies(op, main_body, tool_bodies, new_name=...)`, `part.extract_cavity(...)`
+
+### Live Wired Hot-Path Architecture (`-8,007 LOC` Monolith Burn-Down)
+
+- **B-Rep Evaluator (`kenforma/export/_step/evaluator.py`, `-1,736 LOC`):** boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, and per-face `IncrementalTessCache`.
+- **Drawings (`kenforma/drawing/document.py` & `occ_attrs.py`, `-2,285 LOC`):** `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
+- **Solvers & Assemblies (`kenforma/solver/solver.py`, `aidl.py` `-2,618 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
+- **GPU Viewport & Part Kernel (`kenforma/gpu/first_paint_lod.py`, `kenforma/part/__init__.py` `-1,368 LOC`):** `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack`.
+
+---
+
+## 8. Common Pitfalls
 
 1. **OCC-gated calls vs. pure-Python imports:** All 29 canonical engines and all 14 `coupled_*` modules import without OpenCASCADE. Only functions taking a live `TopoDS_Shape` (or `build_*_occ` / `build_*_brep` / `parasolid_xt_to_occ_shape`) require `pythonocc-core=8.0.1.2`.
 2. **`ParasolidBody` primitive casing:** Always pass uppercase `'BOX'`, `'CYLINDER'`, `'CONE'`, or `'SPHERE'`; lowercase names fail validation.
