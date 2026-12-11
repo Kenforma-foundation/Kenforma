@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from kenforma.drawing.binding._occ_surface_identity import _surface_identity_key
-from kenforma.drawing.binding.occ_attrs import occ_face_attrs
+from kenforma.drawing.binding import occ_attrs as _oa
 
 
 def seam_split_groups(occ_faces: list) -> list:
@@ -69,13 +68,13 @@ def seam_split_groups(occ_faces: list) -> list:
 
     from kenforma.drawing.autodim._catalog import AXIS_PARALLEL_DOT
 
-    attrs = [occ_face_attrs(f) for f in occ_faces]
+    attrs = [_oa.occ_face_attrs(f) for f in occ_faces]
 
     # Bucket by underlying surface first, so the pairwise topology walk
     # below only ever runs inside a handful of candidates.
     buckets: dict = {}
     for i, a in enumerate(attrs):
-        key = _surface_identity_key(a)
+        key = _oa._surface_identity_key(a)
         # A ruled loft's twisted sides come back as hyperbolic
         # paraboloids: an identity key, but no axis. A vane cut by a
         # hub leaves pieces with one key, and the generatrix test
@@ -127,7 +126,7 @@ def seam_split_groups(occ_faces: list) -> list:
 
     grouped: dict = {}
     for i in range(len(occ_faces)):
-        if _surface_identity_key(attrs[i]) is None:
+        if _oa._surface_identity_key(attrs[i]) is None:
             continue
         grouped.setdefault(find(i), []).append(i)
     return [tuple(sorted(m)) for m in grouped.values() if len(m) > 1]
