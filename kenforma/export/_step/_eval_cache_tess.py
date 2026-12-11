@@ -16,12 +16,40 @@ class EvalCacheTessMixin:
             },
         )
 
+    def _hot_shape_cache(self):
+        from collections import OrderedDict
+        hot = getattr(self._persistent_cache, '_hot_brep_shapes', None)
+        if hot is None:
+            hot = OrderedDict()
+            try:
+                self._persistent_cache._hot_brep_shapes = hot
+            except Exception:
+                return None
+        return hot
+
     def _load_persistent_brep(self, key: str):
         """Restore a cached solid from ``PersistentBRepDiskCache`` if present."""
         import os
         import tempfile
 
         try:
+            hot = self._hot_shape_cache()
+            if hot is not None and key in hot:
+                shape, cached_warnings = hot[key]
+                hot.move_to_end(key)
+                from OCC.Core.BRep import BRep_Builder
+                from OCC.Core.TopoDS import TopoDS_Compound
+
+                if hasattr(self._persistent_cache, 'hits'):
+                    self._persistent_cache.hits += 1
+                builder = BRep_Builder()
+                compound = TopoDS_Compound()
+                builder.MakeCompound(compound)
+                builder.Add(compound, shape)
+                for w in cached_warnings:
+                    self._warnings.append(str(w))
+                return compound, [shape]
+
             hit = self._persistent_cache.get_bytes(key)
             if hit is None:
                 return None
@@ -40,12 +68,18 @@ class EvalCacheTessMixin:
             finally:
                 if os.path.exists(tmp_path):
                     os.unlink(tmp_path)
+            warnings_tuple = tuple(str(w) for w in meta.get('warnings', ()))
+            if hot is not None:
+                hot[key] = (shape, warnings_tuple)
+                hot.move_to_end(key)
+                while len(hot) > 32:
+                    hot.popitem(last=False)
             builder = BRep_Builder()
             compound = TopoDS_Compound()
             builder.MakeCompound(compound)
             builder.Add(compound, shape)
-            for w in meta.get('warnings', ()):
-                self._warnings.append(str(w))
+            for w in warnings_tuple:
+                self._warnings.append(w)
             return compound, [shape]
         except Exception:
             return None
@@ -56,6 +90,12 @@ class EvalCacheTessMixin:
         import tempfile
 
         try:
+            hot = self._hot_shape_cache()
+            if hot is not None:
+                hot[key] = (solid, tuple(str(w) for w in self._warnings))
+                hot.move_to_end(key)
+                while len(hot) > 32:
+                    hot.popitem(last=False)
             from kenforma.geometry.disk_cache import _bintools
 
             fd, tmp_path = tempfile.mkstemp(prefix='.kf_pbrep_', suffix='.brep')
