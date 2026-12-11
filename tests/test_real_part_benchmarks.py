@@ -39,6 +39,7 @@ def test_real_part_benchmarks_plain_tier() -> None:
         "Multiphysics CLI",
         "Multiphysics Part API",
         "Scale GPU Pipeline",
+        "GPU Compute Kernels",
         "Scale Assembly",
     }.issubset(categories)
     for row in data["rows"]:
@@ -62,12 +63,14 @@ def test_performance_benchmarks_doc_has_real_measured_tables() -> None:
         "Accelerator / Compute Device",
         "OCC Build + Cache",
         "OCC STEP Cache",
+        "OCC Partial Rebuild",
         "Drawing Parallel HLR",
         "CLI",
         "Part API",
         "Multiphysics CLI",
         "Multiphysics Part API",
         "Scale GPU Pipeline",
+        "GPU Compute Kernels",
         "Scale Assembly",
         "Solver",
         "Assembly",
@@ -91,3 +94,11 @@ def test_real_part_benchmarks_occ_tier() -> None:
     for row in rows:
         assert row.cold_ms > 0.0
         assert row.warm_ms is not None and row.warm_ms > 0.0
+
+    scale_mod = mod._load_scale_helpers()
+    pr_rows = scale_mod.bench_occ_prefix_checkpoint_partial_rebuild()
+    assert len(pr_rows) == 1
+    assert pr_rows[0]["category"] == "OCC Partial Rebuild"
+    assert pr_rows[0]["cold_ms"] > 0.0
+    assert pr_rows[0]["warm_ms"] > 0.0
+    assert "rebuilt=1" in pr_rows[0]["detail"]
