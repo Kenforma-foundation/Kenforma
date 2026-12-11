@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from typing import TYPE_CHECKING
 
 from kenforma.part.configuration import (
     DEFAULT_CONFIGURATION_NAME,
@@ -10,6 +11,10 @@ from kenforma.part.configuration import (
     snapshot_configurations,
 )
 from kenforma.part.feature_names import OccurrenceFeatureIndex
+
+if TYPE_CHECKING:
+    from kenforma.part import Part
+    from kenforma.part._part_models import FeatureNode
 
 
 def _copy_pose(pose):

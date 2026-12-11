@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from typing import TYPE_CHECKING, Optional
 
 from kenforma.part._part_models import FeatureNode
 from kenforma.part._part_undo_core import _preserve_config_ids
@@ -16,6 +17,9 @@ from kenforma.part.feature_names import (
     OccurrenceFeatureIndex,
     ambiguous_name_message,
 )
+
+if TYPE_CHECKING:
+    from kenforma.part import Part
 
 
 class PartRollbackCopyMixin:

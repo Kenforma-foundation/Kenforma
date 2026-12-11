@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from kenforma.part import Part
+
 
 class _UndoGroup:
     """One activation of :meth:`Part.undo_group`.

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from kenforma.part._part_models import FeatureNode
+from typing import Optional
+
+from kenforma.part._part_models import FeatureNode, ReferencePlane
 
 
 class PartRefPlanesMixin:

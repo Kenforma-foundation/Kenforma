@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional, Union
+
 from kenforma.part._part_models import ReferencePlane
 from kenforma.sketch import SketchPlane
 
