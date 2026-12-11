@@ -413,6 +413,18 @@ def test_unclipped_fit_frame_matches_mains_shader():
     change is not a miss. A 12× frame is timed in the same child
     and is not part of this compare.
     """
+    pinned_rev = '2f3a47eba90d8d79944b126f08acb0c48a2a353f'
+    has_commit = subprocess.run(
+        ['git', 'cat-file', '-e', f'{pinned_rev}^{{commit}}'],
+        cwd=str(REPO),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if has_commit.returncode != 0:
+        pytest.skip(
+            f'Pinned historical commit {pinned_rev[:10]} is not present in this clone'
+        )
     data = _run_child('plain')
     assert data['pixel_max'] <= 1, data
     assert data['pixel_n'] <= 16, data
