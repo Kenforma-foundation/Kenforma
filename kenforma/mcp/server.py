@@ -230,6 +230,12 @@ TOOL_NAMES = (
     'kenforma_unit_dimensional_audit',
     'kenforma_vdi2230_bolted_joint',
     'kenforma_morton_radix_sort',
+    'kenforma_progressive_strip_plan',
+    'kenforma_bom_balloon_place',
+    'kenforma_mesh_repair_pipeline',
+    'kenforma_family_table_generate',
+    'kenforma_rle_voxel_compress',
+    'kenforma_trade_study_run',
 )
 
 
@@ -599,6 +605,7 @@ class KenformaMCPServer:
         from kenforma.mcp.tools_v31 import tools_v31_dispatch
         from kenforma.mcp.tools_v32 import tools_v32_dispatch
         from kenforma.mcp.tools_v33 import tools_v33_dispatch
+        from kenforma.mcp.tools_v34 import tools_v34_dispatch
 
         self._dispatch.update(tools_v8_dispatch())
         self._dispatch.update(tools_v9_dispatch())
@@ -626,6 +633,7 @@ class KenformaMCPServer:
         self._dispatch.update(tools_v31_dispatch())
         self._dispatch.update(tools_v32_dispatch())
         self._dispatch.update(tools_v33_dispatch())
+        self._dispatch.update(tools_v34_dispatch())
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -1445,6 +1453,7 @@ class KenformaMCPServer:
             from kenforma.mcp.tools_v31 import tools_v31_definitions
             from kenforma.mcp.tools_v32 import tools_v32_definitions
             from kenforma.mcp.tools_v33 import tools_v33_definitions
+            from kenforma.mcp.tools_v34 import tools_v34_definitions
 
             return {
                 'jsonrpc': '2.0',
@@ -1484,6 +1493,7 @@ class KenformaMCPServer:
                         + tools_v31_definitions()
                         + tools_v32_definitions()
                         + tools_v33_definitions()
+                        + tools_v34_definitions()
                     ),
                 },
             }
