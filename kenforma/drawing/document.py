@@ -2283,6 +2283,18 @@ class Drawing:
                 f'latexmk turns into a PDF; got backend={backend!r}, which '
                 f'already writes its own final output. Drop compile=True.')
 
+        # ── Parallel HLR pre-projection + visibility cache (Wave 1) ─────────
+        # Pre-populate view HLR caches concurrently when >= 2 views exist
+        # (never touches _hidden_line.py; cross-drawing cache stays opt-in via
+        # precompute_views_parallel(use_cache=True) so in-place view mutations
+        # across independent exports stay isolated).
+        try:
+            self.precompute_views_parallel(use_cache=False)
+        except Exception:
+            # Preserve exact existing backend/renderer error semantics if a view
+            # lacks OCC or is a pure-Python stub.
+            pass
+
         # A failed export must not keep the previous run's file list.
         self.last_export_paths = ()
         if len(self.sheets) > 1:
@@ -2689,5 +2701,208 @@ def _install_auxiliary_view_api() -> None:
 
     aux._install_sheet_api()
 
+
+# ── Parallel multi-view HLR & visibility cache wiring (Wave 1) ────────────────
+
+_DRAWING_HLR_CACHE = None
+
+
+def _get_drawing_hlr_cache():
+    global _DRAWING_HLR_CACHE
+    if _DRAWING_HLR_CACHE is None:
+        from kenforma.drawing.hlr_visibility_cache import HlrVisibilityCache
+        _DRAWING_HLR_CACHE = HlrVisibilityCache(max_entries=4096)
+    return _DRAWING_HLR_CACHE
+
+
+def _view_cache_descriptor(view) -> tuple[tuple[float, float, float], tuple[float, float, float], bool, str, str]:
+    """Return ``(direction, up_hint, include_hidden, body_id, content_hash)`` for a view."""
+    from kenforma.drawing.hlr_visibility_cache import hash_body_descriptor
+
+    look_dir = (
+        getattr(view, 'look_direction', None)
+        or getattr(view, '_look_direction', None)
+        or getattr(view, 'direction', None)
+    )
+    if not (isinstance(look_dir, (tuple, list)) and len(look_dir) == 3):
+        proj = str(getattr(view, 'projection', 'front')).lower()
+        proj_dirs = {
+            'front': (0.0, -1.0, 0.0),
+            'back': (0.0, 1.0, 0.0),
+            'top': (0.0, 0.0, 1.0),
+            'bottom': (0.0, 0.0, -1.0),
+            'right': (1.0, 0.0, 0.0),
+            'left': (-1.0, 0.0, 0.0),
+            'iso': (1.0, -1.0, 1.0),
+            'isometric': (1.0, -1.0, 1.0),
+        }
+        look_dir = proj_dirs.get(proj, (0.0, 0.0, 1.0))
+    up_hint = getattr(view, 'up_direction', (0.0, 0.0, 1.0))
+    if not (isinstance(up_hint, (tuple, list)) and len(up_hint) == 3):
+        up_hint = (0.0, 0.0, 1.0)
+    direction = (float(look_dir[0]), float(look_dir[1]), float(look_dir[2]))
+    up = (float(up_hint[0]), float(up_hint[1]), float(up_hint[2]))
+    include_hidden = bool(getattr(view, 'show_hidden', True))
+
+    part = getattr(view, 'part', None) or getattr(view, 'assembly', None)
+    body_id = str(getattr(part, 'name', None) or getattr(view, 'name', type(view).__name__))
+    geo_hash = getattr(part, 'geometry_hash', None)
+    if callable(geo_hash):
+        try:
+            geo_hash = geo_hash()
+        except Exception:
+            geo_hash = None
+    descriptor = {
+        'view_cls': type(view).__name__,
+        'view_name': str(getattr(view, 'name', '')),
+        'projection': str(getattr(view, 'projection', '')),
+        'scale': str(getattr(view, 'scale', '')),
+        'geometry_hash': str(geo_hash or id(part)),
+        'n_breaks': len(getattr(view, '_breaks', ()) or ()),
+        'section': repr(getattr(view, 'section_plane', None) or getattr(view, 'cut_line', None)),
+    }
+    chash = hash_body_descriptor(body_id, descriptor)
+    return direction, up, include_hidden, body_id, chash
+
+
+def _drawing_hlr_cache_stats() -> dict[str, int]:
+    """Return hit/miss/entry counts for the drawing HLR visibility cache."""
+    cache = _get_drawing_hlr_cache()
+    return {
+        'hits': int(cache.total_hits),
+        'misses': int(cache.total_misses),
+        'entries': int(cache.size),
+    }
+
+
+def _drawing_clear_hlr_cache() -> None:
+    """Clear the shared drawing HLR visibility cache."""
+    cache = _get_drawing_hlr_cache()
+    cache.clear()
+    cache.total_hits = 0
+    cache.total_misses = 0
+
+
+def _drawing_precompute_views_parallel(
+    self: 'Drawing',
+    *,
+    max_workers: Optional[int] = None,
+    use_cache: bool = True,
+    cancel_event=None,
+) -> dict[str, int | bool]:
+    """Pre-project all views across sheets using HlrVisibilityCache + parallel_hlr."""
+    import threading
+    from kenforma.drawing.hlr_visibility_cache import (
+        BodyHlrSpec,
+        canonical_view_key,
+    )
+    from kenforma.drawing.parallel_hlr import (
+        DraftViewResult,
+        ProjectionViewSpec,
+        project_views_parallel,
+    )
+
+    views = []
+    for sheet in getattr(self, 'sheets', (self,)):
+        for v in getattr(sheet, 'views', ()):
+            if callable(getattr(v, 'hidden_line_data', None)):
+                views.append(v)
+
+    if not views:
+        stats: dict[str, int | bool] = {
+            'views_total': 0,
+            'cache_hits': 0,
+            'cache_misses': 0,
+            'used_parallel': False,
+            'worker_count': 0,
+        }
+        self._last_hlr_batch_stats = stats
+        return stats
+
+    cache = _get_drawing_hlr_cache()
+    cache_lock = threading.Lock()
+    pending: list[tuple[int, object, tuple[float, float, float], tuple[float, float, float], bool, str, str]] = []
+    cache_hits = 0
+    cache_misses = 0
+
+    for idx, view in enumerate(views):
+        direction, up, inc_hid, body_id, chash = _view_cache_descriptor(view)
+        if getattr(view, '_source_hlr', None) is not None:
+            cache_hits += 1
+            continue
+        if use_cache:
+            vkey = canonical_view_key(direction, up, include_hidden=inc_hid)
+            with cache_lock:
+                entry = cache._store.get((vkey, body_id, chash))
+            if entry is not None and entry.edges:
+                cached_hld = entry.edges[0]
+                if cached_hld is not None:
+                    with cache_lock:
+                        cache.total_hits += 1
+                    view._source_hlr = cached_hld
+                    view._hidden_line_data = cached_hld
+                    cache_hits += 1
+                    continue
+        cache_misses += 1
+        pending.append((idx, view, direction, up, inc_hid, body_id, chash))
+
+    def _run_one(item) -> None:
+        _idx, v, direction, up, inc_hid, bid, ch = item
+        if use_cache:
+            hld = v.hidden_line_data()
+            if hld is not None:
+                with cache_lock:
+                    cache.project_assembly_view(
+                        [BodyHlrSpec(body_id=bid, content_hash=ch)],
+                        direction,
+                        lambda _b, _d, _h=hld: (_h,),
+                        up_hint=up,
+                        include_hidden=inc_hid,
+                    )
+        else:
+            v.hidden_line_data()
+
+    used_parallel = False
+    worker_count = 1
+    if len(pending) >= 2:
+        used_parallel = True
+        item_map = {f'v_{it[0]}': it for it in pending}
+        specs = [ProjectionViewSpec(name=f'v_{it[0]}', direction=it[2], up_hint=it[3]) for it in pending]
+
+        def _proj(spec: ProjectionViewSpec) -> DraftViewResult:
+            _run_one(item_map[spec.name])
+            return DraftViewResult(
+                view_name=spec.name,
+                edges=(),
+                silhouette_count=0,
+                crease_count=0,
+                boundary_count=0,
+                bbox_2d=(0.0, 0.0, 0.0, 0.0),
+            )
+
+        batch = project_views_parallel(
+            specs,
+            _proj,
+            max_workers=max_workers,
+            cancel_event=cancel_event,
+        )
+        worker_count = batch.worker_count
+    elif len(pending) == 1:
+        _run_one(pending[0])
+
+    stats = {
+        'views_total': len(views),
+        'cache_hits': cache_hits,
+        'cache_misses': cache_misses,
+        'used_parallel': used_parallel,
+        'worker_count': worker_count if pending else 0,
+    }
+    self._last_hlr_batch_stats = stats
+    return stats
+
+
+Drawing.hlr_cache_stats = staticmethod(_drawing_hlr_cache_stats)
+Drawing.clear_hlr_cache = staticmethod(_drawing_clear_hlr_cache)
+Drawing.precompute_views_parallel = _drawing_precompute_views_parallel
 
 _install_auxiliary_view_api()
