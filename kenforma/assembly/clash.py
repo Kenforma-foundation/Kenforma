@@ -293,6 +293,18 @@ _POOL_MIN_PAIRS = 500
 #: ``True`` after the pool-unavailable fallback has logged once.
 _POOL_FALLBACK_LOGGED = False
 
+#: Non-empty instance count at which ``find_clashes`` automatically
+#: routes AABB pre-filtering through O(N) ``spatial_hash_broadphase``.
+_SPATIAL_HASH_THRESHOLD = 16
+
+#: Name of the broadphase backend used by the most recent ``find_clashes`` call.
+_LAST_BROADPHASE_METHOD: str = 'sap'
+
+
+def last_broadphase_method() -> str:
+    """Return the broadphase backend used by the most recent ``find_clashes`` call."""
+    return _LAST_BROADPHASE_METHOD
+
 
 def last_clash_work() -> dict[str, int | float]:
     """A copy of the clash work counters since the last reset.
@@ -450,7 +462,8 @@ def clash(a: 'PartInstance', b: 'PartInstance', *,
 def find_clashes(assembly: 'Assembly', *,
                  precheck: bool = True, thin: bool = True,
                  multithread: bool = True,
-                 outcomes=None) -> list[Clash]:
+                 outcomes=None,
+                 broadphase: str = 'auto') -> list[Clash]:
     """Every interfering pair among instances that have a ``Part``.
 
     Instances whose part failed to resolve are skipped, the same way
@@ -547,7 +560,7 @@ def find_clashes(assembly: 'Assembly', *,
         boxes = [
             cache.instance_aabb(inst, local_solids) for inst in instances
         ]
-        candidates = _sweep_and_prune_pairs(boxes)
+        candidates = _broadphase_candidate_pairs(boxes, method=broadphase)
         _WORK['broad_pairs'] += len(candidates)
         if outcomes is None:
             found.extend(_run_survivor_pairs(
@@ -1614,6 +1627,76 @@ def _aabb_transform(box, transform_mm):
     if not _box_is_finite(result):
         return _UNBOUNDED_BOX
     return result
+
+
+def _broadphase_candidate_pairs(
+    boxes,
+    *,
+    method: str = 'auto',
+) -> list[tuple[int, int]]:
+    """Select and run AABB broadphase pre-filtering (O(N) spatial hash or SAP).
+
+    Routes to :func:`kenforma.assembly.spatial_hash_broadphase.spatial_hash_broadphase`
+    when ``method == 'spatial_hash'`` or when ``method == 'auto'`` and the number
+    of bounded instances reaches :data:`_SPATIAL_HASH_THRESHOLD`. If any bounding
+    box spans more than 64 grid cells (pathological giant enclosure), falls back
+    to :func:`sweep_and_prune_broadphase` so zero overlapping pairs are dropped.
+    """
+    global _LAST_BROADPHASE_METHOD
+    mode = str(method).strip().lower()
+    if mode not in ('auto', 'spatial_hash', 'sap'):
+        raise ValueError(
+            f"Unknown broadphase method {method!r}; expected 'auto', 'spatial_hash', or 'sap'"
+        )
+    valid_items = [(i, box) for i, box in enumerate(boxes) if box is not None]
+    if len(valid_items) < 2:
+        _LAST_BROADPHASE_METHOD = 'sap'
+        return []
+
+    use_spatial = (mode == 'spatial_hash') or (
+        mode == 'auto' and len(valid_items) >= _SPATIAL_HASH_THRESHOLD
+    )
+    if not use_spatial:
+        _LAST_BROADPHASE_METHOD = 'sap'
+        return _sweep_and_prune_pairs(boxes)
+
+    import numpy as np
+    from kenforma.assembly.spatial_hash_broadphase import (
+        spatial_hash_broadphase,
+        sweep_and_prune_broadphase,
+    )
+
+    idx_map = [i for i, _ in valid_items]
+    aabb_min = np.array(
+        [[b[0], b[1], b[2]] for _, b in valid_items], dtype=np.float32
+    )
+    aabb_max = np.array(
+        [[b[3], b[4], b[5]] for _, b in valid_items], dtype=np.float32
+    )
+    extents = np.maximum(aabb_max - aabb_min, 1e-6)
+    med = float(np.median(np.max(extents, axis=1)))
+    cs = max(med * 2.0, 1e-3)
+    c_min = np.floor(aabb_min / cs).astype(np.int64)
+    c_max = np.floor(aabb_max / cs).astype(np.int64)
+    spans = c_max - c_min + 1
+    has_giant = bool(np.any(np.prod(spans, axis=1) > 64))
+
+    if has_giant:
+        bp_res = sweep_and_prune_broadphase(aabb_min, aabb_max, tolerance_mm=0.0)
+        _LAST_BROADPHASE_METHOD = 'sweep_and_prune'
+    else:
+        bp_res = spatial_hash_broadphase(
+            aabb_min, aabb_max, cell_size=cs, tolerance_mm=0.0
+        )
+        _LAST_BROADPHASE_METHOD = 'spatial_hash'
+
+    pairs = sorted(
+        (idx_map[int(row[0])], idx_map[int(row[1])])
+        if idx_map[int(row[0])] < idx_map[int(row[1])]
+        else (idx_map[int(row[1])], idx_map[int(row[0])])
+        for row in bp_res.pairs
+    )
+    return pairs
 
 
 def _sweep_and_prune_pairs(boxes):
