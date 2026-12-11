@@ -27,7 +27,7 @@ def test_stdio_tools_list_includes_all_110_tools(tmp_path):
     replies = _rpc(tmp_path, [{'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}}])
     tools = replies[0]['result']['tools']
     names = {t['name'] for t in tools}
-    assert len(tools) == 200
+    assert len(tools) == 206
     assert set(TOOL_NAMES) == names
     for name in TOOLS_V18_NAMES:
         assert name in names
@@ -178,7 +178,7 @@ def test_mcp_v18_zero_occ_import_probe():
         'import sys\n'
         'from kenforma.mcp import TOOL_NAMES\n'
         'from kenforma.mcp.tools_v18 import TOOLS_V18_NAMES\n'
-        'assert len(TOOL_NAMES) == 200\n'
+        'assert len(TOOL_NAMES) == 206\n'
         'assert len(TOOLS_V18_NAMES) == 6\n'
         'bad = [m for m in sys.modules if m.startswith(("OCC", "PyQt6", "OpenGL"))]\n'
         'assert not bad, f"Unexpected heavy imports: {bad}"\n'
