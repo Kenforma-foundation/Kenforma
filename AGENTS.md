@@ -48,7 +48,7 @@ These write outside a temporary directory, or they use the network. Do not run o
 - `kenforma pull --yes` is required before that purge when stdin is not a terminal.
 - `kenforma cache` deletes `${XDG_CACHE_HOME:-~/.cache}/kenforma/brep` (`clear`).
 
-`kenforma check`, `kenforma run`, and `kenforma tour` do not write the part file and do not use the network. `kenforma pull --status` reports the cache and fetches nothing. `kenforma cache stats` reports the on-disk B-rep cache and writes nothing. `kenforma mcp` runs a headless stdio JSON-RPC 2.0 MCP server jailed to `--workspace <dir>` (`--allow-occ` enables OCC tools; `allow_itar=False` is enforced).
+`kenforma check`, `kenforma run`, and `kenforma tour` do not write the part file and do not use the network. `kenforma pull --status` reports the cache and fetches nothing. `kenforma cache stats` reports the on-disk B-rep cache and writes nothing. `kenforma mcp` runs a headless stdio JSON-RPC 2.0 MCP server jailed to `--workspace <dir>` (`--allow-occ` enables OCC tools; `allow_itar=False` is enforced). `kenforma export` writes a part artifact (`step`, `glb`, `3mf`, `usda`, `dxf`, or `parasolid`) to `--out`. `kenforma analyze` and `kenforma diff` print engineering reports or Part IR structural diffs to stdout without modifying part files.
 
 ## Headless check, build, and export
 

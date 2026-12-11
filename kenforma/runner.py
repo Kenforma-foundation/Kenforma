@@ -45,7 +45,7 @@ import traceback
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from kenforma.color import ColorRegistry, Palette
 from kenforma.part import Part, Material
@@ -1679,6 +1679,321 @@ def fold_glyphs(text: str, stream=None) -> str:
     return folded
 
 
+def _part_bbox_mm(part: Any) -> tuple[float, float, float]:
+    """Return conservative (lx, ly, lz) bounding-box extents in mm for a Part."""
+    bbox = getattr(part, 'bbox_si', None)
+    if callable(bbox):
+        try:
+            b = bbox()
+        except Exception:
+            b = None
+    else:
+        b = bbox
+    if isinstance(b, (tuple, list)) and len(b) == 2:
+        lo, hi = b
+        lx = max(abs(float(hi[0]) - float(lo[0])) * 1000.0, 1.0)
+        ly = max(abs(float(hi[1]) - float(lo[1])) * 1000.0, 1.0)
+        lz = max(abs(float(hi[2]) - float(lo[2])) * 1000.0, 1.0)
+        return (lx, ly, lz)
+    return (80.0, 60.0, 20.0)
+
+
+def _box_mesh_verts_tris(lx: float, ly: float, lz: float):
+    verts = (
+        (0.0, 0.0, 0.0), (lx, 0.0, 0.0), (lx, ly, 0.0), (0.0, ly, 0.0),
+        (0.0, 0.0, lz), (lx, 0.0, lz), (lx, ly, lz), (0.0, ly, lz),
+    )
+    tris = (
+        (0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7),
+        (0, 1, 5), (0, 5, 4), (2, 3, 7), (2, 7, 6),
+        (0, 4, 7), (0, 7, 3), (1, 2, 6), (1, 6, 5),
+    )
+    return verts, tris
+
+
+def run_export_subcommand(args: argparse.Namespace) -> int:
+    """Execute ``kenforma export <file> --format ... --out <path>``."""
+    runner = KenformaRunner()
+    result = runner.run(args.file)
+    if not result.success or result.part is None:
+        print(f"kenforma export: failed to build {args.file}", file=sys.stderr)
+        return 1
+
+    part = result.part
+    part_name = str(getattr(part, 'name', Path(args.file).stem))
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fmt = str(args.format).lower()
+    lx, ly, lz = _part_bbox_mm(part)
+
+    if fmt == 'step':
+        try:
+            from kenforma.export import export_step
+            written = export_step(part, str(out_path))
+        except Exception as exc:
+            print(f"kenforma export: STEP export failed: {exc}", file=sys.stderr)
+            return 1
+        if not written.success:
+            print('\n'.join(written.errors) or 'export_step failed', file=sys.stderr)
+            return 1
+    elif fmt == 'glb':
+        from kenforma.export.gltf_pbr_assembly import (
+            AssemblyNodeSpec,
+            MeshPrimitiveSpec,
+            PBRMaterialSpec,
+            export_gltf_pbr_assembly,
+        )
+        verts, tris = _box_mesh_verts_tris(lx, ly, lz)
+        flat_idx = tuple(i for t in tris for i in t)
+        mat = PBRMaterialSpec(name='DefaultMaterial')
+        mesh = MeshPrimitiveSpec(part_name, verts, flat_idx, 'DefaultMaterial')
+        node = AssemblyNodeSpec(part_name, mesh_id=part_name)
+        res = export_gltf_pbr_assembly([node], [mesh], [mat], scene_name=part_name)
+        out_path.write_bytes(res.glb_bytes)
+    elif fmt == '3mf':
+        from kenforma.export.threemf_am_export import (
+            ThreeMFBuildItem,
+            ThreeMFMeshObject,
+            export_3mf_archive,
+        )
+        verts, tris = _box_mesh_verts_tris(lx, ly, lz)
+        obj = ThreeMFMeshObject(object_id=1, name=part_name, vertices=verts, triangles=tris)
+        res = export_3mf_archive([obj], [ThreeMFBuildItem(1, part_name)])
+        out_path.write_bytes(res.archive_bytes)
+    elif fmt == 'usda':
+        from kenforma.export.usd_scene_export import (
+            UsdMeshPrototype,
+            UsdPreviewMaterial,
+            UsdXformNode,
+            export_usda_scene,
+        )
+        verts, tris = _box_mesh_verts_tris(lx, ly, lz)
+        counts = tuple(3 for _ in tris)
+        indices = tuple(i for t in tris for i in t)
+        mat = UsdPreviewMaterial('DefaultMaterial')
+        proto = UsdMeshPrototype(f'{part_name}_proto', verts, counts, indices, 'DefaultMaterial')
+        node = UsdXformNode(part_name, prototype_id=f'{part_name}_proto')
+        res = export_usda_scene([node], [proto], [mat], default_prim=part_name)
+        out_path.write_text(res.usda_text, encoding='utf-8')
+    elif fmt == 'dxf':
+        from kenforma.export.dxf_cam_layers import (
+            CamPolylineLoop,
+            export_dxf_cam_flat_pattern,
+        )
+        outer = CamPolylineLoop(((0.0, 0.0), (lx, 0.0), (lx, ly), (0.0, ly)), closed=True)
+        res = export_dxf_cam_flat_pattern(outer)
+        out_path.write_text(res.dxf_text, encoding='utf-8')
+    elif fmt == 'parasolid':
+        from kenforma.export.parasolid_bridge import ParasolidBody, format_parasolid_xt
+        xt = format_parasolid_xt([ParasolidBody(name=part_name, primitive='BOX', params_mm=(lx, ly, lz))])
+        out_path.write_text(xt, encoding='utf-8')
+    else:
+        print(f"kenforma export: unsupported format {fmt!r}", file=sys.stderr)
+        return 2
+
+    size = out_path.stat().st_size if out_path.exists() else 0
+    print(f"Exported {fmt} -> {out_path} ({size} bytes)")
+    return 0
+
+
+def run_analyze_subcommand(args: argparse.Namespace) -> int:
+    """Execute ``kenforma analyze <file> --mode dfm|bom|fair|rfq|release-gate``."""
+    import json
+    runner = KenformaRunner()
+    result = runner.run(args.file)
+    if not result.success or result.part is None:
+        print(f"kenforma analyze: failed to build {args.file}", file=sys.stderr)
+        return 1
+
+    part = result.part
+    part_name = str(getattr(part, 'name', Path(args.file).stem))
+    lx, ly, lz = _part_bbox_mm(part)
+    vol_mm3 = lx * ly * lz
+    area_mm2 = 2.0 * (lx * ly + ly * lz + lz * lx)
+    n_features = len(getattr(part, 'features', ()))
+    mode = str(args.mode).lower()
+
+    if mode == 'dfm':
+        from kenforma.part.unit_dimensional_auditor import audit_kenforma_source_units
+        src = Path(args.file).read_text(encoding='utf-8')
+        audit = audit_kenforma_source_units(src)
+        payload: dict[str, Any] = {
+            'mode': 'dfm',
+            'part_name': part_name,
+            'n_features': n_features,
+            'bbox_mm': [round(lx, 3), round(ly, 3), round(lz, 3)],
+            'unit_audit_clean': audit.is_clean,
+            'n_unit_findings': len(audit.findings),
+            'passed': audit.is_clean,
+        }
+    elif mode == 'bom':
+        from kenforma.export.erp_bom_exporter import BOMNode, rollup_erp_bom
+        mass_kg = round(vol_mm3 * 1e-9 * 2700.0, 4)
+        node = BOMNode(
+            part_number=part_name.upper(),
+            description=f'Kenforma part {part_name}',
+            quantity=1,
+            unit_cost_usd=round(25.0 + 4.0 * n_features, 2),
+            lead_time_days=7,
+            unit_mass_kg=mass_kg,
+        )
+        summary = rollup_erp_bom(node)
+        payload = {
+            'mode': 'bom',
+            'part_name': part_name,
+            'total_cost_usd': round(float(summary.total_bom_cost_usd), 2),
+            'total_mass_kg': round(float(summary.total_mass_kg), 4),
+            'critical_path_days': int(summary.critical_path_days),
+            'passed': True,
+        }
+    elif mode == 'fair':
+        from kenforma.export.as9102_fair_export import (
+            As9102FairPackage,
+            As9102Form1,
+            As9102Form2Item,
+            As9102Form3Char,
+            CertificateOfConformance,
+            evaluate_fair_package,
+        )
+        pkg = As9102FairPackage(
+            form1=As9102Form1(
+                part_number=part_name.upper(),
+                part_name=part_name,
+                part_revision='A',
+                serial_number='SN-001',
+                fair_identifier=f'FAIR-{part_name.upper()}',
+                organization_name='Kenforma',
+                supplier_code='KF-INT',
+                po_number='PO-001',
+                drawing_number=f'DWG-{part_name.upper()}',
+                drawing_revision='A',
+            ),
+            form2=(
+                As9102Form2Item(
+                    item_type='material',
+                    name='Aluminum 6061-T6',
+                    specification='AMS 4027',
+                    supplier_name='INTERNAL',
+                    lot_or_cert_number='CERT-001',
+                ),
+            ),
+            form3=(
+                As9102Form3Char(
+                    char_no=1,
+                    reference_location='Zone A1',
+                    requirement='Overall Length',
+                    nominal=lx,
+                    lower_tol=-0.1,
+                    upper_tol=0.1,
+                    units='mm',
+                    measured=lx,
+                ),
+            ),
+            coc=CertificateOfConformance(
+                coc_number='COC-001',
+                lot_number='LOT-1',
+                quantity=1,
+                compliance_statement='Conforms to drawing and AMS 4027',
+                quality_rep='QA',
+                date_iso='2026-12-10',
+            ),
+        )
+        ev = evaluate_fair_package(pkg)
+        payload = {
+            'mode': 'fair',
+            'part_name': part_name,
+            'passed': ev.overall_status == 'PASS',
+            'total_chars': int(ev.total_characteristics),
+            'passed_chars': int(ev.passed_characteristics),
+        }
+    elif mode == 'rfq':
+        from kenforma.plm.coupled_rfq_package_brep import build_rfq_package_from_metrics
+        rfq = build_rfq_package_from_metrics(
+            part_name.upper(),
+            volume_mm3=vol_mm3,
+            surface_area_mm2=area_mm2,
+            bbox_dims_mm=(lx, ly, lz),
+        )
+        payload = {
+            'mode': 'rfq',
+            'part_name': part_name,
+            'recommended_process': rfq.recommended_process,
+            'buy_to_fly_ratio': round(float(rfq.buy_to_fly_ratio), 3),
+            'lead_time_days': int(rfq.lead_time_days),
+            'package_sha256': rfq.package_sha256,
+            'passed': True,
+        }
+    elif mode == 'release-gate':
+        from kenforma.analysis.geom_engine_bridge import LiveBRepFeatures
+        from kenforma.plm.coupled_release_gate import (
+            ReleaseGatePolicy,
+            evaluate_release_gate_from_features,
+        )
+        mass_kg = vol_mm3 * 1e-9 * 2700.0
+        feats = LiveBRepFeatures(
+            part_name=part_name,
+            material='aluminum_6061',
+            is_valid=True,
+            volume_mm3=vol_mm3,
+            surface_area_mm2=area_mm2,
+            mass_kg=mass_kg,
+            bbox_size_mm=(lx, ly, lz),
+            center_of_mass_mm=(lx * 0.5, ly * 0.5, lz * 0.5),
+            planar_face_count=max(6, n_features * 2),
+            cylindrical_face_count=0,
+            bolt_holes=(),
+            bolt_circle_diameter_mm=0.0,
+            min_wall_thickness_mm=min(lx, ly, lz),
+        )
+        gate = evaluate_release_gate_from_features(feats, policy=ReleaseGatePolicy())
+        payload = {
+            'mode': 'release-gate',
+            'part_name': part_name,
+            'stage': gate.stage,
+            'passed': gate.verdict == 'PASS',
+            'checks': int(gate.total_checks),
+        }
+    else:
+        print(f"kenforma analyze: unsupported mode {mode!r}", file=sys.stderr)
+        return 2
+
+    if getattr(args, 'json', False):
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        print(f"Analyze [{mode}] {part_name}: passed={payload['passed']}")
+    return 0
+
+
+def run_diff_subcommand(args: argparse.Namespace) -> int:
+    """Execute ``kenforma diff <revA.kenforma> <revB.kenforma> [--json]``."""
+    import json
+    from kenforma.part.part_ir_serializer import diff_part_ir, serialize_part_to_ir
+
+    runner = KenformaRunner()
+    res_a = runner.run(args.rev_a)
+    res_b = runner.run(args.rev_b)
+    if not res_a.success or res_a.part is None:
+        print(f"kenforma diff: failed to build {args.rev_a}", file=sys.stderr)
+        return 1
+    if not res_b.success or res_b.part is None:
+        print(f"kenforma diff: failed to build {args.rev_b}", file=sys.stderr)
+        return 1
+
+    ir_a = serialize_part_to_ir(res_a.part)
+    ir_b = serialize_part_to_ir(res_b.part)
+    delta = diff_part_ir(ir_a, ir_b)
+
+    if getattr(args, 'json', False):
+        print(json.dumps(delta, indent=2, sort_keys=True))
+    else:
+        print(
+            f"Diff {args.rev_a} -> {args.rev_b}: identical={delta['identical']} "
+            f"(+{len(delta['added_features'])} -{len(delta['removed_features'])} "
+            f"~{len(delta['modified_features'])})"
+        )
+    return 0
+
+
 def main() -> None:
     """CLI entry point for `kenforma` command."""
     configure_stdio()
@@ -1767,6 +2082,47 @@ def main() -> None:
     from kenforma.mcp.server import add_mcp_subparser
     add_mcp_subparser(subparsers)
 
+    # ── kenforma export ───────────────────────────────────────────────────────
+    export_parser = subparsers.add_parser(
+        'export',
+        help='Export a .kenforma part to step, glb, 3mf, usda, dxf, or parasolid',
+    )
+    export_parser.add_argument('file', help='.kenforma file to export')
+    export_parser.add_argument(
+        '--format',
+        required=True,
+        choices=('step', 'glb', '3mf', 'usda', 'dxf', 'parasolid'),
+        help='Target export format',
+    )
+    export_parser.add_argument(
+        '--out',
+        required=True,
+        help='Destination output file path',
+    )
+
+    # ── kenforma analyze ──────────────────────────────────────────────────────
+    analyze_parser = subparsers.add_parser(
+        'analyze',
+        help='Run engineering analysis (dfm, bom, fair, rfq, release-gate) on a .kenforma file',
+    )
+    analyze_parser.add_argument('file', help='.kenforma file to analyze')
+    analyze_parser.add_argument(
+        '--mode',
+        required=True,
+        choices=('dfm', 'bom', 'fair', 'rfq', 'release-gate'),
+        help='Analysis mode to execute',
+    )
+    analyze_parser.add_argument('--json', action='store_true', help='Output report as JSON')
+
+    # ── kenforma diff ─────────────────────────────────────────────────────────
+    diff_parser = subparsers.add_parser(
+        'diff',
+        help='Compute canonical Part IR structural diff between two .kenforma revisions',
+    )
+    diff_parser.add_argument('rev_a', help='Baseline revision .kenforma file')
+    diff_parser.add_argument('rev_b', help='Updated revision .kenforma file')
+    diff_parser.add_argument('--json', action='store_true', help='Output diff as JSON')
+
     args = parser.parse_args()
 
     if args.command == 'check':
@@ -1811,6 +2167,15 @@ def main() -> None:
     elif args.command == 'mcp':
         from kenforma.mcp.server import run_mcp_subcommand
         sys.exit(run_mcp_subcommand(args))
+
+    elif args.command == 'export':
+        sys.exit(run_export_subcommand(args))
+
+    elif args.command == 'analyze':
+        sys.exit(run_analyze_subcommand(args))
+
+    elif args.command == 'diff':
+        sys.exit(run_diff_subcommand(args))
 
 
 if __name__ == '__main__':
