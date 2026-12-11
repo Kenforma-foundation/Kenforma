@@ -28,34 +28,51 @@ def test_real_part_benchmarks_plain_tier() -> None:
     mod = _load_bench_module()
     data = mod.run_all_benchmarks(include_occ=False)
     assert "environment" in data
-    assert len(data["rows"]) >= 18
+    assert "accelerator" in data["environment"]
+    assert len(data["rows"]) >= 25
     categories = {r["category"] for r in data["rows"]}
-    assert {"CLI", "Part API", "GPU Pipeline", "Solver", "Assembly"}.issubset(categories)
+    assert {
+        "CLI",
+        "Part API",
+        "Solver",
+        "Assembly",
+        "Multiphysics CLI",
+        "Multiphysics Part API",
+        "Scale GPU Pipeline",
+        "Scale Assembly",
+    }.issubset(categories)
     for row in data["rows"]:
         assert row["cold_ms"] >= 0.0
-        if row["category"] == "CLI":
+        if row["category"] in ("CLI", "Multiphysics CLI"):
             assert row["detail"] == "exit=0"
 
     md = mod.render_markdown_report(data)
     assert "| Category | Benchmark | Cold (ms) | Warm (ms) | Speedup | Details |" in md
     assert "ConstraintSolver + cluster_memo_cache" in md
+    assert "Accelerator / Compute Device" in md
 
 
 def test_performance_benchmarks_doc_has_real_measured_tables() -> None:
-    """Verify docs/performance-benchmarks.md exists and contains measured Wave 1+2 tables."""
+    """Verify docs/performance-benchmarks.md exists and contains measured Wave 1-4 tables."""
     assert BENCH_DOC.is_file()
     text = BENCH_DOC.read_text(encoding="utf-8")
     assert "## Environment" in text
     assert "## Measured Results" in text
     for expected in (
+        "Accelerator / Compute Device",
         "OCC Build + Cache",
+        "OCC STEP Cache",
         "Drawing Parallel HLR",
         "CLI",
         "Part API",
-        "GPU Pipeline",
+        "Multiphysics CLI",
+        "Multiphysics Part API",
+        "Scale GPU Pipeline",
+        "Scale Assembly",
         "Solver",
         "Assembly",
         "first_hour.kenforma",
+        "castle_dice_tower.kenforma",
         "drawings/bracket.kendraw",
     ):
         assert expected in text, f"Missing {expected!r} in docs/performance-benchmarks.md"
