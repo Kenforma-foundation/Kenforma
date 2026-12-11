@@ -55,7 +55,7 @@ import time
 import copy
 import weakref
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Callable, Optional, Union
 

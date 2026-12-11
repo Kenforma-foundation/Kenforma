@@ -5,6 +5,10 @@ from __future__ import annotations
 import copy
 import os
 import sys
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from kenforma.part._part_models import FeatureNode
 
 _FEATURE_NODE_COW_SKIP = frozenset({
     'status', 'compute_time', 'rebuild_count',
