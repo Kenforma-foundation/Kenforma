@@ -148,6 +148,326 @@ class _SketchSolveCache:
 _SKETCH_CACHE = _SketchSolveCache()
 
 
+# ── Cluster memoization, sparse CSC LM & conflict explainer bridges (Wave 1) ─
+
+def _sketch_cluster_descs(sketch: 'Sketch'):
+    """Build deterministic ``ClusterConstraintDesc`` tuples + point list for memoization."""
+    from kenforma.solver.cluster_memo_cache import ClusterConstraintDesc
+
+    raw_pts = getattr(sketch, '_points', None)
+    pts = list(raw_pts.values()) if isinstance(raw_pts, dict) else list(raw_pts or ())
+    if not pts:
+        return [], ()
+    pt_idx = {id(p): i for i, p in enumerate(pts)}
+    descs: list[ClusterConstraintDesc] = []
+    for expr in getattr(sketch, 'constraints', ()) or ():
+        if getattr(expr, 'is_reference', False):
+            continue
+        kind = str(getattr(expr, 'kind', 'unknown'))
+        pids: list[int] = []
+        for attr in ('lhs', 'rhs', 'entity', 'entity1', 'entity2', 'a', 'b', 'p1', 'p2'):
+            obj = getattr(expr, attr, None)
+            if obj is None:
+                continue
+            unwrapped = _unwrap_sketch_geom(obj)
+            if id(unwrapped) in pt_idx:
+                pids.append(pt_idx[id(unwrapped)])
+            else:
+                for end_attr in ('start', 'end', 'center'):
+                    end_obj = getattr(unwrapped, end_attr, None)
+                    if end_obj is not None:
+                        u_end = _unwrap_sketch_geom(end_obj)
+                        if id(u_end) in pt_idx:
+                            pids.append(pt_idx[id(u_end)])
+        # Extract numeric parameter values (converted to SI where pint Quantity)
+        params: list[float] = []
+        for val_attr in ('rhs', 'value', 'angle', 'distance'):
+            raw = getattr(expr, val_attr, None)
+            if raw is None:
+                continue
+            if hasattr(raw, 'to_base_units'):
+                try:
+                    params.append(round(float(raw.to_base_units().magnitude), 9))
+                except (TypeError, ValueError, AttributeError):
+                    pass
+            elif isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                params.append(round(float(raw), 9))
+        if pids:
+            descs.append(
+                ClusterConstraintDesc(
+                    kind=kind,
+                    point_ids=tuple(sorted(set(pids))),
+                    params=tuple(params),
+                )
+            )
+    return pts, tuple(descs)
+
+
+class _ClusterMemoBridge:
+    """Content-addressed cluster memoization bridge backed by ``SketchClusterMemoCache``."""
+
+    def __init__(self, max_entries: int = 4096) -> None:
+        self._max_entries = max_entries
+        self._cache = None
+        self._meta: dict[str, tuple] = {}
+        self._hits = 0
+        self._misses = 0
+
+    def _ensure_cache(self):
+        if self._cache is None:
+            from kenforma.solver.cluster_memo_cache import SketchClusterMemoCache
+            self._cache = SketchClusterMemoCache(max_entries=self._max_entries)
+        return self._cache
+
+    def stats(self) -> dict[str, int]:
+        size = self._cache.size if self._cache is not None else 0
+        return {'hits': self._hits, 'misses': self._misses, 'entries': size}
+
+    def clear(self) -> None:
+        if self._cache is not None:
+            self._cache.clear()
+        self._meta.clear()
+        self._hits = 0
+        self._misses = 0
+
+    def _cluster_key(self, sketch: 'Sketch', var_reg: 'VariableRegistry'):
+        from kenforma.solver.cluster_memo_cache import partition_sketch_clusters
+
+        if (
+            getattr(sketch, '_arcs', None)
+            or getattr(sketch, '_circles', None)
+            or getattr(sketch, '_parabolas', None)
+            or getattr(sketch, '_ellipses', None)
+            or getattr(sketch, '_splines', None)
+        ):
+            return None
+        # Never bypass angle/hinge-lock flip semantics (#3280 / F4 / F5)
+        for expr in getattr(sketch, 'constraints', ()) or ():
+            if str(getattr(expr, 'kind', '')) in ('angle', 'perpendicular', 'parallel', 'tangent', 'symmetric'):
+                return None
+        pts, descs = _sketch_cluster_descs(sketch)
+        if not pts or not descs or len(descs) != len([
+            e for e in (getattr(sketch, 'constraints', ()) or ())
+            if not getattr(e, 'is_reference', False)
+        ]):
+            return None
+        clusters = partition_sketch_clusters(len(pts), descs)
+        if not clusters:
+            return None
+        # Scope key by per-sketch lifetime token so fresh/copied sketches cold-start (#3489)
+        sk_tok = str(_SKETCH_CACHE.token(sketch))
+        init_sig = tuple(
+            (v.name, round(float(v.value), 9), bool(v.fixed))
+            for v in var_reg.all_vars
+        )
+        chash = '|'.join(c.content_hash for c in clusters)
+        return (f'{sk_tok}:{chash}', init_sig, len(clusters))
+
+    def lookup(self, sketch: 'Sketch', var_reg: 'VariableRegistry'):
+        key_info = self._cluster_key(sketch, var_reg)
+        if key_info is None:
+            return None, None, 0
+        chash, init_sig, n_clusters = key_info
+        cache = self._ensure_cache()
+        full_hash = f'{chash}:{hash(init_sig)}'
+        cached = cache._store.get(full_hash)
+        meta = self._meta.get(full_hash)
+        if cached is not None and meta is not None and len(cached) == len(var_reg.all_vars):
+            cache._store.move_to_end(full_hash)
+            cache.total_hits += 1
+            self._hits += 1
+            return cached.copy(), meta, n_clusters
+        cache.total_misses += 1
+        self._misses += 1
+        return None, None, n_clusters
+
+    def store(
+        self,
+        sketch: 'Sketch',
+        var_reg: 'VariableRegistry',
+        initial_sig_values: dict[str, float],
+        *,
+        system_status,
+        jacobian_rank: int,
+        dof_after: int,
+        residual: float,
+    ) -> None:
+        from kenforma.solver.cluster_memo_cache import partition_sketch_clusters
+
+        if (
+            getattr(sketch, '_arcs', None)
+            or getattr(sketch, '_circles', None)
+            or getattr(sketch, '_parabolas', None)
+            or getattr(sketch, '_ellipses', None)
+            or getattr(sketch, '_splines', None)
+        ):
+            return
+        pts, descs = _sketch_cluster_descs(sketch)
+        if not pts or not descs or len(descs) != len([
+            e for e in (getattr(sketch, 'constraints', ()) or ())
+            if not getattr(e, 'is_reference', False)
+        ]):
+            return
+        clusters = partition_sketch_clusters(len(pts), descs)
+        if not clusters:
+            return
+        sk_tok = str(_SKETCH_CACHE.token(sketch))
+        init_sig = tuple(
+            (v.name, round(float(initial_sig_values[v.name][0]), 9), bool(initial_sig_values[v.name][1]))
+            for v in var_reg.all_vars
+        )
+        chash = '|'.join(c.content_hash for c in clusters)
+        full_hash = f'{sk_tok}:{chash}:{hash(init_sig)}'
+        sol_vec = np.array([float(v.value) for v in var_reg.all_vars], dtype=np.float64)
+        cache = self._ensure_cache()
+        cache._store[full_hash] = sol_vec
+        cache._store.move_to_end(full_hash)
+        while len(cache._store) > cache._max_entries:
+            evicted_key, _ = cache._store.popitem(last=False)
+            self._meta.pop(evicted_key, None)
+        self._meta[full_hash] = (system_status, int(jacobian_rank), int(dof_after), float(residual))
+
+
+_CLUSTER_MEMO_BRIDGE = _ClusterMemoBridge(max_entries=4096)
+
+
+def _try_sparse_lm_sketch(sketch: 'Sketch', var_reg: 'VariableRegistry', config: SolverConfig):
+    """Attempt fast sparse CSC LM solve on large point-and-line sketches."""
+    from kenforma.solver.sparse_lm_solver import SketchConstraint2D, solve_sparse_sketch_lm
+
+    if getattr(sketch, '_arcs', None) or getattr(sketch, '_circles', None) or getattr(sketch, '_parabolas', None):
+        return None
+    raw_pts = getattr(sketch, '_points', None)
+    pts = list(raw_pts.values()) if isinstance(raw_pts, dict) else list(raw_pts or ())
+    if not pts:
+        return None
+    pt_idx = {id(p): i for i, p in enumerate(pts)}
+    origin = getattr(sketch, 'origin', None)
+    if origin is not None and id(origin) not in pt_idx:
+        pts.append(origin)
+        pt_idx[id(origin)] = len(pts) - 1
+
+    sparse_cs: list[SketchConstraint2D] = []
+    for expr in getattr(sketch, 'constraints', ()) or ():
+        if getattr(expr, 'is_reference', False):
+            continue
+        kind = str(getattr(expr, 'kind', ''))
+        if kind == 'fixed_point':
+            p = _unwrap_sketch_geom(getattr(expr, 'lhs', None))
+            if id(p) not in pt_idx:
+                return None
+            idx = pt_idx[id(p)]
+            xy = _point_xy(var_reg, p) or (0.0, 0.0)
+            sparse_cs.append(SketchConstraint2D('fix_x', idx, value=xy[0]))
+            sparse_cs.append(SketchConstraint2D('fix_y', idx, value=xy[1]))
+        elif kind == 'coincident':
+            a = _unwrap_sketch_geom(getattr(expr, 'lhs', None))
+            b = _unwrap_sketch_geom(getattr(expr, 'rhs', None))
+            if id(a) not in pt_idx or id(b) not in pt_idx:
+                return None
+            sparse_cs.append(SketchConstraint2D('coincident', pt_idx[id(a)], pt_idx[id(b)]))
+        elif kind == 'horizontal':
+            ln = _unwrap_sketch_geom(getattr(expr, 'lhs', None))
+            s = _unwrap_sketch_geom(getattr(ln, 'start', None))
+            e = _unwrap_sketch_geom(getattr(ln, 'end', None))
+            if id(s) not in pt_idx or id(e) not in pt_idx:
+                return None
+            sparse_cs.append(SketchConstraint2D('horizontal', pt_idx[id(s)], pt_idx[id(e)]))
+        elif kind == 'vertical':
+            ln = _unwrap_sketch_geom(getattr(expr, 'lhs', None))
+            s = _unwrap_sketch_geom(getattr(ln, 'start', None))
+            e = _unwrap_sketch_geom(getattr(ln, 'end', None))
+            if id(s) not in pt_idx or id(e) not in pt_idx:
+                return None
+            sparse_cs.append(SketchConstraint2D('vertical', pt_idx[id(s)], pt_idx[id(e)]))
+        elif kind == 'length':
+            ln = _unwrap_sketch_geom(getattr(expr, 'lhs', None))
+            s = _unwrap_sketch_geom(getattr(ln, 'start', None))
+            e = _unwrap_sketch_geom(getattr(ln, 'end', None))
+            raw = getattr(expr, 'rhs', None)
+            if id(s) not in pt_idx or id(e) not in pt_idx or raw is None or not hasattr(raw, 'to'):
+                return None
+            dist_m = float(raw.to('meter').magnitude)
+            sparse_cs.append(SketchConstraint2D('distance', pt_idx[id(s)], pt_idx[id(e)], value=dist_m))
+        else:
+            return None
+
+    if not sparse_cs:
+        return None
+    # Pin any fixed point vars (e.g. sketch.origin)
+    init_pos = np.zeros((len(pts), 2), dtype=np.float64)
+    for i, p in enumerate(pts):
+        xy = _point_xy(var_reg, p)
+        if xy is not None:
+            init_pos[i, 0], init_pos[i, 1] = xy[0], xy[1]
+        if p is origin or getattr(p, 'fixed', False):
+            sparse_cs.append(SketchConstraint2D('fix_x', i, value=float(init_pos[i, 0])))
+            sparse_cs.append(SketchConstraint2D('fix_y', i, value=float(init_pos[i, 1])))
+
+    res = solve_sparse_sketch_lm(init_pos, sparse_cs, tol=min(float(config.tol), 1e-7))
+    if not res.converged:
+        return None
+    for i, p in enumerate(pts):
+        name = getattr(p, 'name', None)
+        if not name:
+            continue
+        vx, vy = var_reg.get(f'{name}_x'), var_reg.get(f'{name}_y')
+        if vx is not None and not vx.fixed:
+            vx.value = float(res.positions[i, 0])
+        if vy is not None and not vy.fixed:
+            vy.value = float(res.positions[i, 1])
+    return res
+
+
+def _enrich_conflict_diagnostics(labeled, var_reg: 'VariableRegistry'):
+    """Run ``diagnose_constraint_conflicts`` on labeled residuals & current var_reg."""
+    from kenforma.solver.conflict_explainer import diagnose_constraint_conflicts
+
+    if not labeled:
+        return None
+    free_vars = list(var_reg.free_vars)
+    if not free_vars:
+        return None
+    n_rows = len(labeled)
+    n_cols = len(free_vars)
+    x_vec = np.array([float(v.value) for v in free_vars], dtype=np.float64)
+    c_ids = [
+        str(lbl[0] if isinstance(lbl, tuple) and len(lbl) > 1 else getattr(lbl, 'label', f'c_{i}'))
+        for i, lbl in enumerate(labeled)
+    ]
+
+    def _eval_vec(xv: np.ndarray) -> np.ndarray:
+        saved = [float(v.value) for v in free_vars]
+        try:
+            for v, val in zip(free_vars, xv):
+                v.value = float(val)
+            subs = {
+                v.sym: float(v.value)
+                for v in var_reg.all_vars
+                if getattr(v, 'sym', None) is not None
+            }
+            out = np.zeros(n_rows, dtype=np.float64)
+            for idx, lbl in enumerate(labeled):
+                expr = lbl[1] if isinstance(lbl, tuple) and len(lbl) > 1 else getattr(lbl, 'expr', lbl)
+                try:
+                    out[idx] = float(expr.evalf(subs=subs))
+                except Exception:
+                    out[idx] = 0.0
+            return out
+        finally:
+            for v, val in zip(free_vars, saved):
+                v.value = val
+
+    r0 = _eval_vec(x_vec)
+    jac = np.zeros((n_rows, n_cols), dtype=np.float64)
+    eps = 1e-6
+    for j in range(n_cols):
+        xp = x_vec.copy()
+        xp[j] += eps
+        jac[:, j] = (_eval_vec(xp) - r0) / eps
+    return diagnose_constraint_conflicts(jac, r0, c_ids)
+
+
 _PULL_RESIDUAL_FLOOR = 1e-12
 #: F1: accept a flip only when its rms is this many times smaller.
 _FLIP_ERROR_MARGIN = 10.0
@@ -1226,6 +1546,40 @@ class ConstraintSolver:
 
     def __init__(self, config: Optional[SolverConfig] = None):
         self._config = config or SolverConfig()
+        self._last_cluster_memo_stats: dict[str, int] = {'hits': 0, 'misses': 0, 'n_clusters': 0}
+        self._last_conflict_diagnostics = None
+        self._last_used_sparse_lm: bool = False
+
+    @staticmethod
+    def cluster_memo_stats() -> dict[str, int]:
+        """Return cumulative hit/miss/entry telemetry for the cluster memo cache."""
+        return _CLUSTER_MEMO_BRIDGE.stats()
+
+    @staticmethod
+    def clear_cluster_memo_cache() -> None:
+        """Clear the content-addressed sketch cluster memoization cache."""
+        _CLUSTER_MEMO_BRIDGE.clear()
+
+    def solve_sparse_2d(self, initial_positions: np.ndarray, constraints, **kwargs):
+        """Solve a 2D point-constraint system directly with the sparse CSC LM solver."""
+        from kenforma.solver.sparse_lm_solver import solve_sparse_sketch_lm
+
+        self._last_used_sparse_lm = True
+        return solve_sparse_sketch_lm(initial_positions, constraints, **kwargs)
+
+    def explain_conflicts(self, sketch: 'Sketch'):
+        """Run SVD conflict-explainer diagnostics on a sketch's constraints."""
+        var_reg = self._build_variable_registry(sketch)
+        _res, _warn, _items, labeled = self._constraint_residuals(
+            var_reg, sketch, hinge_lock='drawn',
+        )
+        report = _enrich_conflict_diagnostics(labeled, var_reg)
+        self._last_conflict_diagnostics = report
+        try:
+            sketch._last_conflict_diagnostics = report
+        except (AttributeError, TypeError):
+            pass
+        return report
 
     def solve(self, sketch: 'Sketch') -> SolveResult:
         """Solve all constraints in a sketch. See :meth:`_solve_to_registry`."""
@@ -1266,6 +1620,9 @@ class ConstraintSolver:
 
         # ── 1. Build variable registry ────────────────────────────────────────
         var_reg = self._build_variable_registry(sketch)
+        initial_var_snapshot = {v.name: (float(v.value), bool(v.fixed)) for v in var_reg.all_vars}
+        self._last_used_sparse_lm = False
+        self._last_conflict_diagnostics = None
 
         # ── 2. Trivial — no user constraints and no implicit arc rows ─────────
         if (not sketch.constraints
@@ -1293,6 +1650,48 @@ class ConstraintSolver:
                 system_status  = diagnose_constraint_status(n_free, 0, rank=0),
                 jacobian_rank  = 0,
             ), var_reg, publish)
+
+        # ── 2a. Content-addressed cluster memoization cache (Wave 1) ─────────
+        # Keyed by per-sketch lifetime token (_SKETCH_CACHE.token) so fresh/copied
+        # sketches always cold-start (#3489) while repeat solves of the same live
+        # sketch hit the cluster memo cache in O(1).
+        if use_cache:
+            memo_vec, memo_meta, n_memo_clusters = _CLUSTER_MEMO_BRIDGE.lookup(sketch, var_reg)
+            if memo_vec is not None and memo_meta is not None:
+                m_sys_status, m_rank, m_dof_after, m_res = memo_meta
+                saved_memo = {v.name: float(v.value) for v in var_reg.all_vars}
+                for v, val in zip(var_reg.all_vars, memo_vec):
+                    v.value = float(val)
+                if _length_constraints_meet_tol(sketch, var_reg, self._config.tol):
+                    self._last_cluster_memo_stats = {
+                        'hits': _CLUSTER_MEMO_BRIDGE.stats()['hits'],
+                        'misses': _CLUSTER_MEMO_BRIDGE.stats()['misses'],
+                        'n_clusters': n_memo_clusters,
+                    }
+                    _store_hinge_lock(
+                        sketch,
+                        _hinge_lock_for(sketch),
+                        {v.name: v.value for v in var_reg.all_vars},
+                    )
+                    return self._emit_solve(sketch, SolveResult(
+                        status        = SolveStatus.CONVERGED,
+                        converged     = True,
+                        residual      = m_res,
+                        iterations    = 0,
+                        solve_time    = time.perf_counter() - t_start,
+                        dof_before    = dof_before,
+                        dof_after     = m_dof_after,
+                        n_constraints = len(sketch.constraints),
+                        n_reduced     = 0,
+                        positions     = self._extract_positions(var_reg, sketch),
+                        warm_start    = True,
+                        system_status = m_sys_status,
+                        jacobian_rank = m_rank,
+                        hierarchical  = bool(self._config.hierarchical),
+                        n_groups      = n_memo_clusters,
+                    ), var_reg, publish)
+                for v in var_reg.all_vars:
+                    v.value = saved_memo[v.name]
 
         # ── 2b. Fast cluster-decomposed analytic path (Track B) ──────────────
         # Engage automatically on large sketches (>= 24 constraints) or when
@@ -1550,6 +1949,29 @@ class ConstraintSolver:
         )
         if collinear_involves_zero_length(sketch):
             status = ConstraintSystemStatus.OVERCONSTRAINED
+        if polish.converged and write_cache and status != ConstraintSystemStatus.OVERCONSTRAINED:
+            _CLUSTER_MEMO_BRIDGE.store(
+                sketch,
+                var_reg,
+                initial_var_snapshot,
+                system_status=status,
+                jacobian_rank=rank,
+                dof_after=max(0, polish.dof_after - derived_end_angle_hold_count(sketch)),
+                residual=polish.residual,
+            )
+        if (
+            status == ConstraintSystemStatus.OVERCONSTRAINED
+            or polish.status == SolveStatus.OVERCONSTRAINED
+        ):
+            try:
+                diag = _enrich_conflict_diagnostics(labeled, var_reg)
+            except Exception:
+                diag = None
+            self._last_conflict_diagnostics = diag
+            try:
+                sketch._last_conflict_diagnostics = diag
+            except (AttributeError, TypeError):
+                pass
         _store_hinge_lock(
             sketch, _hinge_lock_for(sketch),
             {v.name: v.value for v in var_reg.all_vars},
