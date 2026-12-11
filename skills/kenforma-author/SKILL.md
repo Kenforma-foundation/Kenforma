@@ -1010,25 +1010,32 @@ part.export_3mf('out/part.3mf')
 part.export_usda('out/part.usda')
 part.export_parasolid('out/part.x_t')
 
-# DFM, PLM release gate, sheet-metal unfold/fold, multibody combine & mold cavity
+# DFM, PLM release gate, coupled multiphysics, sheet-metal unfold/fold, multibody & mold
 dfm = part.analyze_dfm(process='cnc_3axis', use_occ=False)       # use_occ=True for live OCC B-Rep
 gate = part.release_gate(stage='CDR', revision='A', use_occ=False)
+modes = part.list_analysis_modes()                               # 17 modes (5 core + 12 multiphysics)
+cnc = part.analyze('cnc_cycle', use_occ=False)                   # creep|bolted_joint|gear_stress|composite_shell|cnc_cycle|radiation|reliability|contact|fracture|conjugate_ht|weld_distortion|emc
 unfold = part.unfold_fold(thickness_mm=2.0, bend_radius_mm=4.0, build_occ=False)
 merged = part.combine_bodies('add', 'Base', ['Boss'], new_name='MergedSolid')
 cavity = part.extract_cavity(wall_thickness_mm=3.0, draft_angle_deg=2.0, build_occ=False)
 ```
 
-From the shell, run headless export, engineering analysis, and revision diffing without writing a wrapper script:
+From the shell, run headless export, engineering/multiphysics analysis, and revision diffing without writing a wrapper script:
 
 ```bash
 kenforma export examples/first_hour.kenforma --format glb --out out/first_hour.glb
 # --format: step | glb | 3mf | usda | dxf | parasolid
 
-kenforma analyze examples/first_hour.kenforma --mode dfm --json
-# --mode: dfm | bom | fair | rfq | release-gate
+kenforma analyze --list-modes --json
+kenforma analyze examples/first_hour.kenforma --mode cnc_cycle [--use-occ] --json
+# --mode: dfm | bom | fair | rfq | release-gate | creep | bolted_joint | gear_stress
+#         composite_shell | cnc_cycle | radiation | reliability | contact | fracture
+#         conjugate_ht | weld_distortion | emc
 
 kenforma diff rev_a.kenforma rev_b.kenforma --json
 ```
+
+See `docs/releases/v0.3.0.md` and `docs/performance-benchmarks.md` for release notes and measured performance.
 
 ### Companion `v0.2.0` Agent Skills
 
