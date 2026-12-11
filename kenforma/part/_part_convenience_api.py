@@ -406,3 +406,15 @@ class PartConvenienceMixin:
         if build_occ:
             return build_core_cavity_split_brep(spec)
         return analyze_parting_and_shutoffs(spec)
+
+    def list_analysis_modes(self) -> tuple[str, ...]:
+        """Return all supported ``Part.analyze(mode)`` analysis mode names."""
+        from kenforma.part._part_multiphysics_api import list_analysis_modes
+
+        return list_analysis_modes()
+
+    def analyze(self, mode: str, *, use_occ: bool = False, **kwargs: Any) -> Any:
+        """Run any registered engineering or multiphysics analysis mode on this part."""
+        from kenforma.part._part_multiphysics_api import run_part_analysis
+
+        return run_part_analysis(self, mode, use_occ=use_occ, **kwargs)

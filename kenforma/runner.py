@@ -1797,8 +1797,26 @@ def run_export_subcommand(args: argparse.Namespace) -> int:
 
 
 def run_analyze_subcommand(args: argparse.Namespace) -> int:
-    """Execute ``kenforma analyze <file> --mode dfm|bom|fair|rfq|release-gate``."""
+    """Execute ``kenforma analyze <file> --mode <mode> [--json]`` or ``--list-modes``."""
     import json
+    from kenforma.part._part_multiphysics_api import (
+        ALL_ANALYSIS_MODES,
+        MULTIPHYSICS_MODES,
+        result_to_json_dict,
+    )
+
+    if getattr(args, 'list_modes', False):
+        if getattr(args, 'json', False):
+            print(json.dumps({'modes': list(ALL_ANALYSIS_MODES)}, indent=2))
+        else:
+            for m in ALL_ANALYSIS_MODES:
+                print(m)
+        return 0
+
+    if not getattr(args, 'file', None) or not getattr(args, 'mode', None):
+        print("kenforma analyze: <file> and --mode are required unless --list-modes is set", file=sys.stderr)
+        return 2
+
     runner = KenformaRunner()
     result = runner.run(args.file)
     if not result.success or result.part is None:
@@ -1953,6 +1971,9 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
             'passed': gate.verdict == 'PASS',
             'checks': int(gate.total_checks),
         }
+    elif mode in MULTIPHYSICS_MODES:
+        res = part.analyze(mode, use_occ=bool(getattr(args, 'use_occ', False)))
+        payload = result_to_json_dict(mode, part_name, res)
     else:
         print(f"kenforma analyze: unsupported mode {mode!r}", file=sys.stderr)
         return 2
@@ -2101,16 +2122,27 @@ def main() -> None:
     )
 
     # ── kenforma analyze ──────────────────────────────────────────────────────
+    from kenforma.part._part_multiphysics_api import ALL_ANALYSIS_MODES as _ANALYZE_MODES
     analyze_parser = subparsers.add_parser(
         'analyze',
-        help='Run engineering analysis (dfm, bom, fair, rfq, release-gate) on a .kenforma file',
+        help='Run engineering & multiphysics analysis on a .kenforma file',
     )
-    analyze_parser.add_argument('file', help='.kenforma file to analyze')
+    analyze_parser.add_argument('file', nargs='?', help='.kenforma file to analyze')
     analyze_parser.add_argument(
         '--mode',
-        required=True,
-        choices=('dfm', 'bom', 'fair', 'rfq', 'release-gate'),
+        required=False,
+        choices=_ANALYZE_MODES,
         help='Analysis mode to execute',
+    )
+    analyze_parser.add_argument(
+        '--list-modes',
+        action='store_true',
+        help='List all supported analysis modes and exit',
+    )
+    analyze_parser.add_argument(
+        '--use-occ',
+        action='store_true',
+        help='Use live OpenCASCADE B-Rep evaluation when available',
     )
     analyze_parser.add_argument('--json', action='store_true', help='Output report as JSON')
 
