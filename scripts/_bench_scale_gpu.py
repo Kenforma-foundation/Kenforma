@@ -232,3 +232,176 @@ def bench_multiphysics_cli_and_part_api(repo_root: Path) -> list[dict[str, Any]]
             }
         )
     return rows
+
+
+def bench_gpu_compute_kernels(
+    n_pairs: int = 10_000,
+    n_spheres: int = 10_000,
+    n_verts: int = 100_000,
+    sdf_grid: int = 64,
+) -> list[dict[str, Any]]:
+    """Benchmark v0.4.0 GPU/CUDA compute kernels with automatic backend telemetry."""
+    from kenforma.gpu._cuda_compute_kernels import (
+        detect_compute_backend,
+        gpu_batched_aabb_refit,
+        gpu_hiz_mdi_cull,
+        gpu_narrowband_sdf_boolean,
+        gpu_quantize_mesh_16bit,
+    )
+
+    info = detect_compute_backend("auto")
+    tag = f"backend={info.name} ({info.device}, gpu={info.is_gpu})"
+    rng = np.random.default_rng(4040)
+
+    n_nodes = n_pairs * 2
+    lo = rng.uniform(-50.0, 40.0, size=(n_nodes, 3)).astype(np.float32)
+    hi = lo + rng.uniform(0.5, 5.0, size=(n_nodes, 3)).astype(np.float32)
+    left_idx = np.arange(0, n_nodes, 2, dtype=np.int64)
+    right_idx = left_idx + 1
+    _pmin, _pmax, tel_refit = gpu_batched_aabb_refit(lo, hi, left_idx, right_idx)
+
+    centers = rng.uniform(-20.0, 20.0, size=(n_spheres, 3)).astype(np.float32)
+    radii = rng.uniform(0.2, 1.5, size=(n_spheres,)).astype(np.float32)
+    vp = np.eye(4, dtype=np.float32)
+    vp[0, 0] = 0.04
+    vp[1, 1] = 0.04
+    vp[2, 2] = 0.04
+    hiz = np.full((64, 64), 0.55, dtype=np.float32)
+    cull = gpu_hiz_mdi_cull(centers, radii, vp, hiz_depth=hiz)
+
+    pos = rng.uniform(-50.0, 50.0, size=(n_verts, 3)).astype(np.float32)
+    nrm = rng.normal(size=(n_verts, 3)).astype(np.float32)
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
+    qbuf = gpu_quantize_mesh_16bit(pos, nrm)
+
+    sdf_a = rng.uniform(-5.0, 5.0, size=(sdf_grid, sdf_grid, sdf_grid)).astype(np.float32)
+    sdf_b = rng.uniform(-5.0, 5.0, size=(sdf_grid, sdf_grid, sdf_grid)).astype(np.float32)
+    _sdf_out, tel_sdf = gpu_narrowband_sdf_boolean(
+        sdf_a, sdf_b, op="union", band_width=3.0, smooth_k=0.5,
+    )
+
+    return [
+        {
+            "category": "GPU Compute Kernels",
+            "name": f"gpu_batched_aabb_refit ({n_pairs:,} pairs)",
+            "cold_ms": tel_refit.elapsed_ms,
+            "warm_ms": None,
+            "speedup_x": None,
+            "detail": tag,
+        },
+        {
+            "category": "GPU Compute Kernels",
+            "name": f"gpu_hiz_mdi_cull ({n_spheres:,} spheres)",
+            "cold_ms": cull.telemetry.elapsed_ms,
+            "warm_ms": None,
+            "speedup_x": None,
+            "detail": f"{cull.hiz_survivors}/{n_spheres} vis, {tag}",
+        },
+        {
+            "category": "GPU Compute Kernels",
+            "name": f"gpu_quantize_mesh_16bit ({n_verts:,} verts)",
+            "cold_ms": qbuf.telemetry.elapsed_ms,
+            "warm_ms": None,
+            "speedup_x": None,
+            "detail": f"{qbuf.compression_ratio:.2f}x ratio, {tag}",
+        },
+        {
+            "category": "GPU Compute Kernels",
+            "name": f"gpu_narrowband_sdf_boolean ({sdf_grid}^3 = {sdf_grid**3:,} vox)",
+            "cold_ms": tel_sdf.elapsed_ms,
+            "warm_ms": None,
+            "speedup_x": None,
+            "detail": f"smooth union, {tag}",
+        },
+    ]
+
+
+def _make_stepped_plate_part(*, top_boss_depth_mm: float = 10.0) -> Any:
+    """Build a multi-feature OCC Part with base, 3 stepped bosses, fillet, and top boss."""
+    from kenforma.color import ColorRegistry
+    from kenforma.part import Material, Part
+    from kenforma.units import UnitSystem, mm
+
+    part = Part(
+        name="partial_rebuild_bench",
+        units=UnitSystem("mm", "degree"),
+        material=Material.aluminum(),
+        registry=ColorRegistry(),
+    )
+    z = 0.0 * mm
+
+    @part.sketch(part.XY_plane)
+    def base_sk(sk):
+        sk.polyline([(z, z), (80.0 * mm, z), (80.0 * mm, 60.0 * mm), (z, 60.0 * mm)], name="b0")
+        return sk
+
+    part.extrude(base_sk, depth=10.0 * mm, name="BasePlate")
+    part.fillet(part.named_face("BasePlate.top"), radius=1.5 * mm, name="BaseFillet")
+
+    @part.sketch(part.plane_from_face("BasePlate.top"))
+    def mid1_sk(sk):
+        sk.polyline(
+            [(8.0 * mm, 8.0 * mm), (72.0 * mm, 8.0 * mm), (72.0 * mm, 52.0 * mm), (8.0 * mm, 52.0 * mm)],
+            name="b1",
+        )
+        return sk
+
+    part.extrude(mid1_sk, depth=8.0 * mm, name="StepOne")
+    part.fillet(part.named_face("StepOne.top"), radius=1.2 * mm, name="StepOneFillet")
+
+    @part.sketch(part.plane_from_face("StepOne.top"))
+    def mid2_sk(sk):
+        sk.polyline(
+            [(16.0 * mm, 14.0 * mm), (64.0 * mm, 14.0 * mm), (64.0 * mm, 46.0 * mm), (16.0 * mm, 46.0 * mm)],
+            name="b2",
+        )
+        return sk
+
+    part.extrude(mid2_sk, depth=8.0 * mm, name="StepTwo")
+
+    @part.sketch(part.plane_from_face("StepTwo.top"))
+    def top_sk(sk):
+        sk.polyline(
+            [(24.0 * mm, 20.0 * mm), (56.0 * mm, 20.0 * mm), (56.0 * mm, 40.0 * mm), (24.0 * mm, 40.0 * mm)],
+            name="b3",
+        )
+        return sk
+
+    part.extrude(top_sk, depth=top_boss_depth_mm * mm, name="TopBoss")
+    return part
+
+
+def bench_occ_prefix_checkpoint_partial_rebuild() -> list[dict[str, Any]]:
+    """Benchmark cold full OCC build vs editing last feature with PrefixCheckpointStore."""
+    from kenforma.export._step._eval_prefix_checkpoint import PrefixCheckpointStore
+    from kenforma.export._step.evaluator import FeatureEvaluator
+
+    store = PrefixCheckpointStore(max_entries=64)
+    part_cold = _make_stepped_plate_part(top_boss_depth_mm=10.0)
+    t0 = time.perf_counter()
+    ev_cold = FeatureEvaluator(part_cold, prefix_checkpoints=store)
+    ev_cold.evaluate(use_cache=True)
+    cold_ms = (time.perf_counter() - t0) * 1000.0
+
+    part_edited = _make_stepped_plate_part(top_boss_depth_mm=18.0)
+    t1 = time.perf_counter()
+    ev_partial = FeatureEvaluator(part_edited, prefix_checkpoints=store)
+    ev_partial.evaluate(use_cache=True)
+    partial_ms = (time.perf_counter() - t1) * 1000.0
+    tel = ev_partial.partial_rebuild_telemetry
+    assert tel is not None
+
+    return [
+        {
+            "category": "OCC Partial Rebuild",
+            "name": "PrefixCheckpointStore (10-feature edit last)",
+            "cold_ms": cold_ms,
+            "warm_ms": partial_ms,
+            "speedup_x": cold_ms / max(partial_ms, 1e-4),
+            "detail": (
+                f"resumed_idx={tel.resumed_from_index}, "
+                f"skipped={tel.features_skipped}/{tel.total_features}, "
+                f"rebuilt={tel.features_rebuilt}"
+            ),
+        }
+    ]
