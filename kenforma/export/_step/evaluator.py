@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import warnings
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from kenforma.export import _loft_guides
@@ -453,13 +454,35 @@ class FeatureEvaluator(ImportedBoolean, BooleanConfirm, LoftRailGap):
         should_cancel=None,
         subdag_cache=None,
         batch_cuts: bool = True,
+        boolean_healing: bool = True,
+        tess_cache=None,
+        persistent_cache=None,
     ):
         self._part = part
         self._posed = posed
         self._track_history = bool(track_history)
         self._should_cancel = should_cancel
         self._batch_cuts = bool(batch_cuts)
+        self._boolean_healing = bool(boolean_healing)
+        self._boolean_healing_events: list[dict] = []
+        self._last_boolean_healing_count = 0
         self._last_batched_cut_count = 0
+        self._last_persistent_cache_hit = False
+        self._last_tess_result = None
+        if tess_cache is True:
+            from kenforma.geometry.incremental_tess_cache import IncrementalTessCache
+            self._tess_cache = IncrementalTessCache()
+        elif tess_cache not in (None, False):
+            self._tess_cache = tess_cache
+        else:
+            self._tess_cache = None
+        if isinstance(persistent_cache, (str, Path)):
+            from kenforma.geometry.persistent_brep_cache import PersistentBRepDiskCache
+            self._persistent_cache = PersistentBRepDiskCache(persistent_cache)
+        elif persistent_cache not in (None, False):
+            self._persistent_cache = persistent_cache
+        else:
+            self._persistent_cache = None
         if subdag_cache is True:
             from kenforma.geometry.subdag_cache import default_subdag_cache
             self._subdag_cache = default_subdag_cache()
@@ -511,6 +534,11 @@ class FeatureEvaluator(ImportedBoolean, BooleanConfirm, LoftRailGap):
             return None
         return self._lineage.snapshot()
 
+    @property
+    def boolean_healing_events(self) -> tuple[dict, ...]:
+        """Return progressive boolean healing telemetry recorded in the last evaluate()."""
+        return tuple(self._boolean_healing_events)
+
     def evaluate(self, *, stop_after=None, use_cache=True, should_cancel=None):
         """
         Walk the feature tree and return (compound, [solids]).
@@ -558,6 +586,9 @@ class FeatureEvaluator(ImportedBoolean, BooleanConfirm, LoftRailGap):
         self._part_has_body_op = None
         self._last_subdag_resume_index = -1
         self._last_batched_cut_count = 0
+        self._boolean_healing_events = []
+        self._last_boolean_healing_count = 0
+        self._last_persistent_cache_hit = False
         cancel_cb = should_cancel if should_cancel is not None else self._should_cancel
         if cancel_cb is not None and cancel_cb():
             raise RebuildCancelledError('Part rebuild cancelled before start.')
@@ -651,12 +682,22 @@ class FeatureEvaluator(ImportedBoolean, BooleanConfirm, LoftRailGap):
         # unknown name raises above so this walk never restores the
         # full-model checkpoint.
         subdag_active = bool(use_cache and self._subdag_cache is not None)
-        if use_cache and (checkpoints_enabled() or subdag_active):
+        persistent_active = bool(
+            use_cache and stop_after is None and self._persistent_cache is not None
+        )
+        if use_cache and (checkpoints_enabled() or subdag_active or persistent_active):
             try:
                 from kenforma.geometry.subdag_cache import compute_prefix_digests
                 prefix_hashes = compute_prefix_digests(self._part)
             except Exception:
                 prefix_hashes = None
+        persistent_key = None
+        if persistent_active and prefix_hashes is not None:
+            persistent_key = self._persistent_cache_key(prefix_hashes)
+            restored_persistent = self._load_persistent_brep(persistent_key)
+            if restored_persistent is not None:
+                self._last_persistent_cache_hit = True
+                return restored_persistent
 
         # One list, the viewport's list. Suppression, the rollback
         # bar and an inactive source chain are decided in
@@ -945,7 +986,206 @@ class FeatureEvaluator(ImportedBoolean, BooleanConfirm, LoftRailGap):
 
         if stop_after is None and use_cache and not prefix_failed and self._subdag_cache is None:
             store_evaluated(self, compound, shapes)
+        if (
+            persistent_key is not None
+            and current_solid is not None
+            and not prefix_failed
+        ):
+            self._store_persistent_brep(persistent_key, current_solid)
         return compound, shapes
+
+    def _persistent_cache_key(self, prefix_hashes) -> str:
+        """Compute canonical SHA-256 key for ``PersistentBRepDiskCache``."""
+        from kenforma.geometry.persistent_brep_cache import compute_cache_key
+        return compute_cache_key(
+            'evaluator_brep_v1',
+            {
+                'part': getattr(self._part, 'name', ''),
+                'posed': bool(self._posed),
+                'prefixes': list(prefix_hashes),
+            },
+        )
+
+    def _load_persistent_brep(self, key: str):
+        """Restore a cached solid from ``PersistentBRepDiskCache`` if present."""
+        import os
+        import tempfile
+
+        try:
+            hit = self._persistent_cache.get_bytes(key)
+            if hit is None:
+                return None
+            payload, meta = hit
+            from OCC.Core.BRep import BRep_Builder
+            from OCC.Core.TopoDS import TopoDS_Compound, TopoDS_Shape
+            from kenforma.geometry.disk_cache import _bintools
+
+            fd, tmp_path = tempfile.mkstemp(prefix='.kf_pbrep_', suffix='.brep')
+            try:
+                with os.fdopen(fd, 'wb') as f:
+                    f.write(payload)
+                shape = TopoDS_Shape()
+                if not _bintools().Read(shape, tmp_path):
+                    return None
+            finally:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+            builder = BRep_Builder()
+            compound = TopoDS_Compound()
+            builder.MakeCompound(compound)
+            builder.Add(compound, shape)
+            for w in meta.get('warnings', ()):
+                self._warnings.append(str(w))
+            return compound, [shape]
+        except Exception:
+            return None
+
+    def _store_persistent_brep(self, key: str, solid) -> None:
+        """Persist a built OCC solid into ``PersistentBRepDiskCache``."""
+        import os
+        import tempfile
+
+        try:
+            from kenforma.geometry.disk_cache import _bintools
+
+            fd, tmp_path = tempfile.mkstemp(prefix='.kf_pbrep_', suffix='.brep')
+            os.close(fd)
+            try:
+                tools = _bintools()
+                try:
+                    from OCC.Core.BinTools import BinTools_FormatVersion_CURRENT
+                    ok = tools.Write(
+                        solid, tmp_path, False, False,
+                        BinTools_FormatVersion_CURRENT,
+                    )
+                except TypeError:
+                    ok = tools.Write(solid, tmp_path)
+                if not ok:
+                    return
+                with open(tmp_path, 'rb') as f:
+                    payload = f.read()
+            finally:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+            self._persistent_cache.put_bytes(
+                key,
+                payload,
+                metadata={
+                    'part': getattr(self._part, 'name', ''),
+                    'warnings': list(self._warnings),
+                },
+            )
+        except Exception:
+            return
+
+    def tessellate_solid_incremental(
+        self,
+        solid,
+        *,
+        linear_deflection_mm: float = 0.1,
+        angular_deflection_rad: float = 0.2,
+    ):
+        """Tessellate *solid* per-face through :class:`IncrementalTessCache`.
+
+        Unchanged faces reuse cached triangle buffers by content hash; only
+        modified or added faces run OCC ``BRepMesh_IncrementalMesh``.
+        """
+        import numpy as np
+        from OCC.Core.Bnd import Bnd_Box
+        from OCC.Core.BRep import BRep_Tool
+        from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
+        from OCC.Core.BRepBndLib import brepbndlib
+        from OCC.Core.BRepGProp import brepgprop
+        from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh
+        from OCC.Core.GProp import GProp_GProps
+        from OCC.Core.TopAbs import TopAbs_FACE
+        from OCC.Core.TopExp import TopExp_Explorer
+        from OCC.Core.TopLoc import TopLoc_Location
+        from OCC.Core.TopoDS import topods
+
+        from kenforma.geometry.incremental_tess_cache import (
+            FaceMeshBuffer,
+            FaceTessSpec,
+            IncrementalTessCache,
+        )
+
+        if self._tess_cache is None:
+            self._tess_cache = IncrementalTessCache()
+
+        specs = []
+        faces_by_id = {}
+        exp = TopExp_Explorer(solid, TopAbs_FACE)
+        idx = 0
+        while exp.More():
+            face = topods.Face(exp.Current())
+            surf = BRepAdaptor_Surface(face)
+            stype = str(surf.GetType())
+            sp = GProp_GProps()
+            brepgprop.SurfaceProperties(face, sp)
+            area = round(float(sp.Mass()), 5)
+            com = sp.CentreOfMass()
+            bb = Bnd_Box()
+            brepbndlib.AddOptimal(face, bb, False, False)
+            x0, y0, z0, x1, y1, z1 = bb.Get()
+            fid = f'face_{idx}'
+            faces_by_id[fid] = face
+            specs.append(
+                FaceTessSpec(
+                    face_id=fid,
+                    surface_type=stype,
+                    geometry_signature={
+                        'area': area,
+                        'com': [round(float(com.X()), 4), round(float(com.Y()), 4), round(float(com.Z()), 4)],
+                        'bbox': [round(float(v), 4) for v in (x0, y0, z0, x1, y1, z1)],
+                    },
+                    linear_deflection_mm=linear_deflection_mm,
+                    angular_deflection_rad=angular_deflection_rad,
+                )
+            )
+            idx += 1
+            exp.Next()
+
+        def _tessellate_face(spec: FaceTessSpec, content_hash: str) -> FaceMeshBuffer:
+            face = faces_by_id[spec.face_id]
+            BRepMesh_IncrementalMesh(
+                face,
+                spec.linear_deflection_mm,
+                False,
+                spec.angular_deflection_rad,
+                False,
+            )
+            loc = TopLoc_Location()
+            tri = BRep_Tool.Triangulation(face, loc)
+            if tri is None or tri.NbNodes() == 0 or tri.NbTriangles() == 0:
+                empty_v = np.zeros((0, 3), dtype=np.float32)
+                empty_i = np.zeros((0, 3), dtype=np.uint32)
+                return FaceMeshBuffer(spec.face_id, content_hash, empty_v, empty_i, empty_v)
+            trsf = loc.Transformation()
+            n_nodes = tri.NbNodes()
+            verts = np.empty((n_nodes, 3), dtype=np.float32)
+            for i in range(1, n_nodes + 1):
+                p = tri.Node(i).Transformed(trsf)
+                verts[i - 1] = (p.X(), p.Y(), p.Z())
+            n_tris = tri.NbTriangles()
+            indices = np.empty((n_tris, 3), dtype=np.uint32)
+            for i in range(1, n_tris + 1):
+                n1, n2, n3 = tri.Triangle(i).Get()
+                indices[i - 1] = (n1 - 1, n2 - 1, n3 - 1)
+            norms = np.zeros_like(verts)
+            v0 = verts[indices[:, 0]]
+            v1 = verts[indices[:, 1]]
+            v2 = verts[indices[:, 2]]
+            fn = np.cross(v1 - v0, v2 - v0)
+            np.add.at(norms, indices[:, 0], fn)
+            np.add.at(norms, indices[:, 1], fn)
+            np.add.at(norms, indices[:, 2], fn)
+            lens = np.linalg.norm(norms, axis=1, keepdims=True)
+            norms = np.divide(norms, np.maximum(lens, 1e-12), dtype=np.float32)
+            return FaceMeshBuffer(spec.face_id, content_hash, verts, indices, norms)
+
+        combined = self._tess_cache.rebuild_mesh(specs, _tessellate_face)
+        self._last_tess_result = combined
+        return combined
 
     def _apply_part_pose(self, solid):
         """Apply ``Part._pose`` in millimetres. Skip identity / unposed."""
@@ -4695,9 +4935,31 @@ class FeatureEvaluator(ImportedBoolean, BooleanConfirm, LoftRailGap):
             except Exception as exc:
                 if not exact_report:
                     exact_report = str(exc)
-                if result is None:
-                    self._refuse_boolean(
-                        self._native_boolean_refuse(refuse, exact_report))
+        if (
+            (result is None or not result_valid)
+            and self._boolean_healing
+            and not isinstance(b, (list, tuple))
+        ):
+            try:
+                from kenforma.geometry.boolean_healing import execute_healed_boolean
+
+                healed_res = execute_healed_boolean(op_name, a, b)
+                if healed_res.success and healed_res.shape is not None:
+                    result = healed_res.shape
+                    result_valid = True
+                    used_fuzzy = True
+                    healed = True
+                    self._last_boolean_healing_count += 1
+                    self._boolean_healing_events.append({
+                        'op': op_name,
+                        'attempts': healed_res.attempts,
+                        'fuzzy_used_mm': healed_res.fuzzy_used_mm,
+                        'unified_faces_before': healed_res.unified_faces_before,
+                        'unified_faces_after': healed_res.unified_faces_after,
+                    })
+            except Exception as exc:
+                if not exact_report:
+                    exact_report = str(exc)
         if result is None:
             self._refuse_boolean(
                 self._native_boolean_refuse(refuse, exact_report))
