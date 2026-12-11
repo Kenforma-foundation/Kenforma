@@ -1,8 +1,6 @@
 """CI monolith LOC ratchet enforcing shrinking ceilings on core modules.
 
-Wave 6A locks `kenforma/solver/aidl.py` and `kenforma/drawing/binding/occ_attrs.py`
-strictly at or below 5,000 LOC and caps the remaining three core modules at their
-current Wave 5 ceilings (to be tightened to <= 5,000 LOC in Wave 6B).
+Wave 6B locks all five core kernel modules strictly at or below 5,000 LOC.
 """
 
 from __future__ import annotations
@@ -18,9 +16,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MONOLITH_LOC_CEILINGS: dict[str, int] = {
     "kenforma/solver/aidl.py": 5_000,
     "kenforma/drawing/binding/occ_attrs.py": 5_000,
-    "kenforma/export/_step/evaluator.py": 8_100,
-    "kenforma/part/__init__.py": 7_300,
-    "kenforma/gpu/first_paint_lod.py": 6_600,
+    "kenforma/export/_step/evaluator.py": 5_000,
+    "kenforma/part/__init__.py": 5_000,
+    "kenforma/gpu/first_paint_lod.py": 5_000,
 }
 
 

@@ -533,13 +533,13 @@ Any `Part` instance exposes direct convenience and multiphysics methods without 
 - **Analysis, Release & 12 Multiphysics Modes:** `part.analyze_dfm(process='cnc_3axis', use_occ=False)`, `part.release_gate(stage='CDR', revision='A', use_occ=False)`, `part.list_analysis_modes()`, and `part.analyze(mode, use_occ=False, **kwargs)` for all 12 coupled multiphysics/CAM engines (`creep`, `bolted_joint`, `gear_stress`, `composite_shell`, `cnc_cycle`, `radiation`, `reliability`, `contact`, `fracture`, `conjugate_ht`, `weld_distortion`, `emc`).
 - **Sheet Metal, Multibody & Mold:** `part.unfold_fold(...)`, `part.combine_bodies(op, main_body, tool_bodies, new_name=...)`, `part.extract_cavity(...)`
 
-### Live Wired Hot-Path Architecture (`-25,826 LOC` Monolith Burn-Down)
+### Live Wired Hot-Path Architecture (`< 5,000 LOC` CI-Ratcheted Monolith Ceiling, `-44,170 LOC` / `-67.0%`)
 
-- **B-Rep Evaluator & STEP Export (`kenforma/export/_step/evaluator.py`, `-4,132 LOC`):** boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, per-face `IncrementalTessCache`, and content-addressed STEP output caching.
-- **Drawings (`kenforma/drawing/document.py` & `occ_attrs.py`, `-5,550 LOC`):** `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
-- **Solvers & Assemblies (`kenforma/solver/solver.py`, `aidl.py` `-2,618 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
-- **GPU Viewport & Part Kernel (`kenforma/gpu/first_paint_lod.py` `-12,096 LOC`, `kenforma/part/__init__.py` `-1,368 LOC`):** `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack`.
-- **Release Notes & Measured Benchmarks:** see `docs/releases/v0.3.0.md` and `docs/performance-benchmarks.md`.
+- **B-Rep Evaluator & STEP Export (`kenforma/export/_step/evaluator.py`, `4,683 LOC`):** prefix-checkpoint partial rebuild (`PrefixCheckpointStore`), parallel STEP export, boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, per-face `IncrementalTessCache`, and content-addressed STEP output caching.
+- **Drawings (`kenforma/drawing/document.py` & `occ_attrs.py`, `4,329 LOC`):** `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
+- **Solvers & Assemblies (`kenforma/solver/solver.py`, `aidl.py` `4,221 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
+- **GPU Compute & Part Kernel (`kenforma/gpu/first_paint_lod.py` `4,343 LOC`, `kenforma/part/__init__.py` `4,139 LOC`):** GPU/CUDA compute kernels (`_cuda_compute_kernels.py`), `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack`.
+- **Turnkey DX & Release Docs:** `Dockerfile` + `docker/environment-occ.yml`, `examples/showcase_pipeline.py`, `kenforma mcp --list-tools [--category <cat>]`, `docs/releases/v0.4.0.md`, and `docs/performance-benchmarks.md`.
 
 ---
 
