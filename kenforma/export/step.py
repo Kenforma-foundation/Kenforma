@@ -887,6 +887,13 @@ def _step_output_cache_key(part, config: StepExportConfig) -> Optional[str]:
             )
             for nf in named_faces
         )
+        pose = getattr(part, '_pose', None)
+        if pose is None:
+            pose_key = None
+        elif hasattr(pose, 'ravel'):
+            pose_key = tuple(round(float(x), 12) for x in pose.ravel())
+        else:
+            pose_key = repr(pose)
         return compute_cache_key(
             'step_output_v1',
             {
@@ -896,6 +903,7 @@ def _step_output_cache_key(part, config: StepExportConfig) -> Optional[str]:
                 'author': str(getattr(config, 'author', '') or ''),
                 'org': str(_resolved_organization(part, config)),
                 'colors': colors,
+                'pose': pose_key,
             },
         )
     except Exception:
