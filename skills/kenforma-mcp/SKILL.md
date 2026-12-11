@@ -130,11 +130,12 @@ In addition to `kenforma mcp`, agents can invoke one-shot CLI commands directly:
 
 ```bash
 kenforma export <file.kenforma> --format {step,glb,3mf,usda,dxf,parasolid} --out <path>
-kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate} [--json]
+kenforma analyze --list-modes [--json]
+kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate,creep,bolted_joint,gear_stress,composite_shell,cnc_cycle,radiation,reliability,contact,fracture,conjugate_ht,weld_distortion,emc} [--use-occ] [--json]
 kenforma diff <rev_a.kenforma> <rev_b.kenforma> [--json]
 ```
 
-Or call the 9 first-class `Part.*` convenience methods in Python (`part.export_glb()`, `part.export_3mf()`, `part.export_usda()`, `part.export_parasolid()`, `part.analyze_dfm()`, `part.release_gate()`, `part.unfold_fold()`, `part.combine_bodies()`, `part.extract_cavity()`). All core hot paths are live-wired under the hood: evaluator boolean healing + persistent B-Rep disk cache + incremental tessellation cache, parallel HLR + visibility cache + TNP v2 drawing binding, sparse LM + cluster memo cache + typed AIDL IR bridge, sparse SE(3) mate solver + spatial-hash clash broadphase, and Hi-Z/MDI culling + incremental BVH refit (`-8,007 LOC` monolith burn-down across `evaluator.py`, `part/__init__.py`, `occ_attrs.py`, and `aidl.py`).
+Or call the first-class `Part.*` convenience & multiphysics methods in Python (`part.export_glb()`, `part.export_3mf()`, `part.export_usda()`, `part.export_parasolid()`, `part.analyze_dfm()`, `part.release_gate()`, `part.analyze(mode, use_occ=False)`, `part.list_analysis_modes()`, `part.unfold_fold()`, `part.combine_bodies()`, `part.extract_cavity()`). All core hot paths are live-wired under the hood (`-25,826 LOC` monolith burn-down across `first_paint_lod.py`, `occ_attrs.py`, `evaluator.py`, `aidl.py`, and `part/__init__.py`; see `docs/releases/v0.3.0.md` and `docs/performance-benchmarks.md`).
 
 ## When to Call `kenforma mcp` vs Write `.kenforma` Directly
 

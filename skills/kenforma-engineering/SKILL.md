@@ -514,27 +514,32 @@ part.fillet(part.named_face('Base.top'), radius=2.0 * mm, name='TopFillet')
 # Multi-format export (step, glb, 3mf, usda, dxf, parasolid)
 kenforma export examples/first_hour.kenforma --format glb --out out/first_hour.glb
 
-# Engineering & PLM analysis (dfm, bom, fair, rfq, release-gate)
-kenforma analyze examples/first_hour.kenforma --mode release-gate --json
+# Engineering & coupled multiphysics analysis (17 modes: 5 core + 12 multiphysics)
+kenforma analyze --list-modes --json
+kenforma analyze examples/first_hour.kenforma --mode cnc_cycle [--use-occ] --json
+# --mode: dfm | bom | fair | rfq | release-gate | creep | bolted_joint | gear_stress
+#         composite_shell | cnc_cycle | radiation | reliability | contact | fracture
+#         conjugate_ht | weld_distortion | emc
 
 # Structural Part IR revision diff
 kenforma diff rev_a.kenforma rev_b.kenforma --json
 ```
 
-### First-Class `Part.*` Convenience Methods (`kenforma/part/_part_convenience_api.py`)
+### First-Class `Part.*` Convenience & Multiphysics Methods (`kenforma/part/_part_convenience_api.py`, `_part_multiphysics_api.py`)
 
-Any `Part` instance exposes nine direct convenience methods without manual boilerplate:
+Any `Part` instance exposes direct convenience and multiphysics methods without manual boilerplate:
 
 - **Export:** `part.export_glb(...)`, `part.export_3mf(...)`, `part.export_usda(...)`, `part.export_parasolid(...)`
-- **Analysis & Release:** `part.analyze_dfm(process='cnc_3axis', use_occ=False)` and `part.release_gate(stage='CDR', revision='A', use_occ=False)` (set `use_occ=True` for live OCC B-Rep inspection)
+- **Analysis, Release & 12 Multiphysics Modes:** `part.analyze_dfm(process='cnc_3axis', use_occ=False)`, `part.release_gate(stage='CDR', revision='A', use_occ=False)`, `part.list_analysis_modes()`, and `part.analyze(mode, use_occ=False, **kwargs)` for all 12 coupled multiphysics/CAM engines (`creep`, `bolted_joint`, `gear_stress`, `composite_shell`, `cnc_cycle`, `radiation`, `reliability`, `contact`, `fracture`, `conjugate_ht`, `weld_distortion`, `emc`).
 - **Sheet Metal, Multibody & Mold:** `part.unfold_fold(...)`, `part.combine_bodies(op, main_body, tool_bodies, new_name=...)`, `part.extract_cavity(...)`
 
-### Live Wired Hot-Path Architecture (`-8,007 LOC` Monolith Burn-Down)
+### Live Wired Hot-Path Architecture (`-25,826 LOC` Monolith Burn-Down)
 
-- **B-Rep Evaluator (`kenforma/export/_step/evaluator.py`, `-1,736 LOC`):** boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, and per-face `IncrementalTessCache`.
-- **Drawings (`kenforma/drawing/document.py` & `occ_attrs.py`, `-2,285 LOC`):** `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
+- **B-Rep Evaluator & STEP Export (`kenforma/export/_step/evaluator.py`, `-4,132 LOC`):** boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, per-face `IncrementalTessCache`, and content-addressed STEP output caching.
+- **Drawings (`kenforma/drawing/document.py` & `occ_attrs.py`, `-5,550 LOC`):** `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
 - **Solvers & Assemblies (`kenforma/solver/solver.py`, `aidl.py` `-2,618 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
-- **GPU Viewport & Part Kernel (`kenforma/gpu/first_paint_lod.py`, `kenforma/part/__init__.py` `-1,368 LOC`):** `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack`.
+- **GPU Viewport & Part Kernel (`kenforma/gpu/first_paint_lod.py` `-12,096 LOC`, `kenforma/part/__init__.py` `-1,368 LOC`):** `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack`.
+- **Release Notes & Measured Benchmarks:** see `docs/releases/v0.3.0.md` and `docs/performance-benchmarks.md`.
 
 ---
 

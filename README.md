@@ -42,22 +42,24 @@ Hit `F5` and the GPU sphere-traces it directly. No mesh tessellation, no STL exp
 
 ---
 
-## `v0.2.0` Highlights & AI Agent Skills
+## `v0.3.0` Highlights & AI Agent Skills
+
+See **[docs/releases/v0.3.0.md](docs/releases/v0.3.0.md)** for full release notes and **[docs/performance-benchmarks.md](docs/performance-benchmarks.md)** for real measured end-to-end benchmarks.
 
 - **95.8% SolidWorks / NX feature parity** (`250/261` shipped, `102/102` must-have rows) backed by a **100% plugin-driven `Part` kernel** (`90/90` feature methods) and **100/100** passing tasks on the deterministic Autonomous Engineering Benchmark (`kenforma.ai.bench_v20`).
 - **Deep CAD & Surfacing:** Sheet metal (`swept_flange`, `cross_break`, `insert_bends_rip`, `sm_vents`, `multibody_sheet_metal`, `band_parameters`, `unfold_fold_roundtrip`), 3D routing (`library_wizard`, `connection_points`, `route_assembly`, `harness_3d_router`, `pid_autorouter`), multi-body combine & intersect cavity, Class-A NURBS & unified surface controls, mold core/cavity splitting, 3D structural weldments, display states, freeze-bar ghosting, and 3D sketching.
-- **14 Live B-Rep-Coupled CAE / CAM / PLM Workflows:** Structural FEA, modal vibration, thermal resistance, internal CFD, DFM advisor, CAM feature recognition, tolerance stack-up, SE(3) clash kinematics, casting/AM orientation, sheet nesting, auto-drawing SVG sheets, ECO change-impact, and GO/NO-GO PLM release gates (`kenforma.analysis.canonical_registry` + `geom_engine_bridge`).
+- **14 Live B-Rep-Coupled CAE / CAM / PLM Workflows + 12 Multiphysics `Part.analyze()` / CLI Modes:** Structural FEA, modal vibration, thermal resistance, internal CFD, DFM advisor, CAM feature recognition, tolerance stack-up, SE(3) clash kinematics, casting/AM orientation, sheet nesting, auto-drawing SVG sheets, ECO change-impact, GO/NO-GO PLM release gates, plus `creep`, `bolted_joint`, `gear_stress`, `composite_shell`, `cnc_cycle`, `radiation`, `reliability`, `contact`, `fracture`, `conjugate_ht`, `weld_distortion`, and `emc`.
 - **Production Interop & Export (v11–v13):** Hierarchical STEP AP242 assemblies with semantic PMI & SHA-256 verification, Parasolid `.x_t` ASCII bridge, glTF 2.0/GLB PBR, 3MF AM packages, OpenUSD `.usda` scenes, DXF CAM layers, ERP/MRP indented BOM, AS9102 FAIR, and PDR/CDR/PRR Design-Review sign-off packs.
 - **Headless Engineering CLI (`kenforma export`, `kenforma analyze`, `kenforma diff`):**
   - `kenforma export <file.kenforma> --format {step,glb,3mf,usda,dxf,parasolid} --out <path>`
-  - `kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate} [--json]`
+  - `kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate,creep,bolted_joint,gear_stress,composite_shell,cnc_cycle,radiation,reliability,contact,fracture,conjugate_ht,weld_distortion,emc} [--use-occ] [--json]` (or `kenforma analyze --list-modes [--json]`)
   - `kenforma diff <rev_a.kenforma> <rev_b.kenforma> [--json]`
-- **First-Class `Part.*` Convenience API (`kenforma/part/_part_convenience_api.py`):** Direct methods on `Part` for `export_glb`, `export_3mf`, `export_usda`, `export_parasolid`, `analyze_dfm` (plain + live OCC), `release_gate` (plain + live OCC), `unfold_fold`, `combine_bodies`, and `extract_cavity`.
-- **Live Wired Hot-Path Architecture & `-8,007 LOC` Monolith Burn-Down:**
-  - **B-Rep Evaluator (`kenforma/export/_step/evaluator.py`, `-1,736 LOC`):** boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, and per-face `IncrementalTessCache`.
-  - **Drawings (`kenforma/drawing/document.py` & `kenforma/drawing/binding/occ_attrs.py`, `-2,285 LOC`):** multi-view `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
+- **First-Class `Part.*` Convenience & Multiphysics API (`kenforma/part/_part_convenience_api.py`, `_part_multiphysics_api.py`):** Direct methods on `Part` for `export_glb`, `export_3mf`, `export_usda`, `export_parasolid`, `analyze_dfm` (plain + live OCC), `release_gate` (plain + live OCC), `analyze(mode, ...)` / `list_analysis_modes()`, `unfold_fold`, `combine_bodies`, and `extract_cavity`.
+- **Live Wired Hot-Path Architecture & `-25,826 LOC` Monolith Burn-Down:**
+  - **B-Rep Evaluator & STEP Export (`kenforma/export/_step/evaluator.py`, `-4,132 LOC`):** boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, per-face `IncrementalTessCache`, and content-addressed STEP output caching.
+  - **Drawings (`kenforma/drawing/document.py` & `kenforma/drawing/binding/occ_attrs.py`, `-5,550 LOC`):** multi-view `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
   - **Constraint & Assembly Solvers (`kenforma/solver/solver.py`, `kenforma/solver/aidl.py` `-2,618 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
-  - **GPU Viewport & Part Kernel (`kenforma/gpu/first_paint_lod.py`, `kenforma/part/__init__.py` `-1,368 LOC`):** `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack` wired directly into first-paint LOD streaming.
+  - **GPU Viewport & Part Kernel (`kenforma/gpu/first_paint_lod.py` `-12,096 LOC`, `kenforma/part/__init__.py` `-1,368 LOC`):** `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack` wired directly into first-paint LOD streaming.
 
 ### AI Agent Skills (`skills/*/SKILL.md`)
 
