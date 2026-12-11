@@ -1,0 +1,15 @@
+name: kenforma-occ
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pythonocc-core=8.0.1.2
+  - numpy>=1.26
+  - scipy>=1.11
+  - sympy>=1.12
+  - pint>=0.23
+  - fonttools>=4.40
+  - pytest>=8.0
+  - pip
+  - pip:
+      - -e ..
