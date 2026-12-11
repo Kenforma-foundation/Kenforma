@@ -58,9 +58,12 @@ ITAR-controlled parts are never written without `allow_itar=True`.
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import replace
+import os
 from pathlib import Path
 from typing import Optional, TYPE_CHECKING
+import zlib
 
 from kenforma.export._step.errors import (
     BOOLEAN_STEP_WARN_KINDS,
@@ -637,6 +640,23 @@ class StepExporter:
         except FeatureBuildError as e:
             return StepExportResult(success=False, errors=[str(e)])
 
+        # ── Fast-path content-addressed STEP output cache ─────────────────────
+        step_cache_key = _step_output_cache_key(part, self._config)
+        if step_cache_key is not None and step_cache_key in _STEP_OUTPUT_CACHE:
+            compressed, c_shapes, c_faces, c_warnings = _STEP_OUTPUT_CACHE[step_cache_key]
+            _STEP_OUTPUT_CACHE.move_to_end(step_cache_key)
+            raw_step = zlib.decompress(compressed)
+            output_path.write_bytes(raw_step)
+            return StepExportResult(
+                success=True,
+                path=output_path,
+                n_shapes=c_shapes,
+                n_faces=c_faces,
+                file_size_bytes=len(raw_step),
+                warnings=list(c_warnings),
+                errors=[],
+            )
+
         # ── Evaluate feature tree → OCC shapes ───────────────────────────────
         evaluator = FeatureEvaluator(part)
         try:
@@ -796,6 +816,20 @@ class StepExporter:
 
         file_size = output_path.stat().st_size if output_path.exists() else 0
 
+        if step_cache_key is not None and output_path.exists() and file_size > 0:
+            try:
+                _STEP_OUTPUT_CACHE[step_cache_key] = (
+                    zlib.compress(output_path.read_bytes(), level=3),
+                    n_shapes,
+                    n_faces,
+                    tuple(warnings),
+                )
+                _STEP_OUTPUT_CACHE.move_to_end(step_cache_key)
+                while len(_STEP_OUTPUT_CACHE) > _STEP_OUTPUT_CACHE_MAX:
+                    _STEP_OUTPUT_CACHE.popitem(last=False)
+            except Exception:
+                pass
+
         return StepExportResult(
             success=True,
             path=output_path,
@@ -809,6 +843,55 @@ class StepExporter:
 
 
 # ── Convenience function ──────────────────────────────────────────────────────
+
+_STEP_OUTPUT_CACHE: OrderedDict[str, tuple[bytes, int, int, tuple[str, ...]]] = OrderedDict()
+_STEP_OUTPUT_CACHE_MAX = 16
+
+
+def clear_step_output_cache() -> None:
+    """Clear the in-process content-addressed STEP output cache."""
+    _STEP_OUTPUT_CACHE.clear()
+
+
+def _step_output_cache_key(part, config: StepExportConfig) -> Optional[str]:
+    """Compute a deterministic key for caching serialized AP214 STEP bytes."""
+    if os.environ.get('KENFORMA_STEP_CACHE', '1') == '0':
+        return None
+    if config.pmi or config.exploded or config.explode_view is not None:
+        return None
+    try:
+        from kenforma.geometry.hashing import part_geometry_hash
+        from kenforma.geometry.persistent_brep_cache import compute_cache_key
+        from kenforma.export._step import pmi as _pmi_mod
+        from kenforma.export._step import writer as _writer_mod
+
+        # Skip cache if a test monkeypatched header/binding/evaluator hooks on this facade.
+        if (
+            _bind_active_faces is not _pmi_mod._bind_active_faces
+            or _resolved_organization is not _writer_mod._resolved_organization
+        ):
+            return None
+
+        geom_hash = part_geometry_hash(part)
+        reg = getattr(part, '_registry', None)
+        colors = sorted(
+            (str(k), str(v))
+            for k, v in (getattr(reg, '_face_colors', None) or {}).items()
+        )
+        return compute_cache_key(
+            'step_output_v1',
+            {
+                'geom_hash': geom_hash,
+                'part_name': str(getattr(part, 'name', '') or ''),
+                'scheme': str(config.scheme.value),
+                'author': str(getattr(config, 'author', '') or ''),
+                'org': str(_resolved_organization(part, config)),
+                'colors': colors,
+            },
+        )
+    except Exception:
+        return None
+
 
 def export_step(
     part,
