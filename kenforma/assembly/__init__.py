@@ -4848,8 +4848,11 @@ class Assembly(ConfigurationMixin):
         # KenformaRunner._run_assembly_solve.
         self._preferred_backend = backend
         try:
-            result = solve_assembly(self, tol=tol, max_iter=max_iter,
-                                    verbose=verbose, backend=backend)
+            if backend == 'sparse_se3':
+                result = self._solve_via_sparse_se3(tol=tol, max_iter=max_iter)
+            else:
+                result = solve_assembly(self, tol=tol, max_iter=max_iter,
+                                        verbose=verbose, backend=backend)
             self._last_solve = result
             self._last_solve_error = False
             self._solve_generation = int(self._solve_generation) + 1
@@ -4861,6 +4864,216 @@ class Assembly(ConfigurationMixin):
             raise
         _follow_after_solve(self, None)
         return result
+
+    def _build_sparse_se3_problem(self):
+        """Translate active instances and supported mates into SE(3) solver inputs.
+
+        Returns ``(instances, initial_poses, se3_mates)`` or ``None`` if any
+        active mate uses a kind not supported by ``sparse_se3_solver``.
+        """
+        from kenforma.assembly.sparse_se3_solver import MateConstraintSE3, SE3Pose
+
+        active_insts = [
+            inst for inst in self._instances
+            if not bool(getattr(inst, 'suppressed', False))
+        ]
+        inst_index = {id(inst): idx for idx, inst in enumerate(active_insts)}
+        poses: list[SE3Pose] = []
+        se3_mates: list[MateConstraintSE3] = []
+
+        for idx, inst in enumerate(active_insts):
+            t_mat = np.asarray(inst.transform, dtype=np.float64)
+            rot = t_mat[:3, :3].copy()
+            trans = t_mat[:3, 3].copy()
+            poses.append(SE3Pose(rotation=rot, translation=trans))
+            if bool(getattr(inst, 'is_fixed', False)):
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='ground',
+                        body1=idx,
+                        p1=(float(trans[0]), float(trans[1]), float(trans[2])),
+                        weight=10.0,
+                    )
+                )
+
+        def _entity_pt_axis(ent):
+            pt = getattr(ent, 'point_local', None)
+            p_tup = (
+                (float(pt[0]), float(pt[1]), float(pt[2]))
+                if pt is not None
+                else (0.0, 0.0, 0.0)
+            )
+            ax = getattr(ent, 'normal_local', getattr(ent, 'direction_local', None))
+            a_tup = (
+                (float(ax[0]), float(ax[1]), float(ax[2]))
+                if ax is not None
+                else (0.0, 0.0, 1.0)
+            )
+            return p_tup, a_tup
+
+        for mate in self._mates:
+            if bool(getattr(mate, 'suppressed', False)):
+                continue
+            kind = getattr(mate, 'kind', None)
+            if kind == MateType.FIXED:
+                ent_a = getattr(mate, 'entity_a', None)
+                inst_a = getattr(ent_a, 'instance', ent_a)
+                if id(inst_a) in inst_index:
+                    b1 = inst_index[id(inst_a)]
+                    tr = poses[b1].translation
+                    se3_mates.append(
+                        MateConstraintSE3(
+                            kind='ground',
+                            body1=b1,
+                            p1=(float(tr[0]), float(tr[1]), float(tr[2])),
+                            weight=10.0,
+                        )
+                    )
+                continue
+
+            ent_a = getattr(mate, 'entity_a', None)
+            ent_b = getattr(mate, 'entity_b', None)
+            inst_a = getattr(ent_a, 'instance', None)
+            inst_b = getattr(ent_b, 'instance', None)
+            if id(inst_a) not in inst_index or id(inst_b) not in inst_index:
+                return None
+            b1 = inst_index[id(inst_a)]
+            b2 = inst_index[id(inst_b)]
+            p1, a1 = _entity_pt_axis(ent_a)
+            p2, a2 = _entity_pt_axis(ent_b)
+
+            if kind == MateType.COINCIDENT:
+                se3_mates.append(
+                    MateConstraintSE3(kind='coincident_point', body1=b1, body2=b2, p1=p1, p2=p2)
+                )
+                se3_mates.append(
+                    MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
+                )
+            elif kind in (MateType.CONCENTRIC, MateType.ALIGNED):
+                se3_mates.append(
+                    MateConstraintSE3(kind='coincident_point', body1=b1, body2=b2, p1=p1, p2=p2)
+                )
+                se3_mates.append(
+                    MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
+                )
+            elif kind == MateType.PARALLEL:
+                se3_mates.append(
+                    MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
+                )
+            elif kind == MateType.OFFSET:
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='distance_point',
+                        body1=b1,
+                        body2=b2,
+                        p1=p1,
+                        p2=p2,
+                        value=float(getattr(mate, 'offset_si', 0.0)),
+                    )
+                )
+            else:
+                return None
+
+        has_ground = any(m.kind == 'ground' for m in se3_mates)
+        if not has_ground and active_insts:
+            tr0 = poses[0].translation
+            se3_mates.append(
+                MateConstraintSE3(
+                    kind='ground',
+                    body1=0,
+                    p1=(float(tr0[0]), float(tr0[1]), float(tr0[2])),
+                    weight=10.0,
+                )
+            )
+        return active_insts, poses, se3_mates
+
+    def _solve_via_sparse_se3(
+        self,
+        *,
+        tol: float = 1e-8,
+        max_iter: int = 80,
+    ) -> 'MateSolveResult':
+        """Solve assembly mates using ``kenforma.assembly.sparse_se3_solver``."""
+        import time as _time
+        from kenforma.assembly.solver import MateSolveResult
+        from kenforma.assembly.sparse_se3_solver import solve_sparse_se3_mates
+
+        t0 = _time.perf_counter()
+        built = self._build_sparse_se3_problem()
+        if built is None:
+            raise ValueError(
+                "Assembly contains mates not supported by the 'sparse_se3' backend"
+            )
+        active_insts, init_poses, se3_mates = built
+        n_free = sum(1 for inst in active_insts if not bool(getattr(inst, 'is_fixed', False)))
+        if not active_insts or not se3_mates:
+            return MateSolveResult(
+                converged=True,
+                residual=0.0,
+                n_iter=0,
+                solve_time_ms=0.0,
+                n_free_instances=n_free,
+                n_constraints=len(se3_mates),
+                gradient_backend='sparse-se3',
+            )
+
+        se3_res = solve_sparse_se3_mates(
+            init_poses,
+            se3_mates,
+            max_iterations=max(1, int(max_iter)),
+            tol=float(tol),
+        )
+        for inst, pose in zip(active_insts, se3_res.poses):
+            if not bool(getattr(inst, 'is_fixed', False)):
+                mat = np.eye(4, dtype=np.float64)
+                mat[:3, :3] = pose.rotation
+                mat[:3, 3] = pose.translation
+                inst.transform = mat
+
+        elapsed_ms = (_time.perf_counter() - t0) * 1000.0
+        return MateSolveResult(
+            converged=bool(se3_res.converged),
+            residual=float(se3_res.residual_norm),
+            n_iter=int(se3_res.iterations),
+            solve_time_ms=elapsed_ms,
+            n_free_instances=n_free,
+            n_constraints=int(se3_res.num_equations),
+            gradient_backend='sparse-se3',
+            message=f"sparse-se3 (scipy={se3_res.used_scipy}, max_err={se3_res.max_error:.2e})",
+        )
+
+    def solve_mates(
+        self,
+        *,
+        tol: float = 1e-8,
+        max_iter: int = 500,
+        verbose: bool = False,
+        backend: str = 'auto',
+        sparse_se3_threshold: int = 20,
+    ) -> 'MateSolveResult':
+        """Solve assembly mates, auto-routing large mate graphs to ``sparse_se3_solver``.
+
+        When ``backend == 'sparse_se3'`` or when ``backend == 'auto'`` and the
+        assembly has at least ``sparse_se3_threshold`` active mates supported by
+        :func:`kenforma.assembly.sparse_se3_solver.solve_sparse_se3_mates`, runs
+        the block-sparse Lie-algebra SE(3) solver. Otherwise delegates to
+        :meth:`solve`.
+        """
+        if backend == 'sparse_se3':
+            return self.solve(tol=tol, max_iter=max_iter, verbose=verbose, backend='sparse_se3')
+
+        active_mates = [m for m in self._mates if not bool(getattr(m, 'suppressed', False))]
+        if backend == 'auto' and len(active_mates) >= int(sparse_se3_threshold):
+            if self._build_sparse_se3_problem() is not None:
+                res = self.solve(
+                    tol=tol,
+                    max_iter=min(max_iter, 80),
+                    verbose=verbose,
+                    backend='sparse_se3',
+                )
+                if res.converged:
+                    return res
+        return self.solve(tol=tol, max_iter=max_iter, verbose=verbose, backend=backend)
 
     def __setstate__(self, state) -> None:
         self.__dict__.update(state)
