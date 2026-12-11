@@ -138,6 +138,17 @@ def _call_names(node) -> list[str]:
 
 
 def _git_show(path: str) -> str:
+    has_commit = subprocess.run(
+        ['git', 'cat-file', '-e', f'{PINNED_MAIN}^{{commit}}'],
+        cwd=REPO,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if has_commit.returncode != 0:
+        pytest.skip(
+            f'Pinned historical commit {PINNED_MAIN[:10]} is not present in this clone'
+        )
     return subprocess.check_output(
         ['git', 'show', f'{PINNED_MAIN}:{path}'],
         cwd=REPO, text=True)
