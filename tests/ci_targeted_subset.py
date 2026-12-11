@@ -151,6 +151,7 @@ TARGETED_SUBSET: tuple[str, ...] = (
     'tests/test_ui_drawing_context.py',
     'tests/test_ui_mainwindow.py',
     'tests/test_unspecified_encoding.py',
+    'tests/test_v040_dx_and_mcp_catalog.py',
     'tests/test_vent_release_notes.py',
     'tests/test_visit_exodus_smoke.py',
 )
