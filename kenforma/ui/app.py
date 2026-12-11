@@ -309,7 +309,7 @@ class KenformaApplication(QApplication):
             pass
 
         self.setApplicationName('Kenforma')
-        self.setApplicationVersion('0.3.0')
+        self.setApplicationVersion('0.2.0')
         from kenforma.ui.settings import ORGANISATION, app_settings
         self.setOrganizationName(ORGANISATION)   # no spaces → cleaner registry key
         # Open this application's settings store before any panel reads
