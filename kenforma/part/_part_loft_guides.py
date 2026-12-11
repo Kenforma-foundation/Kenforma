@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from kenforma.part import Part
-
 
 class PartLoftGuidesMixin:
     """Multi-guide loft validation helpers extracted from Part."""
@@ -345,6 +340,8 @@ class PartLoftGuidesMixin:
 
     @staticmethod
     def _loft_guide_is_reversed(guide_pts, first_pts, last_pts) -> bool:
+        from kenforma.part import Part
+
         start, end = guide_pts[0], guide_pts[-1]
         d0f = Part._point_to_polyline_m(start, first_pts)
         d0l = Part._point_to_polyline_m(start, last_pts)
