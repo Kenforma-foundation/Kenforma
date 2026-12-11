@@ -8,10 +8,15 @@ compatibility.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import time
 from typing import Optional, Sequence
 
 import numpy as np
 
+from kenforma.gpu._cuda_compute_kernels import (
+    ComputeBackendInfo,
+    detect_compute_backend,
+)
 from kenforma.gpu._lod_types import FirstPaintGridHandle, FirstPaintLeafPack
 
 
@@ -45,6 +50,11 @@ class FirstPaintPipelineTelemetry:
     avg_vertex_compression_ratio: float
     last_cull_visible: int
     last_cull_mdi_draws: int
+    compute_backend: str = "numpy"
+    compute_device: str = "cpu"
+    compute_is_gpu: bool = False
+    last_cull_ms: float = 0.0
+    last_refit_ms: float = 0.0
 
 
 def cull_first_paint_hiz_mdi(
@@ -123,11 +133,13 @@ class FirstPaintGpuPipeline:
         *,
         leaf_size: int = 8,
         bloat_rebuild_threshold: float = 1.5,
+        backend: str = "auto",
     ) -> None:
         from kenforma.gpu.incremental_bvh_refit import IncrementalBvh
 
         self.aabb_min = np.asarray(aabb_min, dtype=np.float32).copy()
         self.aabb_max = np.asarray(aabb_max, dtype=np.float32).copy()
+        self._backend_info: ComputeBackendInfo = detect_compute_backend(backend)
         self._bvh = IncrementalBvh(
             self.aabb_min,
             self.aabb_max,
@@ -140,6 +152,13 @@ class FirstPaintGpuPipeline:
         self._total_moved = 0
         self._last_refit = None
         self._last_cull: Optional[HiZMdiCullTelemetry] = None
+        self._last_refit_ms = 0.0
+        self._last_cull_ms = 0.0
+
+    @property
+    def compute_backend_info(self) -> ComputeBackendInfo:
+        """Return active compute backend metadata."""
+        return self._backend_info
 
     @classmethod
     def from_leaf_pack(
@@ -215,6 +234,7 @@ class FirstPaintGpuPipeline:
         new_aabb_max: np.ndarray,
     ):
         """Apply O(K log N) selective BVH refit for moving instances."""
+        t0 = time.perf_counter()
         ids = np.asarray(instance_ids, dtype=np.int32)
         nmin = np.asarray(new_aabb_min, dtype=np.float32)
         nmax = np.asarray(new_aabb_max, dtype=np.float32)
@@ -225,6 +245,7 @@ class FirstPaintGpuPipeline:
         self._refit_calls += 1
         self._total_moved += int(stats.moved_instances)
         self._last_refit = stats
+        self._last_refit_ms = (time.perf_counter() - t0) * 1000.0
         return stats
 
     def cull_frame(
@@ -240,6 +261,7 @@ class FirstPaintGpuPipeline:
         """Cull live instances against frustum + optional Hi-Z pyramid and emit MDI commands."""
         from kenforma.gpu import first_paint_lod as _fpl
 
+        t0 = time.perf_counter()
         use_templates = templates if templates is not None else (
             self._mesh_templates if self._mesh_templates else None
         )
@@ -254,6 +276,7 @@ class FirstPaintGpuPipeline:
             depth_bias=depth_bias,
         )
         self._last_cull = tel
+        self._last_cull_ms = (time.perf_counter() - t0) * 1000.0
         return tel
 
     def telemetry(self) -> FirstPaintPipelineTelemetry:
@@ -279,6 +302,11 @@ class FirstPaintGpuPipeline:
             last_cull_mdi_draws=(
                 self._last_cull.mdi_draw_count if self._last_cull is not None else 0
             ),
+            compute_backend=self._backend_info.name,
+            compute_device=self._backend_info.device,
+            compute_is_gpu=self._backend_info.is_gpu,
+            last_cull_ms=self._last_cull_ms,
+            last_refit_ms=self._last_refit_ms,
         )
 
 
