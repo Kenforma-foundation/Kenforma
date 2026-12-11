@@ -129,13 +129,15 @@ assert det.deterministic
 In addition to `kenforma mcp`, agents can invoke one-shot CLI commands directly:
 
 ```bash
+kenforma mcp --list-tools [--category <cat>] [--json]
 kenforma export <file.kenforma> --format {step,glb,3mf,usda,dxf,parasolid} --out <path>
 kenforma analyze --list-modes [--json]
 kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate,creep,bolted_joint,gear_stress,composite_shell,cnc_cycle,radiation,reliability,contact,fracture,conjugate_ht,weld_distortion,emc} [--use-occ] [--json]
 kenforma diff <rev_a.kenforma> <rev_b.kenforma> [--json]
+python examples/showcase_pipeline.py
 ```
 
-Or call the first-class `Part.*` convenience & multiphysics methods in Python (`part.export_glb()`, `part.export_3mf()`, `part.export_usda()`, `part.export_parasolid()`, `part.analyze_dfm()`, `part.release_gate()`, `part.analyze(mode, use_occ=False)`, `part.list_analysis_modes()`, `part.unfold_fold()`, `part.combine_bodies()`, `part.extract_cavity()`). All core hot paths are live-wired under the hood (`-25,826 LOC` monolith burn-down across `first_paint_lod.py`, `occ_attrs.py`, `evaluator.py`, `aidl.py`, and `part/__init__.py`; see `docs/releases/v0.3.0.md` and `docs/performance-benchmarks.md`).
+Or inspect the 8-domain catalog programmatically via `kenforma.mcp.tool_catalog` (`get_tools_by_category`, `format_tool_catalog`), build the turnkey OCC container (`Dockerfile` + `docker/environment-occ.yml`), or call the first-class `Part.*` convenience & multiphysics methods in Python (`part.export_glb()`, `part.export_3mf()`, `part.export_usda()`, `part.export_parasolid()`, `part.analyze_dfm()`, `part.release_gate()`, `part.analyze(mode, use_occ=False)`, `part.list_analysis_modes()`, `part.unfold_fold()`, `part.combine_bodies()`, `part.extract_cavity()`). All five core kernel monoliths are locked strictly under `< 5,000 LOC` in CI (`-44,170 LOC` / `-67.0%` cumulative; see `docs/releases/v0.4.0.md` and `docs/performance-benchmarks.md`).
 
 ## When to Call `kenforma mcp` vs Write `.kenforma` Directly
 

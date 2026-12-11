@@ -1033,9 +1033,15 @@ kenforma analyze examples/first_hour.kenforma --mode cnc_cycle [--use-occ] --jso
 #         conjugate_ht | weld_distortion | emc
 
 kenforma diff rev_a.kenforma rev_b.kenforma --json
+kenforma mcp --list-tools [--category <cat>] [--json]
+
+# End-to-end Part build -> GLB/3MF/USDA export -> DFM / CNC / release-gate showcase
+python examples/showcase_pipeline.py
+# Turnkey Docker + OpenCASCADE 8.0.1.2 container (uses docker/environment-occ.yml)
+docker build -t kenforma .
 ```
 
-See `docs/releases/v0.3.0.md` and `docs/performance-benchmarks.md` for release notes and measured performance.
+See `docs/releases/v0.4.0.md` and `docs/performance-benchmarks.md` for release notes and measured performance.
 
 ### Companion `v0.2.0` Agent Skills
 
