@@ -1,0 +1,315 @@
+"""Elliptic cylinder surface-attribute extraction helpers (extracted from occ_attrs)."""
+
+from __future__ import annotations
+
+import math
+
+from kenforma.drawing.binding.occ_attrs import (
+    _OFFSET_RADIUS_EPS_MM,
+    _bezier_surface_identity,
+    _bezier_surface_poles_are_extrusion,
+    _bezier_surface_poles_are_planar,
+    _dir3,
+    _downcast_offset_surface,
+    _offset_basis_surface,
+    _offset_distance,
+    _parse_bezier_surface_poles,
+    _peel_trimmed_surface,
+)
+
+
+def _normalize_elliptic_cylinder_sections(poles):
+    """Return two 3-pole sections (rulings along V), or ``None``."""
+    if poles is None or len(poles) < 2 or len(poles[0]) < 2:
+        return None
+    n_v = len(poles)
+    n_u = len(poles[0])
+    if n_u == 3 and n_v == 2:
+        return poles[0], poles[1]
+    if n_u == 2 and n_v == 3:
+        return (
+            (poles[0][0], poles[1][0], poles[2][0]),
+            (poles[0][1], poles[1][1], poles[2][1]),
+        )
+    return None
+
+def _elliptic_cylinder_row_is_point(row, eps=1e-9):
+    origin = row[0]
+    return all(
+        math.sqrt(sum((pt[i] - origin[i]) ** 2 for i in range(3))) <= eps
+        for pt in row[1:])
+
+def _elliptic_cylinder_section_radii(row, origin, axis):
+    radii = []
+    for pt in row:
+        delta = tuple(pt[i] - origin[i] for i in range(3))
+        along = sum(delta[i] * axis[i] for i in range(3))
+        radial = tuple(delta[i] - along * axis[i] for i in range(3))
+        radii.append(math.sqrt(sum(c * c for c in radial)))
+    return tuple(radii)
+
+def _poles_are_elliptic_cylinder(poles, eps=1e-9):
+    """True when 3×2 / 2×3 poles are an elliptic-cylinder leftover.
+
+    Parallel rulings (a ruled extrusion). The section
+    is not circular — a circular cylinder stays on
+    #956. Concurrent rulings (elliptic cone) stay on
+    #1089. A planar patch is not this leftover. Pure
+    so the sandbox can pin the gate without OCC.
+    """
+    sections = _normalize_elliptic_cylinder_sections(poles)
+    if sections is None:
+        return False
+    if _bezier_surface_poles_are_planar(poles, eps):
+        return False
+    # Parallel rulings. Concurrent rulings are the
+    # Wave 172 elliptic-cone leftover (#1089).
+    if not _bezier_surface_poles_are_extrusion(poles, eps):
+        return False
+    row0, row1 = sections
+    if _elliptic_cylinder_row_is_point(row0, eps):
+        return False
+    if _elliptic_cylinder_row_is_point(row1, eps):
+        return False
+    axis = _dir3(tuple(row1[0][i] - row0[0][i] for i in range(3)))
+    if axis is None:
+        axis = _dir3(tuple(row1[1][i] - row0[1][i] for i in range(3)))
+    if axis is None:
+        return False
+    # Chord midpoint of the section endpoints — a
+    # 3-pole centroid falsely classifies a circular
+    # cylinder as elliptic (Wave 172 laptop note).
+    mid = tuple(0.5 * (row0[0][k] + row0[-1][k]) for k in range(3))
+    radii = _elliptic_cylinder_section_radii(row0, mid, axis)
+    if min(radii) <= eps:
+        return False
+    if max(radii) - min(radii) <= eps * max(1.0, max(radii)):
+        return False
+    # Flattened (r_mid < r_end) is elliptic. Mid-pole
+    # outside the circular case is the Wave 174
+    # hyperbolic-cylinder leftover.
+    r_mid = radii[1]
+    r_end = max(radii[0], radii[-1])
+    if r_mid + eps * max(1.0, r_end) >= r_end:
+        return False
+    return True
+
+def elliptic_cylinder_attrs(poles, bbox=None):
+    """Identity dict for an elliptic-cylinder leftover, or ``None``.
+
+    Wave 173: a degree 2×1 (3×2 poles) or 1×2 (2×3)
+    ruled leftover whose rulings are parallel and
+    whose section is not circular. Do **not** invent
+    grown poles / semi-axes. A circular cylinder
+    returns ``None`` so #956 stays first-class. A
+    concurrent-ruling elliptic cone returns ``None``
+    so #1089 stays first-class. A planar patch
+    returns ``None`` so #947 / #896 stay first-class.
+    A degree-2 elliptic paraboloid returns ``None``
+    so #1083 stays first-class. A bilinear saddle
+    returns ``None`` so #1077 stays first-class. A
+    generic dish returns ``None`` so #1022 stays
+    first-class. ``center`` is the pole centroid.
+    ``span`` is the max pole distance from the
+    centre — the collapse size for an inward
+    offset. Pure so the sandbox can pin the gate
+    without OCC.
+    """
+    parsed = _parse_bezier_surface_poles(poles)
+    if parsed is None:
+        return None
+    if not _poles_are_elliptic_cylinder(parsed):
+        return None
+    sections = _normalize_elliptic_cylinder_sections(parsed)
+    if sections is None:
+        return None
+    row0, row1 = sections
+    axis = _dir3(tuple(row1[0][i] - row0[0][i] for i in range(3)))
+    if axis is None:
+        axis = _dir3(tuple(row1[1][i] - row0[1][i] for i in range(3)))
+    if axis is None:
+        return None
+    mid = tuple(0.5 * (row0[0][k] + row0[-1][k]) for k in range(3))
+    radii = _elliptic_cylinder_section_radii(row0, mid, axis)
+    r_maj = max(radii)
+    r_min = min(radii)
+    chord = tuple(row0[-1][i] - row0[0][i] for i in range(3))
+    major_dir = _dir3(chord)
+    if major_dir is None:
+        nxt = tuple(row0[1][i] - row0[0][i] for i in range(3))
+        major_dir = _dir3(nxt)
+    if major_dir is None:
+        return None
+    n_poles = sum(len(row) for row in parsed)
+    center = tuple(
+        sum(pt[k] for row in parsed for pt in row) / float(n_poles)
+        for k in range(3))
+    span = 0.0
+    for row in parsed:
+        for pole in row:
+            dist = math.sqrt(sum((pole[i] - center[i]) ** 2 for i in range(3)))
+            if dist > span:
+                span = dist
+    if span <= _OFFSET_RADIUS_EPS_MM:
+        return None
+    out = {
+        'kind':      'elliptic_cylinder',
+        'center':    center,
+        'axis':      axis,
+        'major_dir': major_dir,
+        'major':     r_maj,
+        'minor':     r_min,
+        'poles':     parsed,
+        'span':      span,
+    }
+    if bbox is not None:
+        out['bbox'] = bbox
+    return out
+
+def offset_elliptic_cylinder_attrs(basis, offset_mm, bbox=None):
+    """Identity for Offset of an elliptic-cylinder leftover.
+
+    Wave 173: the offset of an elliptic cylinder is
+    not another elliptic cylinder with grown poles /
+    semi-axes. Do **not** invent grown poles.
+    Identity is the basis leftover + leftover offset.
+    A collapsed branch (``span + offset ≤ 0``) stays
+    ``other``. Offset-0 is the authored leftover, not
+    a rebuild — Wave 158 laptop ``b0a1ff41`` lost
+    ``Housing.plane_0``. A circular cylinder /
+    elliptic cone / elliptic paraboloid / bilinear
+    saddle / generic dish / plane / extrusion basis
+    returns ``None`` so those paths stay first-class.
+    Opposite slab planes never take this path. Pure
+    so the sandbox can pin the gate without OCC.
+    """
+    if not isinstance(basis, dict):
+        return None
+    if basis.get('kind') != 'elliptic_cylinder':
+        return None
+    try:
+        delta = float(offset_mm)
+    except (TypeError, ValueError):
+        return None
+    if abs(delta) <= _OFFSET_RADIUS_EPS_MM:
+        return None
+    built = elliptic_cylinder_attrs(basis.get('poles'), bbox)
+    if built is None:
+        return None
+    try:
+        span = float(built.get('span') or 0.0)
+    except (TypeError, ValueError):
+        return None
+    if span + delta <= _OFFSET_RADIUS_EPS_MM:
+        return None
+    out = dict(built)
+    out['offset'] = delta
+    if bbox is not None:
+        out['bbox'] = bbox
+    elif basis.get('bbox') is not None:
+        out['bbox'] = basis['bbox']
+    return out
+
+def _elliptic_cylinder_handle_as_analytic(geom, bbox=None):
+    """Attrs from an elliptic-cylinder leftover, or ``None``.
+
+    Wave 173: unwrap ``RectangularTrimmedSurface`` and
+    classify a degree 2×1 elliptic cylinder
+    (BezierSurface or a single-span BSplineSurface of
+    the same poles). A circular cylinder stays on the
+    #956 path. A concurrent-ruling elliptic cone stays
+    on the #1089 path. A degree-2 elliptic paraboloid
+    stays on the #1083 path. A bilinear saddle stays
+    on the #1077 path. A planar patch stays on the
+    #947 / #896 path. A SurfaceOfLinearExtrusion
+    bezier stays on the #999 path. A generic dish
+    stays on the #1022 path. Not a redo of
+    OffsetCylinderLeftover (#956),
+    OffsetEllipticConeLeftover (#1089),
+    OffsetEllipticParaboloidLeftover (#1083), or
+    OffsetBezierSurfaceLeftover (#1022).
+    """
+    if geom is None:
+        return None
+    found = _bezier_surface_identity(geom)
+    if found is None:
+        return None
+    poles, _weights, du, dv = found
+    if not ((du == 2 and dv == 1) or (du == 1 and dv == 2)):
+        return None
+    return elliptic_cylinder_attrs(poles, bbox)
+
+def _offset_elliptic_cylinder_handle_as_analytic(geom, bbox=None):
+    """Attrs from Offset of an elliptic-cylinder leftover, or ``None``.
+
+    Wave 173: unwrap ``RectangularTrimmedSurface`` and read
+    the ``Geom_OffsetSurface``. Classify the basis as
+    ``elliptic_cylinder``, then keep the leftover
+    offset as an identity field. Do **not** invent
+    grown poles / semi-axes — the offset of an
+    elliptic cylinder is not a grown elliptic
+    cylinder (plane-phantom 0 / Decision 9 style:
+    do not invent an analytic). A circular cylinder
+    stays on the #956 path. An elliptic cone stays
+    on the #1089 path. An elliptic paraboloid stays
+    on the #1083 path. A nested Offset wrap stays on
+    the Wave 166 path. A collapsed branch stays
+    ``other``. Opposite slab planes never take this
+    path. Not a redo of
+    OffsetEllipticConeLeftover (#1089),
+    OffsetEllipticParaboloidLeftover (#1083),
+    OffsetHyperbolicParaboloidLeftover (#1077),
+    OffsetCylinderLeftover (#956), or
+    OffsetBezierSurfaceLeftover (#1022).
+    """
+    if geom is None:
+        return None
+    peeled = _peel_trimmed_surface(geom)
+    offset_h = _downcast_offset_surface(peeled)
+    if offset_h is not None:
+        basis = _offset_basis_surface(offset_h)
+        if basis is not None:
+            leftover = _elliptic_cylinder_handle_as_analytic(basis, bbox)
+            if (leftover is not None
+                    and leftover.get('kind') == 'elliptic_cylinder'):
+                delta = _offset_distance(offset_h)
+                if delta is None:
+                    return None
+                existing = 0.0
+                try:
+                    existing = float(leftover.get('offset') or 0.0)
+                except (TypeError, ValueError):
+                    existing = 0.0
+                combined = delta + existing
+                if abs(combined) <= _OFFSET_RADIUS_EPS_MM:
+                    return None
+                return offset_elliptic_cylinder_attrs(
+                    leftover, combined, bbox)
+            if leftover is not None:
+                return None
+        return None
+    # Sewn leftover write: degree 2×1 elliptic
+    # cylinder, no Offset wrap.
+    return _elliptic_cylinder_handle_as_analytic(peeled, bbox)
+
+def _elliptic_cylinder_leftover_kind(geom, bbox=None):
+    """Kind of an elliptic-cylinder leftover, or ``None``.
+
+    Peel RectangularTrimmed and Offset. A degree 2×1
+    elliptic cylinder is ``elliptic_cylinder`` — not
+    a canal, pipe, circular cylinder, or generic
+    bezier dish. Canal / pipe Offset-iso sampling
+    must not steal this leftover (laptop
+    ``3dd75479``).
+    """
+    if geom is None:
+        return None
+    found = _elliptic_cylinder_handle_as_analytic(geom, bbox)
+    if found is None:
+        found = _offset_elliptic_cylinder_handle_as_analytic(geom, bbox)
+    if found is None:
+        return None
+    kind = found.get('kind')
+    if kind == 'elliptic_cylinder':
+        return kind
+    return None
