@@ -47,6 +47,9 @@ def compute_feature_bbox_si(
     grows by the tube radius. Without a spine it stays the
     straight +Z frustum at the origin.
     """
+    if getattr(feature, 'kind', None) == 'subd_hull':
+        return (getattr(feature, 'params', None) or {}).get('bbox_si')
+
     # ── Sketch lookup (same as bbox_si's older logic) ─────────────────────
     from kenforma.part._derived_sketch import PROFILE_SKETCH_KINDS
 

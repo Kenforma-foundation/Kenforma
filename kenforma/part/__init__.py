@@ -123,6 +123,7 @@ from kenforma.part._part_ref_datums import PartRefDatumsMixin
 from kenforma.part._part_ref_geom_io import PartRefGeomIOMixin
 from kenforma.part._part_ref_planes import PartRefPlanesMixin
 from kenforma.part._part_rollback_copy import PartRollbackCopyMixin
+from kenforma.part._part_subd_api import PartSubdMixin
 from kenforma.part._part_undo_core import (  # noqa: F401
     PartUndoCoreMixin,
     _RestoreCandidate,
@@ -678,7 +679,8 @@ class Part(ThreadingMixin,
            FreezeMixin, DisplayStateMixin, LibraryFeatureMixin, PartConvenienceMixin,
            PartUndoCoreMixin, PartUndoGroupsMixin, PartRollbackCopyMixin,
            PartRefPlanesMixin, PartFacePlanesMixin, PartRefDatumsMixin,
-           PartRefGeomIOMixin, PartLoftGuidesMixin, PartProfileChecksMixin):
+           PartRefGeomIOMixin, PartLoftGuidesMixin, PartProfileChecksMixin,
+           PartSubdMixin):
     """
     Top-level container for a Kenforma parametric part.
 
