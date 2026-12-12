@@ -523,6 +523,10 @@ kenforma analyze examples/first_hour.kenforma --mode cnc_cycle [--use-occ] --jso
 
 # Structural Part IR revision diff
 kenforma diff rev_a.kenforma rev_b.kenforma --json
+
+# Mesh-to-sheet-metal panel reverse engineering & headless multi-view silhouette diff
+kenforma reverse-engineer hull.stl --split cuts.json --out out/panels --thickness 1.2 --shutline-gap 3.0 --hem-return 8.0 --max-dev 1.5 --json
+kenforma render part.kenforma --views front_34,side,rear_34 --overlay ref.png --out out/diff.png --metrics-json out/metrics.json
 ```
 
 ### First-Class `Part.*` Convenience & Multiphysics Methods (`kenforma/part/_part_convenience_api.py`, `_part_multiphysics_api.py`)
@@ -531,7 +535,7 @@ Any `Part` instance exposes direct convenience and multiphysics methods without 
 
 - **Export:** `part.export_glb(...)`, `part.export_3mf(...)`, `part.export_usda(...)`, `part.export_parasolid(...)`
 - **Analysis, Release & 12 Multiphysics Modes:** `part.analyze_dfm(process='cnc_3axis', use_occ=False)`, `part.release_gate(stage='CDR', revision='A', use_occ=False)`, `part.list_analysis_modes()`, and `part.analyze(mode, use_occ=False, **kwargs)` for all 12 coupled multiphysics/CAM engines (`creep`, `bolted_joint`, `gear_stress`, `composite_shell`, `cnc_cycle`, `radiation`, `reliability`, `contact`, `fracture`, `conjugate_ht`, `weld_distortion`, `emc`).
-- **Sheet Metal, Multibody & Mold:** `part.unfold_fold(...)`, `part.combine_bodies(op, main_body, tool_bodies, new_name=...)`, `part.extract_cavity(...)`
+- **Sheet Metal, Multibody, Sub-D & Reverse-Engineering:** `part.unfold_fold(...)`, `part.combine_bodies(op, main_body, tool_bodies, new_name=...)`, `part.extract_cavity(...)`, `part.subd_hull(..., symmetry_plane='XZ', to_brep=True)`, `part.compare_silhouette(ref_image, camera='front_34')`, and `MasterHull.from_mesh(...)` (`kenforma.sheet_metal.from_hull`).
 
 ### Live Wired Hot-Path Architecture (`< 5,000 LOC` CI-Ratcheted Monolith Ceiling, `-44,170 LOC` / `-67.0%`)
 

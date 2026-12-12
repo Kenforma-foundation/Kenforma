@@ -1,11 +1,11 @@
 ---
 name: kenforma-mcp
-description: Connect to and drive Kenforma's 206-tool stdio JSON-RPC 2.0 MCP server (kenforma mcp), run headless CLI subcommands (kenforma export, analyze, diff), inspect Part.to_semantic_graph(), run deterministic multi-turn agentic CAD loops (live_cad_loop, cad_session_replay), and call sandboxed engineering, manufacturing, B-Rep, and export tools. Use whenever an AI agent needs to invoke Kenforma programmatically over MCP, query faces/DOF/B-Rep invariants, run engineering sizing calculators, or orchestrate automated CAD verification workflows.
+description: Connect to and drive Kenforma's 209-tool stdio JSON-RPC 2.0 MCP server (kenforma mcp), run headless CLI subcommands (kenforma export, analyze, diff, reverse-engineer, render), inspect Part.to_semantic_graph(), run deterministic multi-turn agentic CAD loops (live_cad_loop, cad_session_replay), and call sandboxed engineering, manufacturing, B-Rep, and export tools. Use whenever an AI agent needs to invoke Kenforma programmatically over MCP, query faces/DOF/B-Rep invariants, run engineering sizing calculators, or orchestrate automated CAD verification workflows.
 ---
 
-# Driving Kenforma via MCP (`kenforma mcp`, 206 Tools)
+# Driving Kenforma via MCP (`kenforma mcp`, 209 Tools)
 
-Kenforma ships a zero-external-dependency **stdio JSON-RPC 2.0 MCP server** (`kenforma mcp`) exposing **206 deterministic tools** across CAD verification, B-Rep/PMI export, structural/thermal/fluid physics, CAM/sheet metal/routing, PLM/LCA/ERP, GPU/solver primitives, and agentic verification harnesses.
+Kenforma ships a zero-external-dependency **stdio JSON-RPC 2.0 MCP server** (`kenforma mcp`) exposing **209 deterministic tools** across CAD verification, B-Rep/PMI export, structural/thermal/fluid physics, CAM/sheet metal/routing, PLM/LCA/ERP, GPU/solver primitives, reverse-engineering/Sub-D/silhouette diff (`v35`), and agentic verification harnesses.
 
 ## Starting the MCP Server & Security Boundaries
 
@@ -33,7 +33,7 @@ Send newline-delimited JSON-RPC 2.0 requests on `stdin`; read responses on `stdo
 {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "cad-agent", "version": "1.0"}}}
 ```
 
-### 2. Discover All 206 Tools (`tools/list`)
+### 2. Discover All 209 Tools (`tools/list`)
 
 ```json
 {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
@@ -56,7 +56,7 @@ import json
 from pathlib import Path
 from kenforma.mcp.server import KenformaMCPServer, TOOL_NAMES
 
-assert len(TOOL_NAMES) == 206
+assert len(TOOL_NAMES) == 209
 server = KenformaMCPServer(Path('.'), allow_occ=False)
 resp = server.handle_request({
     'jsonrpc': '2.0',
@@ -81,9 +81,9 @@ part = Part(name='plate', units=UnitSystem('mm', 'degree'))
 graph = part.to_semantic_graph()
 ```
 
-## Grouped Catalog of All 206 MCP Tools (v1–v34)
+## Grouped Catalog of All 209 MCP Tools (v1–v35)
 
-Call `tools/list` for full JSON Schema input definitions. The 206 tools span seven domains (including v29–v34 additions for SubD-to-NURBS, implicit TPMS hybrids, forming die tools, gear-train synthesis, harness EMC shielding, datum-scheme validation, glTF PBR / 3MF / USD / DXF-CAM export, NURBS G2 patch networks, direct sync edits, progressive strips, four-bar linkages, pipe spool isometrics, BOM balloon sync, mesh repair, PLMXML, and family tables):
+Call `tools/list` for full JSON Schema input definitions. The 209 tools span eight domains (including v29–v35 additions for SubD-to-NURBS, implicit TPMS hybrids, forming die tools, gear-train synthesis, harness EMC shielding, datum-scheme validation, glTF PBR / 3MF / USD / DXF-CAM export, NURBS G2 patch networks, direct sync edits, progressive strips, four-bar linkages, pipe spool isometrics, BOM balloon sync, mesh repair, PLMXML, family tables, and Issue #70 `kenforma_reverse_engineer_hull`, `kenforma_compare_silhouette_overlay`, `kenforma_build_subd_crease_hull`):
 
 | Domain | Representative MCP Tool Names |
 |---|---|

@@ -434,7 +434,7 @@ def _cli(*args):
 
 
 def test_agents_md_names_every_subcommand():
-    choices = re.search(r'\{([a-z,]+)\}', _cli('--help').stdout).group(1)
+    choices = re.search(r'\{([a-z,-]+)\}', _cli('--help').stdout).group(1)
     for name in choices.split(','):
         assert f'kenforma {name}' in _text() or name in NOT_FOR_ASSISTANTS, name
 
