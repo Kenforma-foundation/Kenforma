@@ -2155,6 +2155,13 @@ def main() -> None:
     diff_parser.add_argument('rev_b', help='Updated revision .kenforma file')
     diff_parser.add_argument('--json', action='store_true', help='Output diff as JSON')
 
+    from kenforma.sheet_metal._runner_issue70 import (
+        register_issue70_subparsers,
+        run_render_subcommand,
+        run_reverse_engineer_subcommand,
+    )
+    register_issue70_subparsers(subparsers)
+
     args = parser.parse_args()
 
     if args.command == 'check':
@@ -2208,6 +2215,12 @@ def main() -> None:
 
     elif args.command == 'diff':
         sys.exit(run_diff_subcommand(args))
+
+    elif args.command == 'reverse-engineer':
+        sys.exit(run_reverse_engineer_subcommand(args))
+
+    elif args.command == 'render':
+        sys.exit(run_render_subcommand(args))
 
 
 if __name__ == '__main__':

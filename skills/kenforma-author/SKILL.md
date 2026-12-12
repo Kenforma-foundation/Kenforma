@@ -1045,7 +1045,7 @@ See `docs/releases/v0.4.0.md` and `docs/performance-benchmarks.md` for release n
 
 ### Companion `v0.2.0` Agent Skills
 
-- **`kenforma-mcp`** (`skills/kenforma-mcp/SKILL.md`): headless 206-tool JSON-RPC 2.0 MCP server (`kenforma mcp`), CLI subcommands, `Part.to_semantic_graph()`, live CAD-loop & multi-agent session replay.
+- **`kenforma-mcp`** (`skills/kenforma-mcp/SKILL.md`): headless 209-tool JSON-RPC 2.0 MCP server (`kenforma mcp`), CLI subcommands (`export`, `analyze`, `diff`, `reverse-engineer`, `render`), `Part.subd_hull`, `Part.compare_silhouette`, `MasterHull`, `Part.to_semantic_graph()`, live CAD-loop & multi-agent session replay.
 - **`kenforma-engineering`** (`skills/kenforma-engineering/SKILL.md`): canonical 29-domain engineering registry, live B-Rep-coupled CAE/CAM/PLM workflows, `Part.*` convenience methods, Export v11–v13 (ERP BOM, AS9102 FAIR, PDR/CDR/PRR sign-off, STEP AP242, Parasolid), and Hero Assemblies v2–v9.
 - **`kenforma-debug`** (`skills/kenforma-debug/SKILL.md`): diagnosing failing `.kenforma` builds, B-Rep boolean healing, `brep_invariants_v2`, TNP history survival, and SVD sketch conflict analysis.
 

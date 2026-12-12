@@ -43,7 +43,7 @@ def test_mcp_mfg_tools_zero_occ_subprocess_probe():
         'sys.meta_path.insert(0, _BlockHeavy())\n'
         'from kenforma.mcp import KenformaMCPServer, TOOL_NAMES\n'
         'from kenforma.mcp.mfg_tools import MFG_TOOL_NAMES\n'
-        'assert len(TOOL_NAMES) == 206\n'
+        'assert len(TOOL_NAMES) == 209\n'
         'for name in MFG_TOOL_NAMES:\n'
         '    assert name in TOOL_NAMES\n'
     )
@@ -95,7 +95,7 @@ def test_mcp_mold_draft_audit_over_stdio(tmp_path):
         ],
     )
     tool_names = {t['name'] for t in replies[0]['result']['tools']}
-    assert len(tool_names) == 206
+    assert len(tool_names) == 209
     assert set(TOOL_NAMES) == tool_names
 
     p = _payload(replies[1])

@@ -118,7 +118,7 @@ class TestMCPv2Plain:
             'kenforma_auto_drawing',
         ):
             assert tool in TOOL_NAMES
-        assert len(TOOL_NAMES) == 206
+        assert len(TOOL_NAMES) == 209
 
         (tmp_path / 'part.kenforma').write_text(_PART_SRC, encoding='utf-8')
         server = KenformaMCPServer(tmp_path, allow_occ=False)
@@ -176,7 +176,7 @@ class TestMCPv2Plain:
             'import sys; '
             'from kenforma.mcp import KenformaMCPServer, TOOL_NAMES; '
             'from kenforma.export._step.errors import RebuildCancelledError; '
-            'assert len(TOOL_NAMES) == 206; '
+            'assert len(TOOL_NAMES) == 209; '
             'assert not any(m == "OCC" or m.startswith("OCC.") for m in sys.modules); '
             'assert not any(m.startswith("PyQt6") for m in sys.modules); '
             'print("MCP_V2_PROBE_OK")'

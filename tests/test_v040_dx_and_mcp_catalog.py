@@ -28,7 +28,7 @@ def test_mcp_tool_catalog_covers_all_206_tools() -> None:
     assert set(CATEGORY_DESCRIPTIONS.keys()) == set(CATEGORY_ORDER)
 
     flattened = [name for tools in grouped.values() for name in tools]
-    assert len(flattened) == len(TOOL_NAMES) == 206
+    assert len(flattened) == len(TOOL_NAMES) == 209
     assert set(flattened) == set(TOOL_NAMES)
     for cat, tools in grouped.items():
         assert len(tools) > 0, f'Category {cat!r} should not be empty'
@@ -62,7 +62,7 @@ def test_cli_mcp_list_tools_and_category_filter() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout)
-    assert data['total_tools'] == 206
+    assert data['total_tools'] == 209
     assert set(data['categories'].keys()) == set(CATEGORY_ORDER)
 
     proc_cat = subprocess.run(
