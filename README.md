@@ -34,7 +34,7 @@ Hit `F5` and the GPU sphere-traces it directly. No mesh tessellation, no STL exp
 - **Equation-driven.** Involute gears, parametric airfoils, parabolic nozzles, and Archimedean volutes work natively. Things that require add-ins or scripting in GUI CAD are 5 lines of Python here.
 - **Explicit units.** Every dimensional value is a pint `Quantity` — `6.0 * inch`, not `6.0`. A bare float is a type error, not a silent unit assumption.
 - **Drawings from the same source.** The feature tree becomes an OpenCASCADE solid, hidden-line projection, and a Y14.5-dimensioned drawing in SVG or PDF — authored as a `.kendraw` file pinned to the part by hash.
-- **AI-native.** Ships a zero-external-dependency **206-tool `kenforma mcp` JSON-RPC 2.0 server** (`kenforma mcp --workspace <dir> [--allow-occ]`, `allow_itar=False` enforced), `Part.to_semantic_graph()` for structured DAG/DOF/face-lineage inspection, and **4 CI-verified AI agent skills** in `skills/` (`kenforma-author`, `kenforma-debug`, `kenforma-mcp`, `kenforma-engineering`) plus `AGENTS.md`.
+- **AI-native.** Ships a zero-external-dependency **209-tool `kenforma mcp` JSON-RPC 2.0 server** (`kenforma mcp --workspace <dir> [--allow-occ]`, `allow_itar=False` enforced), `Part.to_semantic_graph()` for structured DAG/DOF/face-lineage inspection, and **4 CI-verified AI agent skills** in `skills/` (`kenforma-author`, `kenforma-debug`, `kenforma-mcp`, `kenforma-engineering`) plus `AGENTS.md`.
 - **GPU-accelerated solver.** JAX with CUDA backend; constraint solving runs on the same GPU as rendering.
 - **BVH-accelerated assemblies.** Bounding volume hierarchy in the shader scales rendering to thousands of parts.
 - **ITAR-aware.** Files are tagged at the top, the runner reads the classification, and STEP export refuses controlled parts unless explicitly overridden.
@@ -54,7 +54,9 @@ See **[docs/releases/v0.4.0.md](docs/releases/v0.4.0.md)** (and [v0.3.0.md](docs
   - `kenforma export <file.kenforma> --format {step,glb,3mf,usda,dxf,parasolid} --out <path>`
   - `kenforma analyze <file.kenforma> --mode {dfm,bom,fair,rfq,release-gate,creep,bolted_joint,gear_stress,composite_shell,cnc_cycle,radiation,reliability,contact,fracture,conjugate_ht,weld_distortion,emc} [--use-occ] [--json]` (or `kenforma analyze --list-modes [--json]`)
   - `kenforma diff <rev_a.kenforma> <rev_b.kenforma> [--json]`
-  - `kenforma mcp --list-tools [--category <cat>] [--json]` (206 tools categorized across 8 domains via `kenforma/mcp/tool_catalog.py`)
+  - `kenforma mcp --list-tools [--category <cat>] [--json]` (209 tools categorized across 8 domains via `kenforma/mcp/tool_catalog.py`)
+  - `kenforma reverse-engineer <hull.glb|stl|obj> --split <cuts.json> --out <dir> [--thickness 1.2] [--shutline-gap 3.0] [--hem-return 8.0] [--max-dev 1.5] [--json]` (`MasterHull` panel extraction, OCC fitting, STEP & CNC DXF pack)
+  - `kenforma render <part.kenforma> --views front_34,side,rear_34 [--overlay <ref.png|jpg>] [--out <diff.png>] [--metrics-json <metrics.json>]` (sub-second headless multi-view silhouette & edge-overlay diff; also `Part.compare_silhouette(...)` and `Part.subd_hull(...)`)
 - **Turnkey Docker/OCC Quickstart & End-to-End Showcase:** Build with `docker build -t kenforma .` (using `Dockerfile` + `docker/environment-occ.yml` with `conda-forge` `pythonocc-core=8.0.1.2`), or run `python examples/showcase_pipeline.py` for an end-to-end `Part` build → GLB/3MF/USDA export → DFM / CNC cycle / release-gate demo.
 - **First-Class `Part.*` Convenience & Multiphysics API (`kenforma/part/_part_convenience_api.py`, `_part_multiphysics_api.py`):** Direct methods on `Part` for `export_glb`, `export_3mf`, `export_usda`, `export_parasolid`, `analyze_dfm` (plain + live OCC), `release_gate` (plain + live OCC), `analyze(mode, ...)` / `list_analysis_modes()`, `unfold_fold`, `combine_bodies`, and `extract_cavity`.
 - **Live Wired Hot-Path Architecture & `< 5,000 LOC` Monolith Ceiling (`-44,170 LOC` / `-67.0%` Burn-Down, CI-Ratcheted):**
@@ -71,7 +73,7 @@ All four skills are continuously verified by `tests/test_skill_docs.py` against 
 |---|---|
 | [`skills/kenforma-author/SKILL.md`](skills/kenforma-author/SKILL.md) | Authoring `.kenforma` parts, assemblies, sheet metal, routing, surfacing, `Part.*` convenience API, and drawings |
 | [`skills/kenforma-debug/SKILL.md`](skills/kenforma-debug/SKILL.md) | Diagnosing sketch conflicts, silent SDF failures, B-Rep healing, TNP lineage, and STEP import repair |
-| [`skills/kenforma-mcp/SKILL.md`](skills/kenforma-mcp/SKILL.md) | Driving the 206-tool `kenforma mcp` JSON-RPC 2.0 server, CLI subcommands, `Part.to_semantic_graph()`, and live CAD loops |
+| [`skills/kenforma-mcp/SKILL.md`](skills/kenforma-mcp/SKILL.md) | Driving the 209-tool `kenforma mcp` JSON-RPC 2.0 server, CLI subcommands, `Part.to_semantic_graph()`, and live CAD loops |
 | [`skills/kenforma-engineering/SKILL.md`](skills/kenforma-engineering/SKILL.md) | Running the 29-domain canonical engineering registry, 14 live B-Rep-coupled workflows, `Part.*` / CLI analysis, and Export v11–v13 |
 
 ---

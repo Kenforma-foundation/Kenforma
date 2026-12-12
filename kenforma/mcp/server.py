@@ -236,6 +236,9 @@ TOOL_NAMES = (
     'kenforma_family_table_generate',
     'kenforma_rle_voxel_compress',
     'kenforma_trade_study_run',
+    'kenforma_reverse_engineer_hull',
+    'kenforma_compare_silhouette_overlay',
+    'kenforma_build_subd_crease_hull',
 )
 
 
@@ -606,6 +609,7 @@ class KenformaMCPServer:
         from kenforma.mcp.tools_v32 import tools_v32_dispatch
         from kenforma.mcp.tools_v33 import tools_v33_dispatch
         from kenforma.mcp.tools_v34 import tools_v34_dispatch
+        from kenforma.mcp.tools_v35 import tools_v35_dispatch
 
         self._dispatch.update(tools_v8_dispatch())
         self._dispatch.update(tools_v9_dispatch())
@@ -634,6 +638,7 @@ class KenformaMCPServer:
         self._dispatch.update(tools_v32_dispatch())
         self._dispatch.update(tools_v33_dispatch())
         self._dispatch.update(tools_v34_dispatch())
+        self._dispatch.update(tools_v35_dispatch())
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -1454,6 +1459,7 @@ class KenformaMCPServer:
             from kenforma.mcp.tools_v32 import tools_v32_definitions
             from kenforma.mcp.tools_v33 import tools_v33_definitions
             from kenforma.mcp.tools_v34 import tools_v34_definitions
+            from kenforma.mcp.tools_v35 import tools_v35_definitions
 
             return {
                 'jsonrpc': '2.0',
@@ -1494,6 +1500,7 @@ class KenformaMCPServer:
                         + tools_v32_definitions()
                         + tools_v33_definitions()
                         + tools_v34_definitions()
+                        + tools_v35_definitions()
                     ),
                 },
             }

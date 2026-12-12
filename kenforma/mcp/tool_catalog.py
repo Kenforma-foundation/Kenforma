@@ -1,4 +1,4 @@
-"""Categorized catalog of all 206 Kenforma MCP tools.
+"""Categorized catalog of all 209 Kenforma MCP tools.
 
 Provides deterministic domain categorization, filtering, and human/JSON formatting
 for ``kenforma mcp --list-tools [--category <cat>] [--json]``.
@@ -61,7 +61,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             'sparse_octree', 'route_', 'harness_', 'pid_pipe', 'pipe_spool',
             'flexible_hose', 'hv_busbar', 'live_cad_loop', 'cad_session_replay',
             'design_optimize', 'delta_state_patch', 'req_to_cad', 'trade_study',
-            'digital_thread', 'pipeline_profile',
+            'digital_thread', 'pipeline_profile', 'silhouette_overlay',
         ),
     ),
     (
@@ -71,7 +71,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             'thread_milling', 'wire_edm', 'grinding_', 'fixture_', 'sheet_nesting',
             'sm_unfold', 'forming_die', 'roll_hydroforming', 'progressive_strip',
             'weld_', 'am_build', 'lpbf_', 'cfrp_3dp', 'graded_lattice',
-            'topology_optimize', 'closed_loop_dfm', 'generate_cam',
+            'topology_optimize', 'closed_loop_dfm', 'generate_cam', 'reverse_engineer_hull',
         ),
     ),
     (
