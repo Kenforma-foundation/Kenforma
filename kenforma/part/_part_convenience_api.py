@@ -418,3 +418,11 @@ class PartConvenienceMixin:
         from kenforma.part._part_multiphysics_api import run_part_analysis
 
         return run_part_analysis(self, mode, use_occ=use_occ, **kwargs)
+
+    def compare_silhouette(
+        self, reference_image: Any, *, camera: Any = None, overlay_out: Any = None, **kwargs: Any
+    ) -> Any:
+        """Compare headless rendered silhouette against a reference image."""
+        from kenforma.gpu.silhouette_diff import compare_part_silhouette
+
+        return compare_part_silhouette(self, reference_image, camera=camera, overlay_out=overlay_out, **kwargs)
