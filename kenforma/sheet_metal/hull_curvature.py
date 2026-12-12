@@ -305,7 +305,6 @@ def compute_discrete_curvature(mesh: HullMesh, *, eps_k: float = 1e-5, eps_h: fl
         i0, i1, i2 = int(tri[0]), int(tri[1]), int(tri[2])
         p0, p1, p2 = v[i0], v[i1], v[i2]
         e01 = p1 - p0
-        e12 = p2 - p1
         e20 = p0 - p2
         area = 0.5 * float(np.linalg.norm(np.cross(e01, -e20)))
         if area <= 1e-12:
