@@ -41,6 +41,7 @@ from kenforma.export._step._eval_sweep_spine import EvalSweepSpineMixin
 from kenforma.export._step._eval_sweep_open import EvalSweepOpenMixin
 from kenforma.export._step._eval_loft_corresp import EvalLoftCorrespMixin
 from kenforma.export._step._eval_loft_sections import EvalLoftSectionsMixin
+from kenforma.export._step._eval_subd_hull import EvalSubdHullMixin
 from kenforma.export._step.config import _parse_axis_string
 from kenforma.export._step.errors import BOOLEAN_STEP_WARN_KINDS, BooleanBuildError, ExportUnavailableError, FeatureBuildError, RebuildCancelledError, _BOOLEAN_FUZZY_TOLERANCE_MM, _HEAL_MAX_TOLERANCE_MM, _NATIVE_BOOLEAN_ALGO, _as_boolean_tools, _boolean_build_error_message, _classify_imported_boolean_reason
 from kenforma.export._step.fillet_chamfer import _STRIPE_STATUS, _align_two_radius_to_first_vertex, _chamfer_fault_size, _chamfer_mode, _drop_periodic_seam_edges, _fillet_sets_are_edges, _refuse_two_radius_if_not_planar, _refuse_two_radius_if_unfit, _two_radius_brepcheck_sentence, _two_radius_build_fail_sentence, _two_radius_closed_sentence, _two_radius_edge_is_closed, _two_radius_one_edge_sentence, _two_radius_tangent_sentence, _two_radius_two_faces_sentence, _unit_vec, chamfer_reference_face
@@ -387,6 +388,7 @@ class FeatureEvaluator(
     LoftRailGap,
     EvalCacheTessMixin,
     EvalPrefixCheckpointMixin,
+    EvalSubdHullMixin,
     EvalPatternsMixin,
     EvalShellCoreMixin,
     EvalShellGuardsMixin,
@@ -1185,6 +1187,9 @@ class FeatureEvaluator(
         """Dispatch a feature node and return the updated current_solid."""
         ft = node.kind
         params = node.params or {}
+
+        if ft == 'subd_hull':
+            return self._apply_subd_hull(node, params, current_solid)
 
         from kenforma.features.registry import get_feature, resolve_hook
         plugin_spec = get_feature(ft)
