@@ -8,7 +8,13 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from kenforma.sheet_metal.hull_curvature import CurvatureField, HullMesh
+from kenforma.sheet_metal.hull_curvature import CurvatureField, HullMesh, compute_discrete_curvature
+from kenforma.sheet_metal.hull_mesh_slicer import (
+    _normalize_plane,
+    clip_mesh_by_bounds,
+    clip_mesh_by_planes,
+    clip_mesh_by_polygon_2d,
+)
 from kenforma.sheet_metal.hull_panel_export import build_occ_panel_solid
 
 __all__ = [
@@ -29,9 +35,11 @@ class PanelSpec:
     bounds_x: tuple[float, float] | None = None
     bounds_y: tuple[float, float] | None = None
     bounds_z: tuple[float, float] | None = None
+    cut_planes: tuple[Any, ...] | None = None
     polygon_2d: tuple[tuple[float, float], ...] | None = None
     projection_plane: str = 'XY'  # 'XY' | 'XZ' | 'YZ'
     preferred_process: str | None = None
+    material_tag: str | None = None
 
 
 @dataclass
@@ -45,6 +53,7 @@ class ExtractedPanel:
     shutline_gap_mm: float
     hem_return_mm: float
     process_class: str = 'press_brake'
+    material_tag: str = ''
     thickness_mm: float = 1.2
     max_dev_mm: float = 0.0
     rms_dev_mm: float = 0.0
@@ -94,21 +103,6 @@ class PanelFitReport:
         }
 
 
-def _point_in_polygon_2d(pts: np.ndarray, poly: Sequence[tuple[float, float]]) -> np.ndarray:
-    """Vectorized ray-casting point-in-polygon test for ``(M, 2)`` points."""
-    x = pts[:, 0]
-    y = pts[:, 1]
-    inside = np.zeros(pts.shape[0], dtype=bool)
-    n = len(poly)
-    for i in range(n):
-        x1, y1 = float(poly[i][0]), float(poly[i][1])
-        x2, y2 = float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1])
-        cond = (y1 > y) != (y2 > y)
-        x_int = (x2 - x1) * (y - y1) / ((y2 - y1) + 1e-15) + x1
-        inside ^= cond & (x < x_int)
-    return inside
-
-
 def _normalize_cut_specs(cut_curves: Any) -> list[PanelSpec]:
     if cut_curves is None:
         return []
@@ -136,36 +130,43 @@ def _normalize_cut_specs(cut_curves: Any) -> list[PanelSpec]:
     return specs
 
 
-def _select_faces_for_spec(centroids: np.ndarray, spec: PanelSpec) -> np.ndarray:
-    mask = np.ones(centroids.shape[0], dtype=bool)
-    if spec.bounds_x is not None:
-        mask &= (centroids[:, 0] >= spec.bounds_x[0]) & (centroids[:, 0] <= spec.bounds_x[1])
-    if spec.bounds_y is not None:
-        mask &= (centroids[:, 1] >= spec.bounds_y[0]) & (centroids[:, 1] <= spec.bounds_y[1])
-    if spec.bounds_z is not None:
-        mask &= (centroids[:, 2] >= spec.bounds_z[0]) & (centroids[:, 2] <= spec.bounds_z[1])
-    if spec.polygon_2d is not None and len(spec.polygon_2d) >= 3:
-        plane = spec.projection_plane.upper()
-        cols = (0, 1) if plane == 'XY' else ((0, 2) if plane == 'XZ' else (1, 2))
-        mask &= _point_in_polygon_2d(centroids[:, cols], spec.polygon_2d)
-    return np.where(mask)[0]
-
-
-def _extract_submesh_with_trim_and_hem(
+def _slice_mesh_for_spec(
     mesh: HullMesh,
-    face_indices: np.ndarray,
+    spec: PanelSpec,
+    *,
+    half_gap_mm: float = 0.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Slice ``mesh`` cleanly along exact bounds, diagonal cut planes, and 2D polygons."""
+    v, f = mesh.vertices, mesh.faces
+    g = max(0.0, float(half_gap_mm))
+    bx = (spec.bounds_x[0] + g, spec.bounds_x[1] - g) if spec.bounds_x is not None and spec.bounds_x[1] - spec.bounds_x[0] > 2.5 * g else spec.bounds_x
+    by = (spec.bounds_y[0] + g, spec.bounds_y[1] - g) if spec.bounds_y is not None and spec.bounds_y[1] - spec.bounds_y[0] > 2.5 * g else spec.bounds_y
+    bz = (spec.bounds_z[0] + g, spec.bounds_z[1] - g) if spec.bounds_z is not None and spec.bounds_z[1] - spec.bounds_z[0] > 2.5 * g else spec.bounds_z
+    if bx is not None or by is not None or bz is not None:
+        v, f = clip_mesh_by_bounds(v, f, bounds_x=bx, bounds_y=by, bounds_z=bz)
+    if spec.cut_planes:
+        shifted = []
+        for pl in spec.cut_planes:
+            orig, nrm = _normalize_plane(pl)
+            shifted.append((orig + g * nrm, nrm))
+        v, f = clip_mesh_by_planes(v, f, shifted)
+    if spec.polygon_2d is not None and len(spec.polygon_2d) >= 3:
+        v, f = clip_mesh_by_polygon_2d(v, f, spec.polygon_2d, projection_plane=spec.projection_plane)
+    return v, f
+
+
+def _build_panel_from_arrays(
+    local_verts: np.ndarray,
+    local_faces: np.ndarray,
+    hull_center: np.ndarray,
     *,
     name: str,
     shutline_gap_mm: float,
     hem_return_mm: float,
     initial_process: str,
+    material_tag: str = '',
+    apply_tangent_trim: bool = False,
 ) -> ExtractedPanel:
-    sub_faces_global = mesh.faces[face_indices]
-    used_verts, inv = np.unique(sub_faces_global.reshape(-1), return_inverse=True)
-    local_verts = mesh.vertices[used_verts].copy()
-    local_faces = inv.reshape(-1, 3).astype(np.int32)
-
-    # Identify boundary edges (count == 1) for shutline trim & inward 90-deg hem flange
     edge_counts: dict[tuple[int, int], int] = {}
     for tri in local_faces:
         for a, b in ((int(tri[0]), int(tri[1])), (int(tri[1]), int(tri[2])), (int(tri[2]), int(tri[0]))):
@@ -174,20 +175,15 @@ def _extract_submesh_with_trim_and_hem(
     b_verts = sorted({v for (a, b), c in edge_counts.items() if c == 1 for v in (a, b)})
 
     centroid = np.mean(local_verts, axis=0)
-    # Compute average outward panel normal via PCA smallest singular vector
-    centered = local_verts - centroid
-    _, _, vt = np.linalg.svd(centered, full_matrices=False)
+    _, _, vt = np.linalg.svd(local_verts - centroid, full_matrices=False)
     normal = vt[-1]
     if float(np.linalg.norm(normal)) > 1e-12:
         normal = normal / float(np.linalg.norm(normal))
-    # Orient normal away from hull center so inward hem points into the vehicle
-    hull_center = np.mean(mesh.vertices, axis=0)
     if float(np.dot(normal, centroid - hull_center)) < 0.0:
         normal = -normal
 
-    # Trim boundary vertices inward along tangent plane by 0.5 * shutline_gap_mm
     half_gap = 0.5 * max(0.0, float(shutline_gap_mm))
-    if half_gap > 0.0 and b_verts:
+    if apply_tangent_trim and half_gap > 0.0 and b_verts:
         for vi in b_verts:
             vec = centroid - local_verts[vi]
             vec = vec - float(np.dot(vec, normal)) * normal
@@ -208,6 +204,7 @@ def _extract_submesh_with_trim_and_hem(
         shutline_gap_mm=float(shutline_gap_mm),
         hem_return_mm=float(hem_return_mm),
         process_class=initial_process,
+        material_tag=material_tag,
     )
 
 
@@ -219,26 +216,38 @@ def split_hull_into_panels(
     shutline_gap_mm: float = 3.0,
     hem_return_mm: float = 8.0,
 ) -> list[ExtractedPanel]:
-    """Split ``mesh`` into trimmed panels with inward hem flanges."""
-    centroids = np.mean(mesh.vertices[mesh.faces], axis=1)
+    """Split ``mesh`` into trimmed panels via exact triangle slicing and inward hem flanges."""
+    hull_center = np.mean(mesh.vertices, axis=0)
     specs = _normalize_cut_specs(cut_curves)
     panels: list[ExtractedPanel] = []
 
     if specs:
+        half_gap = 0.5 * max(0.0, float(shutline_gap_mm))
         for spec in specs:
-            f_idx = _select_faces_for_spec(centroids, spec)
-            if f_idx.size == 0:
+            sub_v, sub_f = _slice_mesh_for_spec(mesh, spec, half_gap_mm=half_gap)
+            if sub_f.size == 0:
                 continue
-            procs = [curvature.face_process[int(i)] for i in f_idx]
-            dominant = spec.preferred_process or max(set(procs), key=procs.count)
+            if spec.preferred_process:
+                dominant = spec.preferred_process
+            else:
+                sub_curv = compute_discrete_curvature(
+                    HullMesh(vertices=sub_v, faces=sub_f, units=mesh.units),
+                    eps_k=curvature.eps_k,
+                    eps_h=curvature.eps_h,
+                )
+                counts = sub_curv.summary_counts
+                dominant = max(counts, key=counts.get)
             panels.append(
-                _extract_submesh_with_trim_and_hem(
-                    mesh,
-                    f_idx,
+                _build_panel_from_arrays(
+                    sub_v,
+                    sub_f,
+                    hull_center,
                     name=spec.name,
                     shutline_gap_mm=shutline_gap_mm,
                     hem_return_mm=hem_return_mm,
                     initial_process=dominant,
+                    material_tag=str(spec.material_tag or ''),
+                    apply_tangent_trim=False,
                 )
             )
         return panels
@@ -248,14 +257,20 @@ def split_hull_into_panels(
         f_idx = np.array([i for i, p in enumerate(curvature.face_process) if p == proc], dtype=np.int32)
         if f_idx.size == 0:
             continue
+        sub_faces_global = mesh.faces[f_idx]
+        used_verts, inv = np.unique(sub_faces_global.reshape(-1), return_inverse=True)
+        local_verts = mesh.vertices[used_verts].copy()
+        local_faces = inv.reshape(-1, 3).astype(np.int32)
         panels.append(
-            _extract_submesh_with_trim_and_hem(
-                mesh,
-                f_idx,
+            _build_panel_from_arrays(
+                local_verts,
+                local_faces,
+                hull_center,
                 name=f'{proc}_region',
                 shutline_gap_mm=shutline_gap_mm,
                 hem_return_mm=hem_return_mm,
                 initial_process=proc,
+                apply_tangent_trim=True,
             )
         )
     return panels
@@ -336,11 +351,18 @@ def fit_panel_manufacturable(
     planar_max = float(np.max(np.abs(proj_w)))
     planar_rms = float(np.sqrt(np.mean(proj_w * proj_w)))
 
-    # Evaluate cylindrical/ruled fit along both principal axes, pick lower RMS
-    cyl_a = _fit_cylinder_profile(np.column_stack([proj_v, proj_w]))
-    cyl_b = _fit_cylinder_profile(np.column_stack([proj_u, proj_w]))
-    slip_max, slip_rms, slip_params = cyl_a if cyl_a[1] <= cyl_b[1] else cyl_b
-    use_u_ruling = cyl_a[1] <= cyl_b[1]
+    # Test both PCA axes and 2D Hessian principal-curvature axes for cylinder ruling (invariant to aspect ratio)
+    q_basis = np.column_stack([proj_u * proj_u, proj_u * proj_v, proj_v * proj_v, proj_u, proj_v, np.ones_like(proj_u)])
+    q_coef, _, _, _ = np.linalg.lstsq(q_basis, proj_w, rcond=None)
+    _, eigvecs = np.linalg.eigh(np.array([[2.0 * q_coef[0], q_coef[1]], [q_coef[1], 2.0 * q_coef[2]]], dtype=np.float64))
+    hu, hv = centered @ (eigvecs[0, 0] * u_axis + eigvecs[1, 0] * v_axis), centered @ (eigvecs[0, 1] * u_axis + eigvecs[1, 1] * v_axis)
+    cands = [
+        (_fit_cylinder_profile(np.column_stack([proj_v, proj_w])), proj_u, proj_v),
+        (_fit_cylinder_profile(np.column_stack([proj_u, proj_w])), proj_v, proj_u),
+        (_fit_cylinder_profile(np.column_stack([hv, proj_w])), hu, hv),
+        (_fit_cylinder_profile(np.column_stack([hu, proj_w])), hv, hu),
+    ]
+    (slip_max, slip_rms, slip_params), slip_ruling_coord, slip_arc_coord = min(cands, key=lambda c: c[0][1])
 
     stamp_max, stamp_rms, _ = _fit_polynomial_surface(np.column_stack([proj_u, proj_v]), proj_w)
 
@@ -365,14 +387,9 @@ def fit_panel_manufacturable(
         panel.bend_lines_2d = []
     elif chosen == 'slip_roll':
         cx, cy, r = float(slip_params[0]), float(slip_params[1]), float(slip_params[2])
-        if use_u_ruling:
-            angles = np.arctan2(proj_w - cy, proj_v - cx)
-            arc_s = r * (angles - float(np.mean(angles)))
-            flat_pts = np.column_stack([proj_u, arc_s])
-        else:
-            angles = np.arctan2(proj_w - cy, proj_u - cx)
-            arc_s = r * (angles - float(np.mean(angles)))
-            flat_pts = np.column_stack([arc_s, proj_v])
+        angles = np.arctan2(proj_w - cy, slip_arc_coord - cx)
+        arc_s = r * (angles - float(np.mean(angles)))
+        flat_pts = np.column_stack([slip_ruling_coord, arc_s])
         panel.flat_outline_2d = _convex_hull_2d(flat_pts)
         panel.bend_lines_2d = []
         bend_count = 1

@@ -24,6 +24,7 @@ from kenforma.sheet_metal.hull_curvature import (
 )
 from kenforma.sheet_metal.hull_panel_export import (
     export_panels_dxf_pack,
+    export_panels_glb,
     export_panels_step,
 )
 from kenforma.sheet_metal.hull_panel_fit import (
@@ -104,6 +105,10 @@ class PanelSet:
         """Export all fitted panels as a combined OCC STEP file."""
         return export_panels_step(self._panels, path)
 
+    def export_glb(self, path: str | Path) -> Path:
+        """Export all panels as a glTF 2.0 binary ``.glb`` with per-panel names & material tags."""
+        return export_panels_glb(self._panels, path)
+
     def export_dxf_pack(self, out_dir: str | Path) -> dict[str, Path]:
         """Export CNC DXF flat patterns for all developable (press_brake & slip_roll) panels."""
         return export_panels_dxf_pack(self._panels, out_dir)
@@ -133,9 +138,15 @@ class MasterHull:
         *,
         target_units: str = 'mm',
         source_units: str | None = None,
+        yup_to_zup: bool = False,
     ) -> MasterHull:
         """Load a master hull from ``.glb``, ``.stl``, ``.obj``, or ``(vertices, faces)``."""
-        mesh = load_hull_mesh(source, target_units=target_units, source_units=source_units)
+        mesh = load_hull_mesh(
+            source,
+            target_units=target_units,
+            source_units=source_units,
+            yup_to_zup=yup_to_zup,
+        )
         return cls(mesh)
 
     @property
