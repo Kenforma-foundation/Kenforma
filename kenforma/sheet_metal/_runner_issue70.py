@@ -29,6 +29,8 @@ def register_issue70_subparsers(subparsers: Any) -> None:
     re_parser.add_argument("--shutline-gap", type=float, default=3.0, help="Panel shutline gap in mm (default: 3.0)")
     re_parser.add_argument("--hem-return", type=float, default=8.0, help="Panel hem return in mm (default: 8.0)")
     re_parser.add_argument("--max-dev", type=float, default=1.5, help="Max allowed fit RMS deviation in mm (default: 1.5)")
+    re_parser.add_argument("--yup-to-zup", action="store_true", help="Convert Y-up glTF/OBJ hull to Z-up CAD frame")
+    re_parser.add_argument("--export-glb", action="store_true", help="Also export split panels to <out>/body_panels.glb")
     re_parser.add_argument("--json", action="store_true", help="Print JSON summary to stdout")
 
     render_parser = subparsers.add_parser(
@@ -42,6 +44,22 @@ def register_issue70_subparsers(subparsers: Any) -> None:
         help="Comma-separated camera views (default: front_34,side,rear_34)",
     )
     render_parser.add_argument("--overlay", default=None, help="Optional reference image (.png/.jpg) for silhouette diff")
+    render_parser.add_argument(
+        "--mode",
+        choices=("silhouette", "shaded_edges"),
+        default="silhouette",
+        help="Comparison mode: silhouette or shaded_edges (default: silhouette)",
+    )
+    render_parser.add_argument(
+        "--include-interior-edges",
+        action="store_true",
+        help="Score interior crease/recess edges in addition to outer silhouette",
+    )
+    render_parser.add_argument(
+        "--no-tight-crop",
+        action="store_true",
+        help="Disable tight-crop bounding alignment on padded reference images",
+    )
     render_parser.add_argument("--out", default=None, help="Output PNG path for rendered view or diff overlay")
     render_parser.add_argument("--metrics-json", default=None, help="Optional JSON path for silhouette diff metrics")
 
@@ -69,7 +87,7 @@ def run_reverse_engineer_subcommand(args: argparse.Namespace) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     cut_curves, cfg = _load_split_config(args.split)
 
-    hull = MasterHull.from_mesh(hull_path)
+    hull = MasterHull.from_mesh(hull_path, yup_to_zup=bool(getattr(args, "yup_to_zup", False)))
     if "wheelbase_x" in cfg and "track_y" in cfg:
         hull = hull.align_to_frame(
             wheelbase_x=cfg["wheelbase_x"],
@@ -89,6 +107,10 @@ def run_reverse_engineer_subcommand(args: argparse.Namespace) -> int:
     )
     dxf_paths = panels.export_dxf_pack(out_dir / "dxf")
     report_path = panels.write_report_json(out_dir / "panel_report.json")
+    glb_path_str: str | None = None
+    if getattr(args, "export_glb", False):
+        glb_path = panels.export_glb(out_dir / "body_panels.glb")
+        glb_path_str = str(glb_path)
 
     summary = {
         "ok": True,
@@ -99,6 +121,7 @@ def run_reverse_engineer_subcommand(args: argparse.Namespace) -> int:
         "all_within_tolerance": bool(fit_report.all_within_tolerance),
         "report_json": str(report_path),
         "dxf_files": {k: str(v) for k, v in dxf_paths.items()},
+        "glb_path": glb_path_str,
     }
     if getattr(args, "json", False):
         print(json.dumps(summary, indent=2, sort_keys=True))
@@ -147,6 +170,9 @@ def run_render_subcommand(args: argparse.Namespace) -> int:
 
     views = tuple(v.strip() for v in str(args.views).split(",") if v.strip()) or ("front_34",)
     if args.overlay:
+        mode = str(getattr(args, "mode", "silhouette"))
+        include_interior = bool(getattr(args, "include_interior_edges", False))
+        tight_crop = not bool(getattr(args, "no_tight_crop", False))
         report = compare_part_silhouette(
             res.part,
             args.overlay,
@@ -154,14 +180,23 @@ def run_render_subcommand(args: argparse.Namespace) -> int:
             overlay_out=args.out,
             metrics_json=args.metrics_json,
             use_occ=False,
+            mode=mode,
+            include_interior_edges=include_interior,
+            tight_crop_reference=tight_crop,
         )
         payload = {
             "ok": True,
             "part": str(part_path),
             "views": list(views),
+            "mode": mode,
+            "include_interior_edges": include_interior,
+            "tight_crop_reference": tight_crop,
             "iou": float(report.iou),
             "chamfer_edge_px": float(report.chamfer_edge_px),
             "max_contour_err_mm": float(report.max_contour_err_mm),
+            "interior_edge_chamfer_px": float(report.interior_edge_chamfer_px),
+            "interior_edge_f1": float(report.interior_edge_f1),
+            "composite_score": float(report.composite_score),
             "overlay_path": report.overlay_path,
             "metrics_json_path": report.metrics_json_path,
         }

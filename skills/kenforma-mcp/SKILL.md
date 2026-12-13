@@ -83,7 +83,7 @@ graph = part.to_semantic_graph()
 
 ## Grouped Catalog of All 209 MCP Tools (v1–v35)
 
-Call `tools/list` for full JSON Schema input definitions. The 209 tools span eight domains (including v29–v35 additions for SubD-to-NURBS, implicit TPMS hybrids, forming die tools, gear-train synthesis, harness EMC shielding, datum-scheme validation, glTF PBR / 3MF / USD / DXF-CAM export, NURBS G2 patch networks, direct sync edits, progressive strips, four-bar linkages, pipe spool isometrics, BOM balloon sync, mesh repair, PLMXML, family tables, and Issue #70 `kenforma_reverse_engineer_hull`, `kenforma_compare_silhouette_overlay`, `kenforma_build_subd_crease_hull`):
+Call `tools/list` for full JSON Schema input definitions. The 209 tools span eight domains (including v29–v35 additions for SubD-to-NURBS, implicit TPMS hybrids, forming die tools, gear-train synthesis, harness EMC shielding, datum-scheme validation, glTF PBR / 3MF / USD / DXF-CAM export, NURBS G2 patch networks, direct sync edits, progressive strips, four-bar linkages, pipe spool isometrics, BOM balloon sync, mesh repair, PLMXML, family tables, and Issue #70/#75 `kenforma_reverse_engineer_hull` with `yup_to_zup`/`export_glb`, `kenforma_compare_silhouette_overlay` with `mode="shaded_edges"`/`include_interior_edges`/`tight_crop_reference`, and `kenforma_build_subd_crease_hull` with `SubDCage` `cage_ops` `inset_faces`/`extrude_faces`/`tag_faces` & `face_tags`):
 
 | Domain | Representative MCP Tool Names |
 |---|---|
