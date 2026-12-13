@@ -17,6 +17,18 @@ from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Unio
 
 import numpy as np
 
+from kenforma.gpu._silhouette_interior_edges import (
+    compose_overlay_rgb as _compose_overlay_rgb,
+    compute_chamfer_metrics as _chamfer_metrics,
+    compute_composite_score,
+    compute_interior_edge_metrics,
+    compute_quadrant_errors as _quadrant_errors,
+    extract_reference_interior_edges,
+    extract_rendered_interior_edges,
+    load_reference_image_and_mask,
+    paint_interior_edges_on_overlay,
+)
+
 
 @dataclass(frozen=True)
 class CameraSpec:
@@ -53,6 +65,8 @@ class ViewRenderResult:
     mm_per_px: float
     rgb: np.ndarray
     elapsed_ms: float
+    normals: Optional[np.ndarray] = None
+    interior_edges: Optional[np.ndarray] = None
 
 
 @dataclass(frozen=True)
@@ -66,11 +80,17 @@ class SilhouetteDiffReport:
     overlay_path: Optional[str] = None
     metrics_json_path: Optional[str] = None
     elapsed_ms: float = 0.0
+    interior_edge_chamfer_px: float = 0.0
+    interior_edge_f1: float = 1.0
+    composite_score: float = 1.0
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "iou": round(float(self.iou), 6), "chamfer_edge_px": round(float(self.chamfer_edge_px), 4),
             "max_contour_err_mm": round(float(self.max_contour_err_mm), 4),
+            "interior_edge_chamfer_px": round(float(self.interior_edge_chamfer_px), 4),
+            "interior_edge_f1": round(float(self.interior_edge_f1), 6),
+            "composite_score": round(float(self.composite_score), 6),
             "region_errors": self.region_errors, "views": self.views,
             "overlay_path": self.overlay_path, "metrics_json_path": self.metrics_json_path,
             "elapsed_ms": round(float(self.elapsed_ms), 3),
@@ -251,7 +271,13 @@ def _rasterize_view(verts_mm: np.ndarray, faces: np.ndarray, cam: CameraSpec) ->
 
     sil = np.zeros((h, w), dtype=bool)
     zbuf = np.full((h, w), np.inf, dtype=np.float32)
+    nbuf = np.zeros((h, w, 3), dtype=np.float32)
     tx, ty, tz = px[faces], py[faces], pz[faces]
+    p_tri = proj[faces]
+    fn_raw = np.cross(p_tri[:, 1] - p_tri[:, 0], p_tri[:, 2] - p_tri[:, 0])
+    fn_len = np.linalg.norm(fn_raw, axis=1, keepdims=True)
+    fn_unit = fn_raw / np.where(fn_len > 1e-9, fn_len, 1.0)
+    fn_unit = np.where(fn_unit[:, 2:3] > 0.0, -fn_unit, fn_unit)
     for i in range(faces.shape[0]):
         x0, x1, x2 = float(tx[i, 0]), float(tx[i, 1]), float(tx[i, 2])
         y0, y1, y2 = float(ty[i, 0]), float(ty[i, 1]), float(ty[i, 2])
@@ -273,82 +299,24 @@ def _rasterize_view(verts_mm: np.ndarray, faces: np.ndarray, cam: CameraSpec) ->
         sub_z = zbuf[iy0 : iy1 + 1, ix0 : ix1 + 1]
         closer = inside & (zi < sub_z)
         sub_z[closer] = zi[closer]
+        nbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][closer] = fn_unit[i]
         sil[iy0 : iy1 + 1, ix0 : ix1 + 1] |= inside
 
     edges = _contour_edges(sil)
+    interior_edges = extract_rendered_interior_edges(sil, zbuf, nbuf)
     rgb = np.full((h, w, 3), 24, dtype=np.uint8)
     if np.any(sil):
         zv = zbuf[sil]
-        shade = 220.0 - 110.0 * (zbuf - float(np.min(zv))) / max(float(np.max(zv)) - float(np.min(zv)), 1e-3)
-        rgb[sil] = np.clip(shade[sil], 90.0, 235.0).astype(np.uint8)[:, None]
+        depth_shade = 1.0 - 0.35 * (zbuf - float(np.min(zv))) / max(float(np.max(zv)) - float(np.min(zv)), 1e-3)
+        light_dir = np.array([0.38, 0.52, -0.76], dtype=np.float32)
+        lambert = np.clip(np.sum(nbuf * light_dir[None, None, :], axis=2), 0.15, 1.0)
+        shade = 70.0 + 165.0 * lambert * depth_shade
+        rgb[sil] = np.clip(shade[sil], 65.0, 240.0).astype(np.uint8)[:, None]
     rgb[edges] = (0, 240, 255)
-    return ViewRenderResult(cam.name, sil, zbuf, edges, mm_per_px, rgb, (time.perf_counter() - t0) * 1000.0)
-
-
-def _load_reference_mask(reference_image: Union[str, Path, np.ndarray], target_hw: Tuple[int, int]) -> np.ndarray:
-    h, w = target_hw
-    if isinstance(reference_image, np.ndarray):
-        arr = reference_image
-    else:
-        from PIL import Image
-        with Image.open(Path(reference_image)) as img:
-            arr = np.asarray(img.resize((w, h), Image.Resampling.NEAREST) if img.size != (w, h) else img)
-    if arr.ndim == 2:
-        if arr.shape != (h, w):
-            from PIL import Image
-            arr = np.asarray(Image.fromarray(arr.astype(np.uint8)).resize((w, h), Image.Resampling.NEAREST))
-        return arr > 0
-    if arr.shape[2] == 4 and np.any(arr[:, :, 3] < 128):
-        return arr[:, :, 3] >= 128
-    rgb = arr[:, :, :3].astype(np.float32)
-    bg = np.median(np.array([rgb[0, 0], rgb[0, -1], rgb[-1, 0], rgb[-1, -1]], dtype=np.float32), axis=0)
-    return np.linalg.norm(rgb - bg[None, None, :], axis=2) > 18.0
-
-
-def _chamfer_metrics(edges_a: np.ndarray, edges_b: np.ndarray) -> Tuple[float, float]:
-    has_a, has_b = bool(np.any(edges_a)), bool(np.any(edges_b))
-    if not has_a and not has_b:
-        return 0.0, 0.0
-    if not has_a or not has_b:
-        diag = math.hypot(*edges_a.shape)
-        return diag, diag
-    from scipy.ndimage import distance_transform_edt
-    d_ab, d_ba = distance_transform_edt(~edges_b)[edges_a], distance_transform_edt(~edges_a)[edges_b]
-    return 0.5 * (float(np.mean(d_ab)) + float(np.mean(d_ba))), max(float(np.max(d_ab)), float(np.max(d_ba)))
-
-
-def _quadrant_errors(rend: np.ndarray, ref: np.ndarray, e_rend: np.ndarray, e_ref: np.ndarray) -> Dict[str, Dict[str, float]]:
-    union = rend | ref
-    if not np.any(union):
-        return {q: {"iou": 1.0, "missing_px": 0.0, "excess_px": 0.0, "chamfer_edge_px": 0.0} for q in ("nose", "greenhouse", "flank", "rear")}
-    ys, xs = np.nonzero(union)
-    y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
-    xm1, xm2, ym = x0 + max(1, (x1 - x0) // 3), x0 + max(2, (2 * (x1 - x0)) // 3), y0 + max(1, (y1 - y0) // 2)
-    slices = {
-        "nose": (slice(y0, y1), slice(x0, xm1)), "greenhouse": (slice(y0, ym), slice(xm1, xm2)),
-        "flank": (slice(ym, y1), slice(xm1, xm2)), "rear": (slice(y0, y1), slice(xm2, x1)),
-    }
-    out: Dict[str, Dict[str, float]] = {}
-    for name, (sy, sx) in slices.items():
-        ra, rb = rend[sy, sx], ref[sy, sx]
-        uni = int(np.count_nonzero(ra | rb))
-        ch_px, _ = _chamfer_metrics(e_rend[sy, sx], e_ref[sy, sx])
-        out[name] = {
-            "iou": round(float(np.count_nonzero(ra & rb)) / float(uni) if uni > 0 else 1.0, 6),
-            "missing_px": float(np.count_nonzero(rb & ~ra)),
-            "excess_px": float(np.count_nonzero(ra & ~rb)),
-            "chamfer_edge_px": round(ch_px, 4),
-        }
-    return out
-
-
-def _compose_overlay_rgb(rend: np.ndarray, ref: np.ndarray, e_rend: np.ndarray, e_ref: np.ndarray) -> np.ndarray:
-    img = np.full((*rend.shape, 3), (20, 22, 28), dtype=np.uint8)
-    img[rend & ref] = (46, 204, 113)
-    img[ref & ~rend] = (231, 76, 60)
-    img[rend & ~ref] = (52, 152, 219)
-    img[e_rend | e_ref] = (0, 240, 255)
-    return img
+    return ViewRenderResult(
+        cam.name, sil, zbuf, edges, mm_per_px, rgb, (time.perf_counter() - t0) * 1000.0,
+        normals=nbuf, interior_edges=interior_edges,
+    )
 
 
 def render_part_views(
@@ -368,27 +336,59 @@ def compare_part_silhouette(
     overlay_out: Optional[Union[str, Path]] = None,
     metrics_json: Optional[Union[str, Path]] = None,
     use_occ: bool = True,
+    mode: str = "silhouette",
+    include_interior_edges: bool = False,
+    tight_crop_reference: bool = True,
 ) -> SilhouetteDiffReport:
     """Compare headless rendered silhouette(s) of ``part`` against a reference image."""
     t0 = time.perf_counter()
+    mode_norm = str(mode or "silhouette").strip().lower()
+    if mode_norm not in ("silhouette", "shaded_edges"):
+        raise ValueError(f"Unsupported mode {mode!r}; expected 'silhouette' or 'shaded_edges'")
+    use_interior = bool(include_interior_edges or mode_norm == "shaded_edges")
+
     active_views: Iterable[Union[str, CameraSpec]] = (camera,) if camera is not None else views
-    rendered = render_part_views(part, views=tuple(active_views), use_occ=use_occ)
-    per_view, overlays, ious, chamfers, max_errs, last_regions = {}, [], [], [], [], {}
+    cam_map = {_resolve_camera(vw).name: _resolve_camera(vw) for vw in active_views}
+    rendered = render_part_views(part, views=tuple(cam_map.values()), use_occ=use_occ)
+
+    per_view, overlays, ious, chamfers, max_errs, int_ch_list, int_f1_list, comp_list = {}, [], [], [], [], [], [], []
+    last_regions: Dict[str, Dict[str, float]] = {}
     for vname, vr in rendered.items():
+        cam_v = cam_map[vname]
         ref_src = reference_image[vname] if isinstance(reference_image, Mapping) else reference_image
-        ref_mask = _load_reference_mask(ref_src, vr.silhouette.shape)
+        do_crop = bool(tight_crop_reference) and cam_v.bounds_min is None and cam_v.bounds_max is None
+        ref_rgb, ref_mask = load_reference_image_and_mask(ref_src, vr.silhouette.shape, tight_crop=do_crop, margin=cam_v.margin)
         ref_edges = _contour_edges(ref_mask)
         uni = int(np.count_nonzero(vr.silhouette | ref_mask))
         iou = float(np.count_nonzero(vr.silhouette & ref_mask)) / float(uni) if uni > 0 else 1.0
         ch_px, max_px = _chamfer_metrics(vr.edges, ref_edges)
         max_mm = max_px * vr.mm_per_px
         regions = _quadrant_errors(vr.silhouette, ref_mask, vr.edges, ref_edges)
-        overlays.append(_compose_overlay_rgb(vr.silhouette, ref_mask, vr.edges, ref_edges))
+        ov = _compose_overlay_rgb(vr.silhouette, ref_mask, vr.edges, ref_edges)
+
+        int_ch_px, int_f1 = 0.0, 1.0
+        if use_interior:
+            ref_int = extract_reference_interior_edges(ref_rgb, ref_mask)
+            rend_int = vr.interior_edges if vr.interior_edges is not None else np.zeros_like(vr.silhouette)
+            int_ch_px, int_f1 = compute_interior_edge_metrics(rend_int, ref_int)
+            ov = paint_interior_edges_on_overlay(ov, rend_int, ref_int)
+        comp = compute_composite_score(iou, int_f1, include_interior_edges=use_interior)
+
+        overlays.append(ov)
         ious.append(iou)
         chamfers.append(ch_px)
         max_errs.append(max_mm)
+        int_ch_list.append(int_ch_px)
+        int_f1_list.append(int_f1)
+        comp_list.append(comp)
         last_regions = regions
-        per_view[vname] = {"iou": round(iou, 6), "chamfer_edge_px": round(ch_px, 4), "max_contour_err_mm": round(max_mm, 4), "region_errors": regions, "mm_per_px": round(vr.mm_per_px, 4)}
+        per_view[vname] = {
+            "iou": round(iou, 6), "chamfer_edge_px": round(ch_px, 4),
+            "max_contour_err_mm": round(max_mm, 4), "interior_edge_chamfer_px": round(int_ch_px, 4),
+            "interior_edge_f1": round(int_f1, 6), "composite_score": round(comp, 6),
+            "region_errors": regions, "mm_per_px": round(vr.mm_per_px, 4),
+        }
+
     overlay_path_str: Optional[str] = None
     if overlay_out is not None and overlays:
         from PIL import Image
@@ -396,11 +396,15 @@ def compare_part_silhouette(
         out_p.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(np.concatenate(overlays, axis=1) if len(overlays) > 1 else overlays[0], mode="RGB").save(out_p)
         overlay_path_str = str(out_p)
+
     report = SilhouetteDiffReport(
         iou=float(np.mean(ious)) if ious else 1.0, chamfer_edge_px=float(np.mean(chamfers)) if chamfers else 0.0,
         max_contour_err_mm=float(np.max(max_errs)) if max_errs else 0.0, region_errors=last_regions, views=per_view,
         overlay_path=overlay_path_str, metrics_json_path=str(metrics_json) if metrics_json is not None else None,
         elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+        interior_edge_chamfer_px=float(np.mean(int_ch_list)) if int_ch_list else 0.0,
+        interior_edge_f1=float(np.mean(int_f1_list)) if int_f1_list else 1.0,
+        composite_score=float(np.mean(comp_list)) if comp_list else 1.0,
     )
     if metrics_json is not None:
         jp = Path(metrics_json)
