@@ -549,6 +549,7 @@ from kenforma.geometry.step_pmi_consume import (
     geom_tolerance_consume_available,
     plus_minus_consume_available,
 )
+from kenforma.geometry.subd_cage import SubDCage  # noqa: F401
 from kenforma.geometry.step_tessellate import (
     DEFAULT_DEFLECTION_MM,
     ImportedMeshSet,
@@ -981,6 +982,8 @@ __all__ = [
     'caf_color_table_has_entries',
     'color_consume_available',
     'consume_imported_colors',
+    # subd_cage.py (Issue #75 fluent Sub-D modeling)
+    'SubDCage',
     # step_tessellate.py (S1 view-only)
     'DEFAULT_DEFLECTION_MM',
     'ImportedMeshSet',

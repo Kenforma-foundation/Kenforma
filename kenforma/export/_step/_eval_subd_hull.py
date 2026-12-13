@@ -171,6 +171,33 @@ def subd_mesh_to_occ_brep(
 class EvalSubdHullMixin:
     """FeatureEvaluator mixin for native ``subd_hull`` features."""
 
+    def _register_subd_named_faces(self, node: Any, subd_res: SubDMeshResult) -> None:
+        """Register semantic face-tag groups ``f'{node.name}.{tag}_{i}'`` in Part._face_registry."""
+        face_tags = getattr(subd_res, 'face_tags', None) or {}
+        if not face_tags:
+            return
+        registry = getattr(self._part, '_face_registry', None)
+        if registry is None:
+            return
+        from kenforma.export.glb_multimaterial import material_rgb_for_tag
+        from kenforma.geometry.face import FaceStatus, NamedFace
+
+        per_tag_count: dict[str, int] = {}
+        for fi in sorted(face_tags.keys()):
+            tag = str(face_tags[fi])
+            idx = per_tag_count.get(tag, 0)
+            per_tag_count[tag] = idx + 1
+            ident = f'{node.name}.{tag}_{idx}'
+            if not registry.has(ident):
+                registry.add(
+                    NamedFace(
+                        identifier=ident,
+                        status=FaceStatus.ACTIVE,
+                        created_by=node.name,
+                        color=material_rgb_for_tag(tag),
+                    )
+                )
+
     def _apply_subd_hull(self, node: Any, params: dict[str, Any], current_solid: Any) -> Any:
         subd_res = params.get('subd_result')
         if not isinstance(subd_res, SubDMeshResult):
@@ -178,9 +205,11 @@ class EvalSubdHullMixin:
                 params['vertices'],
                 params['faces'],
                 edge_creases=params.get('edge_creases'),
+                face_tags=params.get('face_tags'),
                 subdivisions=int(params.get('subdivisions', 2)),
                 symmetry_plane=params.get('symmetry_plane'),
             )
+        self._register_subd_named_faces(node, subd_res)
         to_brep = bool(params.get('to_brep', True))
         hull_shape = subd_mesh_to_occ_brep(
             subd_res,

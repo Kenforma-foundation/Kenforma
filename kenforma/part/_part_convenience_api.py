@@ -73,37 +73,9 @@ class PartConvenienceMixin:
         scene_name: str | None = None,
     ):
         """Export this part as a glTF 2.0 / binary GLB 2.0 PBR asset."""
-        from kenforma.export.gltf_pbr_assembly import (
-            AssemblyNodeSpec,
-            MeshPrimitiveSpec,
-            PBRMaterialSpec,
-            export_gltf_pbr_assembly,
-        )
+        from kenforma.export.glb_multimaterial import export_part_glb
 
-        lx, ly, lz = _part_envelope_mm(self)
-        verts, tris = _box_mesh_mm(lx, ly, lz)
-        indices = tuple(i for tri in tris for i in tri)
-        mat_name = str(getattr(getattr(self, 'material', None), 'name', 'Al-6061-T6'))
-        part_name = str(getattr(self, 'name', 'Part'))
-
-        res = export_gltf_pbr_assembly(
-            nodes=[AssemblyNodeSpec(node_id=part_name, mesh_id=f'{part_name}_mesh')],
-            meshes=[
-                MeshPrimitiveSpec(
-                    mesh_id=f'{part_name}_mesh',
-                    vertices=verts,
-                    indices=indices,
-                    material_name=mat_name,
-                )
-            ],
-            materials=[PBRMaterialSpec(name=mat_name)],
-            scene_name=scene_name or part_name,
-        )
-        if path is not None:
-            out = Path(path)
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_bytes(res.glb_bytes)
-        return res
+        return export_part_glb(self, path, scene_name=scene_name)
 
     def export_3mf(
         self,
