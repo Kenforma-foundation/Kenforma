@@ -104,7 +104,24 @@ def _scale_factor(source_units: str | None, target_units: str) -> float:
     return src / dst
 
 
-def load_mesh_glb(path: str | Path, *, target_units: str = 'mm', source_units: str | None = None) -> HullMesh:
+def apply_yup_to_zup(verts: np.ndarray) -> np.ndarray:
+    """Convert right-handed Y-up glTF coordinates to Z-up CAD coordinates: (x, y, z) -> (x, -z, y)."""
+    if verts.size == 0:
+        return verts.reshape(0, 3).astype(np.float64)
+    out = np.empty_like(verts, dtype=np.float64)
+    out[:, 0] = verts[:, 0]
+    out[:, 1] = -verts[:, 2]
+    out[:, 2] = verts[:, 1]
+    return out
+
+
+def load_mesh_glb(
+    path: str | Path,
+    *,
+    target_units: str = 'mm',
+    source_units: str | None = None,
+    yup_to_zup: bool = False,
+) -> HullMesh:
     """Load triangle geometry from a binary glTF 2.0 (``.glb``) file."""
     raw = Path(path).read_bytes()
     if len(raw) < 20 or raw[:4] != b'glTF':
@@ -166,6 +183,8 @@ def load_mesh_glb(path: str | Path, *, target_units: str = 'mm', source_units: s
     # glTF 2.0 spec uses meters by default; scale to target_units unless source_units given
     eff_source = source_units if source_units is not None else 'm'
     verts = verts * _scale_factor(eff_source, target_units)
+    if yup_to_zup:
+        verts = apply_yup_to_zup(verts)
     verts, faces = _deduplicate_vertices(verts, faces)
     return HullMesh(vertices=verts, faces=faces, units=target_units, source_path=str(path))
 
@@ -232,11 +251,17 @@ def load_mesh_obj(path: str | Path, *, target_units: str = 'mm', source_units: s
 
 
 def load_hull_mesh(
-    source: str | Path | tuple[Any, Any], *, target_units: str = 'mm', source_units: str | None = None
+    source: str | Path | tuple[Any, Any],
+    *,
+    target_units: str = 'mm',
+    source_units: str | None = None,
+    yup_to_zup: bool = False,
 ) -> HullMesh:
     """Load a hull mesh from ``.glb``, ``.stl``, ``.obj``, or ``(vertices, faces)``."""
     if isinstance(source, tuple) and len(source) == 2:
         verts = np.asarray(source[0], dtype=np.float64) * _scale_factor(source_units, target_units)
+        if yup_to_zup:
+            verts = apply_yup_to_zup(verts)
         faces = np.asarray(source[1], dtype=np.int32)
         verts, faces = _deduplicate_vertices(verts, faces)
         return HullMesh(vertices=verts, faces=faces, units=target_units, source_path=None)
@@ -244,12 +269,16 @@ def load_hull_mesh(
     p = Path(source)
     ext = p.suffix.lower()
     if ext == '.glb':
-        return load_mesh_glb(p, target_units=target_units, source_units=source_units)
+        return load_mesh_glb(p, target_units=target_units, source_units=source_units, yup_to_zup=yup_to_zup)
     if ext == '.stl':
-        return load_mesh_stl(p, target_units=target_units, source_units=source_units)
-    if ext == '.obj':
-        return load_mesh_obj(p, target_units=target_units, source_units=source_units)
-    raise ValueError(f'Unsupported hull mesh format {ext!r} (expected .glb, .stl, or .obj)')
+        mesh = load_mesh_stl(p, target_units=target_units, source_units=source_units)
+    elif ext == '.obj':
+        mesh = load_mesh_obj(p, target_units=target_units, source_units=source_units)
+    else:
+        raise ValueError(f'Unsupported hull mesh format {ext!r} (expected .glb, .stl, or .obj)')
+    if yup_to_zup:
+        mesh.vertices = apply_yup_to_zup(mesh.vertices)
+    return mesh
 
 
 def align_mesh_to_frame(mesh: HullMesh, wheelbase_x: Sequence[Any], track_y: Any, floor_z: Any = 0.0) -> HullMesh:

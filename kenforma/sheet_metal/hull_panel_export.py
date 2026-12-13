@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import json
+import struct
 from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
+
+_MATERIAL_PRESETS: dict[str, tuple[list[float], float, float]] = {
+    'press_brake': ([0.22, 0.24, 0.28, 1.0], 0.75, 0.35),
+    'slip_roll': ([0.34, 0.38, 0.44, 1.0], 0.80, 0.28),
+    'stamp': ([0.52, 0.42, 0.30, 1.0], 0.65, 0.32),
+    'glass_lens': ([0.08, 0.12, 0.16, 0.55], 0.05, 0.08),
+    'obsidian_armor': ([0.11, 0.12, 0.14, 1.0], 0.82, 0.30),
+    'copper_brass': ([0.72, 0.45, 0.20, 1.0], 0.90, 0.22),
+}
 
 
 def _fit_poly_coefs(uv: np.ndarray, w: np.ndarray) -> tuple[float, float, np.ndarray]:
@@ -137,3 +148,123 @@ def export_panels_dxf_pack(panels: Sequence[Any], out_dir: str | Path) -> dict[s
         out_file.write_text('\n'.join(lines), encoding='utf-8')
         written[panel.name] = out_file
     return written
+
+
+def export_panels_glb(panels: Sequence[Any], out_path: str | Path) -> Path:
+    """Export all panels as a glTF 2.0 binary ``.glb`` preserving per-panel names & material tags."""
+    bin_chunks: list[bytes] = []
+    buffer_views: list[dict[str, Any]] = []
+    accessors: list[dict[str, Any]] = []
+    materials: list[dict[str, Any]] = []
+    mat_index_by_tag: dict[str, int] = {}
+    meshes: list[dict[str, Any]] = []
+    nodes: list[dict[str, Any]] = []
+    byte_offset = 0
+
+    def _get_material_idx(tag: str) -> int:
+        if tag in mat_index_by_tag:
+            return mat_index_by_tag[tag]
+        rgba, metallic, roughness = _MATERIAL_PRESETS.get(
+            tag, ([0.45, 0.48, 0.52, 1.0], 0.6, 0.4)
+        )
+        mat_obj: dict[str, Any] = {
+            'name': tag,
+            'pbrMetallicRoughness': {
+                'baseColorFactor': rgba,
+                'metallicFactor': metallic,
+                'roughnessFactor': roughness,
+            },
+            'doubleSided': True,
+        }
+        if rgba[3] < 0.99:
+            mat_obj['alphaMode'] = 'BLEND'
+        idx = len(materials)
+        materials.append(mat_obj)
+        mat_index_by_tag[tag] = idx
+        return idx
+
+    for panel in panels:
+        verts_mm = np.asarray(panel.vertices, dtype=np.float64)
+        faces = np.asarray(panel.faces, dtype=np.uint32)
+        if verts_mm.size == 0 or faces.size == 0:
+            continue
+        # glTF 2.0 coordinates are in meters
+        verts_m = (verts_mm * 0.001).astype(np.float32)
+        v_bytes = verts_m.tobytes()
+        while len(v_bytes) % 4 != 0:
+            v_bytes += b'\x00'
+        pos_bv = len(buffer_views)
+        buffer_views.append({'buffer': 0, 'byteOffset': byte_offset, 'byteLength': len(v_bytes), 'target': 34962})
+        bin_chunks.append(v_bytes)
+        byte_offset += len(v_bytes)
+
+        pos_acc = len(accessors)
+        accessors.append({
+            'bufferView': pos_bv,
+            'componentType': 5126,
+            'count': int(verts_m.shape[0]),
+            'type': 'VEC3',
+            'min': [float(x) for x in np.min(verts_m, axis=0)],
+            'max': [float(x) for x in np.max(verts_m, axis=0)],
+        })
+
+        idx_bytes = faces.reshape(-1).tobytes()
+        while len(idx_bytes) % 4 != 0:
+            idx_bytes += b'\x00'
+        idx_bv = len(buffer_views)
+        buffer_views.append({'buffer': 0, 'byteOffset': byte_offset, 'byteLength': len(idx_bytes), 'target': 34963})
+        bin_chunks.append(idx_bytes)
+        byte_offset += len(idx_bytes)
+
+        idx_acc = len(accessors)
+        accessors.append({
+            'bufferView': idx_bv,
+            'componentType': 5125,
+            'count': int(faces.size),
+            'type': 'SCALAR',
+        })
+
+        tag = str(getattr(panel, 'material_tag', '') or getattr(panel, 'process_class', 'default'))
+        mat_idx = _get_material_idx(tag)
+        mesh_idx = len(meshes)
+        meshes.append({
+            'name': str(panel.name),
+            'primitives': [{'attributes': {'POSITION': pos_acc}, 'indices': idx_acc, 'material': mat_idx}],
+        })
+        nodes.append({
+            'name': str(panel.name),
+            'mesh': mesh_idx,
+            'extras': {
+                'material_tag': tag,
+                'process_class': str(getattr(panel, 'process_class', 'press_brake')),
+            },
+        })
+
+    if not nodes:
+        raise ValueError('No non-empty panels to export to GLB')
+
+    bin_buf = b''.join(bin_chunks)
+    gltf = {
+        'asset': {'version': '2.0', 'generator': 'Kenforma MasterHull'},
+        'scene': 0,
+        'scenes': [{'name': 'MasterHullPanels', 'nodes': list(range(len(nodes)))}],
+        'nodes': nodes,
+        'meshes': meshes,
+        'materials': materials,
+        'accessors': accessors,
+        'bufferViews': buffer_views,
+        'buffers': [{'byteLength': len(bin_buf)}],
+    }
+    json_bytes = json.dumps(gltf, separators=(',', ':')).encode('utf-8')
+    while len(json_bytes) % 4 != 0:
+        json_bytes += b' '
+
+    total_len = 12 + 8 + len(json_bytes) + 8 + len(bin_buf)
+    header = struct.pack('<4sII', b'glTF', 2, total_len)
+    c0 = struct.pack('<II', len(json_bytes), 0x4E4F534A) + json_bytes
+    c1 = struct.pack('<II', len(bin_buf), 0x004E4942) + bin_buf
+
+    dest = Path(out_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(header + c0 + c1)
+    return dest
