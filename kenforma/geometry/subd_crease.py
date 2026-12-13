@@ -10,7 +10,7 @@ Pure Python + NumPy — zero OCC, PyQt6, or OpenGL imports.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Mapping, Sequence
 
 import numpy as np
@@ -37,6 +37,7 @@ class SubDQuadPatch:
     is_planar: bool
     planarity_err: float
     max_crease: float
+    material_tag: str | None = None
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class SubDMeshResult:
     bbox_min: tuple[float, float, float]
     bbox_max: tuple[float, float, float]
     signed_volume: float
+    face_tags: dict[int, str] = field(default_factory=dict)
 
 
 def _canon_edge(u: int, v: int) -> tuple[int, int]:
@@ -86,12 +88,16 @@ def apply_symmetry_mirror(
     symmetry_plane: str | None,
     *,
     weld_tol: float = 1e-6,
+    face_tags: Mapping[int, str] | None = None,
+    face_tags_out: dict[int, str] | None = None,
 ) -> tuple[np.ndarray, list[tuple[int, ...]], dict[tuple[int, int], float]]:
     """Mirror a half-hull across ``symmetry_plane`` with welded centerline vertices."""
     verts = np.asarray(vertices, dtype=np.float64).copy()
     face_list = [tuple(int(i) for i in f) for f in faces]
     creases = dict(edge_creases)
     if symmetry_plane is None:
+        if face_tags is not None and face_tags_out is not None:
+            face_tags_out.update({int(k): str(v) for k, v in face_tags.items() if v is not None})
         return verts, face_list, creases
 
     key = str(symmetry_plane).strip().upper()
@@ -118,13 +124,20 @@ def apply_symmetry_mirror(
     # Drop any face lying entirely on the symmetry plane (interior cap)
     kept_faces: list[tuple[int, ...]] = []
     mirrored_faces: list[tuple[int, ...]] = []
-    for f in face_list:
+    kept_orig: list[int] = []
+    for fi, f in enumerate(face_list):
         if all(on_plane[i] for i in f):
             continue
         kept_faces.append(f)
-        # Reverse winding on mirrored copy so outward normals stay consistent
-        mf = tuple(mirror_map[i] for i in reversed(f))
-        mirrored_faces.append(mf)
+        kept_orig.append(fi)
+        mirrored_faces.append(tuple(mirror_map[i] for i in reversed(f)))
+    if face_tags is not None and face_tags_out is not None:
+        n_kept = len(kept_faces)
+        for new_i, orig_i in enumerate(kept_orig):
+            tag = face_tags.get(orig_i)
+            if tag is not None:
+                face_tags_out[new_i] = str(tag)
+                face_tags_out[n_kept + new_i] = str(tag)
 
     merged_creases: dict[tuple[int, int], float] = {}
     for (u, v), w in creases.items():
@@ -182,7 +195,8 @@ def _catmull_clark_step(
     verts: np.ndarray,
     faces: Sequence[tuple[int, ...]],
     edge_creases: Mapping[tuple[int, int], float],
-) -> tuple[np.ndarray, list[tuple[int, ...]], dict[tuple[int, int], float]]:
+    face_tags: Mapping[int, str] | None = None,
+) -> tuple[np.ndarray, list[tuple[int, ...]], dict[tuple[int, int], float], dict[int, str]]:
     """Run one exact DeRose-Kass-Truong / OpenSubdiv semi-sharp Catmull-Clark step."""
     n_verts = len(verts)
     n_faces = len(faces)
@@ -280,17 +294,19 @@ def _catmull_clark_step(
     edge_offset = n_verts + n_faces
     next_verts = np.vstack([new_orig, face_pts, edge_pts])
 
-    # 5. Child quad faces & child edge crease propagation
+    # 5. Child quad faces, tag propagation & child edge crease propagation
     next_faces: list[tuple[int, ...]] = []
+    next_tags: dict[int, str] = {}
     for fi, f in enumerate(faces):
         k = len(f)
         fp_idx = face_offset + fi
+        ftag = face_tags.get(fi) if face_tags else None
         for i in range(k):
-            v_cur = f[i]
-            v_next = f[(i + 1) % k]
-            v_prev = f[(i - 1) % k]
+            v_cur, v_next, v_prev = f[i], f[(i + 1) % k], f[(i - 1) % k]
             e_next_idx = edge_offset + edge_index[_canon_edge(v_cur, v_next)]
             e_prev_idx = edge_offset + edge_index[_canon_edge(v_prev, v_cur)]
+            if ftag is not None:
+                next_tags[len(next_faces)] = ftag
             next_faces.append((v_cur, e_next_idx, fp_idx, e_prev_idx))
 
     next_creases: dict[tuple[int, int], float] = {}
@@ -305,7 +321,7 @@ def _catmull_clark_step(
         next_creases[_canon_edge(u, ep_idx)] = child_s
         next_creases[_canon_edge(v, ep_idx)] = child_s
 
-    return next_verts, next_faces, next_creases
+    return next_verts, next_faces, next_creases, next_tags
 
 
 def extract_quad_patches(
@@ -314,6 +330,7 @@ def extract_quad_patches(
     edge_creases: Mapping[tuple[int, int], float],
     *,
     planarity_tol: float = 1e-6,
+    face_tags: Mapping[int, str] | None = None,
 ) -> tuple[SubDQuadPatch, ...]:
     """Extract quad limit patches with per-patch planarity and crease metadata."""
     patches: list[SubDQuadPatch] = []
@@ -344,6 +361,7 @@ def extract_quad_patches(
                 is_planar=perr <= float(planarity_tol),
                 planarity_err=perr,
                 max_crease=max_c,
+                material_tag=face_tags.get(fi) if face_tags else None,
             )
         )
     return tuple(patches)
@@ -354,6 +372,7 @@ def subdivide_creased_catmull_clark(
     faces: Sequence[Sequence[int]],
     *,
     edge_creases: Mapping[tuple[int, int], float] | Sequence[tuple[int, int, float]] | None = None,
+    face_tags: Mapping[int, str] | None = None,
     subdivisions: int = 2,
     symmetry_plane: str | None = None,
     weld_tol: float = 1e-6,
@@ -368,32 +387,29 @@ def subdivide_creased_catmull_clark(
         raise ValueError('faces must be non-empty')
 
     creases = _normalize_creases(edge_creases)
+    tags: dict[int, str] = {}
     verts, face_list, creases = apply_symmetry_mirror(
         verts, faces, creases, symmetry_plane, weld_tol=weld_tol,
+        face_tags=face_tags, face_tags_out=tags,
     )
     face_list = _ensure_outward_winding(verts, face_list)
 
     for _ in range(int(subdivisions)):
-        verts, face_list, creases = _catmull_clark_step(verts, face_list, creases)
+        verts, face_list, creases, tags = _catmull_clark_step(verts, face_list, creases, tags)
 
     face_list = _ensure_outward_winding(verts, face_list)
     watertight = check_watertight_manifold(face_list)
     signed_vol = compute_signed_volume(verts, face_list) if watertight else 0.0
-    patches = extract_quad_patches(verts, face_list, creases)
-    lo = verts.min(axis=0)
-    hi = verts.max(axis=0)
+    patches = extract_quad_patches(verts, face_list, creases, face_tags=tags)
+    lo, hi = verts.min(axis=0), verts.max(axis=0)
 
     return SubDMeshResult(
-        vertices=verts,
-        faces=tuple(face_list),
-        edge_creases=creases,
-        quad_patches=patches,
-        subdivisions=int(subdivisions),
-        symmetry_plane=symmetry_plane,
-        is_watertight=watertight,
+        vertices=verts, faces=tuple(face_list), edge_creases=creases,
+        quad_patches=patches, subdivisions=int(subdivisions),
+        symmetry_plane=symmetry_plane, is_watertight=watertight,
         bbox_min=(float(lo[0]), float(lo[1]), float(lo[2])),
         bbox_max=(float(hi[0]), float(hi[1]), float(hi[2])),
-        signed_volume=signed_vol,
+        signed_volume=signed_vol, face_tags=tags,
     )
 
 

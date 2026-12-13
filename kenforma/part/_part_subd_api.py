@@ -51,43 +51,46 @@ class PartSubdMixin:
 
     def subd_hull(
         self,
-        vertices: Sequence[Sequence[Any]] | np.ndarray,
-        faces: Sequence[Sequence[int]],
+        vertices: Sequence[Sequence[Any]] | np.ndarray | None = None,
+        faces: Sequence[Sequence[int]] | None = None,
         edge_creases: Mapping[tuple[int, int], float] | Sequence[tuple[int, int, float]] | None = None,
         subdivisions: int = 2,
         symmetry_plane: str | None = None,
         to_brep: bool = True,
         name: str = 'SubDHull',
+        *,
+        cage: Any = None,
+        face_tags: Mapping[int, str] | None = None,
     ) -> FeatureNode:
         """Create and register a watertight Creased Catmull-Clark Sub-D hull feature.
 
-        Parameters
-        ----------
-        vertices:
-            Sequence of ``(x, y, z)`` points as ``pint`` length Quantities or
-            plain float coordinates in SI meters.
-        faces:
-            Polygon face index tuples (quads, triangles, or n-gons).
-        edge_creases:
-            Optional mapping ``{(u, v): weight}`` or sequence ``[(u, v, weight)]``
-            with crease weights in ``[0.0, 1.0]`` (``1.0`` sharp, ``0.0`` smooth,
-            ``0 < w < 1`` semi-sharp).
-        subdivisions:
-            Number of Catmull-Clark refinement levels (default ``2``).
-        symmetry_plane:
-            Optional centerline mirror plane: ``"XZ"``, ``"XY"``, ``"YZ"``, or ``None``.
-        to_brep:
-            When ``True`` (default), OCC evaluation sews the limit patches into
-            a watertight ``TopoDS_Solid``; when ``False``, returns the sewn shell.
-        name:
-            Feature name registered in the part's feature tree.
+        Accepts either a fluent ``SubDCage`` via ``cage=...`` (or as the first
+        positional argument) or raw ``(vertices, faces, ...)``.
         """
-        verts_si = _normalize_vertices_si(vertices)
-        face_tuples = tuple(tuple(int(i) for i in f) for f in faces)
+        from kenforma.geometry.subd_cage import SubDCage
+
+        if cage is None and isinstance(vertices, SubDCage):
+            cage = vertices
+            vertices = None
+
+        if cage is not None:
+            verts_si = cage.vertices_m
+            face_tuples = cage.faces
+            creases_in = edge_creases if edge_creases is not None else cage.edge_creases
+            tags_in = face_tags if face_tags is not None else cage.face_tags
+        else:
+            if vertices is None or faces is None:
+                raise ValueError('subd_hull requires either cage=SubDCage(...) or (vertices, faces)')
+            verts_si = _normalize_vertices_si(vertices)
+            face_tuples = tuple(tuple(int(i) for i in f) for f in faces)
+            creases_in = edge_creases
+            tags_in = face_tags
+
         subd_result: SubDMeshResult = subdivide_creased_catmull_clark(
             verts_si,
             face_tuples,
-            edge_creases=edge_creases,
+            edge_creases=creases_in,
+            face_tags=tags_in,
             subdivisions=int(subdivisions),
             symmetry_plane=symmetry_plane,
         )
@@ -100,6 +103,7 @@ class PartSubdMixin:
                 'vertices': tuple(tuple(float(c) for c in row) for row in verts_si),
                 'faces': face_tuples,
                 'edge_creases': dict(subd_result.edge_creases),
+                'face_tags': dict(subd_result.face_tags),
                 'subdivisions': int(subdivisions),
                 'symmetry_plane': symmetry_plane,
                 'to_brep': bool(to_brep),
