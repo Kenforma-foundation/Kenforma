@@ -132,6 +132,7 @@ TARGETED_SUBSET: tuple[str, ...] = (
     'tests/test_parity_rescore_v16.py',
     'tests/test_parity_rescore_v17.py',
     'tests/test_parity_rescore_v18.py',
+    'tests/test_parity_rescore_v19.py',
     'tests/test_pid_ci.py',
     'tests/test_pr_tier.py',
     'tests/test_primary_chrome.py',

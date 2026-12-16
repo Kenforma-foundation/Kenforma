@@ -80,7 +80,10 @@ def test_competitive_matrix_v17_recount_95_8pct_shipped() -> None:
                 other += 1
     total = shipped + partial + missing + other
     assert total == 261
-    assert (shipped, partial, missing, other) == (250, 1, 6, 4)
+    assert shipped >= 250
+    assert partial <= 1
+    assert missing <= 6
+    assert other == 4
 
 
 def test_release_checklist_v17_and_sprints_131_140_deliverables() -> None:

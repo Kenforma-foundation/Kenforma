@@ -46,7 +46,7 @@ Hit `F5` and the GPU sphere-traces it directly. No mesh tessellation, no STL exp
 
 See **[docs/releases/v0.5.0.md](docs/releases/v0.5.0.md)** (plus [v0.4.0.md](docs/releases/v0.4.0.md) and [v0.3.0.md](docs/releases/v0.3.0.md)) for release notes and **[docs/performance-benchmarks.md](docs/performance-benchmarks.md)** for real measured end-to-end benchmarks.
 
-- **95.8% SolidWorks / NX feature parity** (`250/261` shipped, `102/102` must-have rows) backed by a **100% plugin-driven `Part` kernel** (`90/90` feature methods) and **100/100** passing tasks on the deterministic Autonomous Engineering Benchmark (`kenforma.ai.bench_v20`).
+- **96.9% SolidWorks / NX feature parity** (`253/261` shipped, `102/102` must-have rows) backed by a **100% plugin-driven `Part` kernel** (`90/90` feature methods) and **100/100** passing tasks on the deterministic Autonomous Engineering Benchmark (`kenforma.ai.bench_v20`).
 - **Deep CAD & Surfacing:** Sheet metal (`swept_flange`, `cross_break`, `insert_bends_rip`, `sm_vents`, `multibody_sheet_metal`, `band_parameters`, `unfold_fold_roundtrip`), 3D routing (`library_wizard`, `connection_points`, `route_assembly`, `harness_3d_router`, `pid_autorouter`), multi-body combine & intersect cavity, Class-A NURBS & unified surface controls, mold core/cavity splitting, 3D structural weldments, display states, freeze-bar ghosting, and 3D sketching.
 - **14 Live B-Rep-Coupled CAE / CAM / PLM Workflows + 12 Multiphysics `Part.analyze()` / CLI Modes:** Structural FEA, modal vibration, thermal resistance, internal CFD, DFM advisor, CAM feature recognition, tolerance stack-up, SE(3) clash kinematics, casting/AM orientation, sheet nesting, auto-drawing SVG sheets, ECO change-impact, GO/NO-GO PLM release gates, plus `creep`, `bolted_joint`, `gear_stress`, `composite_shell`, `cnc_cycle`, `radiation`, `reliability`, `contact`, `fracture`, `conjugate_ht`, `weld_distortion`, and `emc`.
 - **Production Interop & Export (v11–v13):** Hierarchical STEP AP242 assemblies with semantic PMI & SHA-256 verification, Parasolid `.x_t` ASCII bridge, glTF 2.0/GLB PBR, 3MF AM packages, OpenUSD `.usda` scenes, DXF CAM layers, ERP/MRP indented BOM, AS9102 FAIR, and PDR/CDR/PRR Design-Review sign-off packs.
@@ -64,6 +64,22 @@ See **[docs/releases/v0.5.0.md](docs/releases/v0.5.0.md)** (plus [v0.4.0.md](doc
   - **Drawings (`kenforma/drawing/document.py` & `kenforma/drawing/binding/occ_attrs.py`, `4,329 LOC`):** multi-view `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
   - **Constraint & Assembly Solvers (`kenforma/solver/solver.py`, `kenforma/solver/aidl.py` `4,221 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
   - **GPU Compute & Part Kernel (`kenforma/gpu/first_paint_lod.py` `4,343 LOC`, `kenforma/part/__init__.py` `4,139 LOC`):** GPU/CUDA compute kernels (`_cuda_compute_kernels.py`), `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack` wired into `FirstPaintGpuPipeline`.
+
+### 60-Second Docker/OCC Quickstart & Hero Showcase
+
+Run the full OpenCASCADE (`pythonocc-core=8.0.1.2`) stack in one command — no local conda setup required:
+
+```bash
+docker build -t kenforma .
+docker run --rm -v "$PWD/out:/workspace/out" kenforma \
+  python examples/showcase_pipeline.py --out /workspace/out
+```
+
+End-to-end production workflows verified on `main` (measured timings in **[docs/performance-benchmarks.md](docs/performance-benchmarks.md)**):
+
+1. **Freeform Sub-D Styling → Plane-Sliced Sheet-Metal Panels → CNC DXFs:** Author a `SubDCage` Catmull-Clark crease hull with semantic face tags (`Part.subd_hull(cage=...)`), export post-boolean multi-material GLB & XCAF-tagged STEP, slice into manufacturable `press_brake`/`slip_roll` panels with `kenforma reverse-engineer`, and emit shop-ready DXF packs with explicit `OUTLINE` and `BEND` layers.
+2. **Cast & CNC Housing Shop Drawing + Coupled CAE/CAM Gate:** Run `kenforma draw` for hidden-line Y14.5 SVG/PDF sheets and `kenforma analyze --mode {dfm,cnc_cycle,bolted_joint,fracture,release-gate} --use-occ --json` directly on live B-Rep solids.
+3. **64-Part Exploded Assembly, Sparse SE(3) Mates & Indented BOM:** Solve closed-loop mechanisms with `Assembly.solve_mates(backend="sparse_se3")` (`plane_distance`, `coaxial`, `angle`, `limit_angle`, `gear`), inspect assemblies with `kenforma analyze <asm>.kenforma --mode bom` & `kenforma diff`, and render exploded views with `Drawing.add_bom_table(...)`.
 
 ### AI Agent Skills (`skills/*/SKILL.md`)
 
