@@ -18,7 +18,7 @@ class MachiningParams:
     finishing_area_cm2_per_min: float = 45.0
     drill_cycle_min_per_hole: float = 0.35
     tool_change_min: float = 0.25
-    taylor_tool_life_min: float = 45.0
+    taylor_tool_life_min: float = 600.0
     tool_cost_usd: float = 42.0
     shop_rate_usd_per_hr: float = 110.0
     setup_time_min: float = 30.0

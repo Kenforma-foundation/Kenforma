@@ -225,12 +225,17 @@ def _run_fracture(part: Any, *, use_occ: bool = False, **kwargs: Any) -> Any:
     from kenforma.fem.coupled_fracture_brep import (
         analyze_brep_fracture_lbb,
         evaluate_paris_crack_growth,
+        resolve_fracture_material,
     )
 
     lx, ly, lz, _, _, _ = _part_metrics_mm(part)
     sigma_max = float(kwargs.pop('sigma_max_mpa', 120.0))
     sigma_min = float(kwargs.pop('sigma_min_mpa', 10.0))
     init_crack = float(kwargs.pop('initial_crack_mm', 0.5))
+    if 'material' not in kwargs:
+        kwargs['material'] = resolve_fracture_material(getattr(part, 'material', None))
+    else:
+        kwargs['material'] = resolve_fracture_material(kwargs['material'])
     if use_occ:
         return analyze_brep_fracture_lbb(
             _try_build_occ_shape(part), sigma_max, sigma_min, init_crack, **kwargs

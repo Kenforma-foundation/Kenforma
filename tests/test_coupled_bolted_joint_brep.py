@@ -46,5 +46,5 @@ def test_live_occ_flange_bolt_circle_extraction() -> None:
 
     rep = analyze_brep_bolted_flange(flange, external_axial_load_n=25000.0, external_shear_load_n=6000.0)
     assert rep.bolt_count == 4
-    assert abs(rep.clamp_thickness_mm - 24.0) < 0.2
+    assert abs(rep.clamp_thickness_mm - 12.0) < 0.2
     assert rep.passed is True

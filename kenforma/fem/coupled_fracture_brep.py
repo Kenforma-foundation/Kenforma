@@ -22,6 +22,15 @@ class FractureMaterialSpec:
     delta_k_th_mpa_sqrt_m: float = 3.0
 
 
+AL_6061_T6 = FractureMaterialSpec(
+    name="Al-6061-T6",
+    k_ic_mpa_sqrt_m=29.0,
+    yield_strength_mpa=276.0,
+    paris_c=1.5e-11,
+    paris_m=3.1,
+    delta_k_th_mpa_sqrt_m=3.0,
+)
+
 AL_7075_T6 = FractureMaterialSpec(
     name="Al-7075-T6",
     k_ic_mpa_sqrt_m=29.0,
@@ -29,6 +38,24 @@ AL_7075_T6 = FractureMaterialSpec(
     paris_c=2.5e-11,
     paris_m=3.1,
     delta_k_th_mpa_sqrt_m=2.8,
+)
+
+STEEL_4140 = FractureMaterialSpec(
+    name="Steel-4140",
+    k_ic_mpa_sqrt_m=65.0,
+    yield_strength_mpa=655.0,
+    paris_c=6.9e-12,
+    paris_m=3.0,
+    delta_k_th_mpa_sqrt_m=6.0,
+)
+
+TI_6AL_4V = FractureMaterialSpec(
+    name="Ti-6Al-4V",
+    k_ic_mpa_sqrt_m=75.0,
+    yield_strength_mpa=880.0,
+    paris_c=1.0e-11,
+    paris_m=3.2,
+    delta_k_th_mpa_sqrt_m=4.5,
 )
 
 INCONEL_718 = FractureMaterialSpec(
@@ -39,6 +66,24 @@ INCONEL_718 = FractureMaterialSpec(
     paris_m=3.2,
     delta_k_th_mpa_sqrt_m=5.5,
 )
+
+
+def resolve_fracture_material(material: Any) -> FractureMaterialSpec:
+    """Map a ``kenforma.part.Material`` or material name string to a fracture spec."""
+    if isinstance(material, FractureMaterialSpec):
+        return material
+    raw = str(getattr(material, "name", material) or "").strip().lower()
+    if "7075" in raw:
+        return AL_7075_T6
+    if "inconel" in raw or "718" in raw:
+        return INCONEL_718
+    if "titanium" in raw or "ti-6" in raw or "ti6" in raw:
+        return TI_6AL_4V
+    if "steel" in raw or "4140" in raw or "304" in raw or "316" in raw:
+        return STEEL_4140
+    if "alumin" in raw or "6061" in raw or "al-" in raw:
+        return AL_6061_T6
+    return AL_6061_T6
 
 
 @dataclass(frozen=True)
