@@ -33,6 +33,20 @@ WATER_25C = CoolantSpec(
 )
 
 
+def resolve_solid_conductivity_w_m_k(material: Any) -> float:
+    """Map a Kenforma Part Material to thermal conductivity (W/(m*K))."""
+    name = str(getattr(material, "name", "") or "").lower()
+    if "copper" in name or "cu" in name:
+        return 385.0
+    if "titanium" in name or "ti-" in name or "ti6" in name:
+        return 7.0
+    if "inconel" in name or "nickel" in name:
+        return 11.4
+    if "steel" in name or "4140" in name or "304" in name or "316" in name or "iron" in name:
+        return 50.0
+    return 167.0
+
+
 @dataclass(frozen=True)
 class ConjugateHTResult:
     channel_count: int
@@ -155,12 +169,15 @@ def analyze_brep_conjugate_ht(
     while exp.More():
         face = topods.Face(exp.Current())
         surf = BRepAdaptor_Surface(face)
-        if surf.GetType() == GeomAbs_Cylinder and face.Orientation() == TopAbs_REVERSED:
-            d_mm = 2.0 * float(surf.Cylinder().Radius())
-            _umin, _umax, vmin, vmax = breptools.UVBounds(face)
-            length_mm = abs(float(vmax) - float(vmin))
-            if length_mm > 5.0 and d_mm > 1.0:
-                channels.append((d_mm, length_mm))
+        if surf.GetType() == GeomAbs_Cylinder:
+            cyl = surf.Cylinder()
+            is_internal = (face.Orientation() == TopAbs_REVERSED) == bool(cyl.Direct())
+            if is_internal:
+                d_mm = 2.0 * float(cyl.Radius())
+                _umin, _umax, vmin, vmax = breptools.UVBounds(face)
+                length_mm = abs(float(vmax) - float(vmin))
+                if length_mm > 5.0 and d_mm > 1.0:
+                    channels.append((d_mm, length_mm))
         exp.Next()
 
     if channels:

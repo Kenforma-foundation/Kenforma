@@ -87,6 +87,7 @@ def spatial_hash_broadphase(
     single_cell = np.all(spans == 1, axis=1)
 
     grid: Dict[Tuple[int, int, int], List[int]] = {}
+    overflow: List[int] = []
     if np.all(single_cell):
         # Single-cell vectorized binning
         keys = c_min
@@ -97,11 +98,10 @@ def spatial_hash_broadphase(
         for idx in range(n):
             x0, y0, z0 = int(c_min[idx, 0]), int(c_min[idx, 1]), int(c_min[idx, 2])
             x1, y1, z1 = int(c_max[idx, 0]), int(c_max[idx, 1]), int(c_max[idx, 2])
-            # Cap pathological giant boxes to avoid blowing up cell iteration
+            # Route large boxes spanning > 64 cells to overflow list (zero false negatives)
             if (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 64:
-                x1 = min(x1, x0 + 3)
-                y1 = min(y1, y0 + 3)
-                z1 = min(z1, z0 + 3)
+                overflow.append(idx)
+                continue
             for cx in range(x0, x1 + 1):
                 for cy in range(y0, y1 + 1):
                     for cz in range(z0, z1 + 1):
@@ -123,6 +123,15 @@ def spatial_hash_broadphase(
                     seen.add(p)
                     cand_i.append(p[0])
                     cand_j.append(p[1])
+    for ia in overflow:
+        for ib in range(n):
+            if ia == ib:
+                continue
+            p = (ia, ib) if ia < ib else (ib, ia)
+            if p not in seen:
+                seen.add(p)
+                cand_i.append(p[0])
+                cand_j.append(p[1])
 
     pairs = _filter_overlapping_pairs(
         bmin,

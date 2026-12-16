@@ -38,6 +38,14 @@ AL_6061_WELD = WeldMaterialSpec(
 )
 
 
+def resolve_weld_material(material: Any) -> WeldMaterialSpec:
+    """Map a Kenforma Part Material to a weld-distortion material specification."""
+    name = str(getattr(material, "name", "") or "").lower()
+    if "al" in name or "6061" in name or "7075" in name or "aluminum" in name or "aluminium" in name:
+        return AL_6061_WELD
+    return STEEL_A36
+
+
 @dataclass(frozen=True)
 class WeldProcessSpec:
     voltage_v: float = 24.0

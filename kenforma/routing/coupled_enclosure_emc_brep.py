@@ -27,6 +27,14 @@ AL_6061_SHIELD = ShieldWallMaterial("Al-6061", sigma_rel_copper=0.43, mu_rel=1.0
 STEEL_CRS_SHIELD = ShieldWallMaterial("Steel-CRS", sigma_rel_copper=0.10, mu_rel=300.0)
 
 
+def resolve_shield_material(material: Any) -> ShieldWallMaterial:
+    """Map a Kenforma Part Material to an EMC shielding wall material."""
+    name = str(getattr(material, "name", "") or "").lower()
+    if "steel" in name or "iron" in name or "crs" in name or "4140" in name or "304" in name or "316" in name:
+        return STEEL_CRS_SHIELD
+    return AL_6061_SHIELD
+
+
 @dataclass(frozen=True)
 class EnclosureEMCResult:
     material_name: str
