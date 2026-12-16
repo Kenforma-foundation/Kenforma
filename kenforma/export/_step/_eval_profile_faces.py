@@ -282,11 +282,29 @@ class EvalProfileFacesMixin:
         Same rule ``_extrude`` and the countersink cone use, so a
         ``-Z`` cut from a top face still travels into the host.
         """
-        direction_str = params.get('direction', '+Z')
+        direction_raw = params.get('direction', '+Z')
+        if not isinstance(direction_raw, bool) and isinstance(direction_raw, (int, float)):
+            if direction_raw == 1:
+                return 1.0
+            if direction_raw == -1:
+                return -1.0
+            raise FeatureBuildError(
+                f"Feature {node.name!r} has invalid numeric direction {direction_raw!r}; "
+                "expected 1, -1, '+normal', '-normal', or an axis string."
+            )
+        if isinstance(direction_raw, str):
+            key = direction_raw.strip().lower()
+            if key in ('+1', '1', '+normal', 'normal'):
+                return 1.0
+            if key in ('-1', '-normal'):
+                return -1.0
         try:
-            dir_vec = _parse_axis_string(direction_str)
-        except ValueError:
-            dir_vec = None
+            dir_vec = _parse_axis_string(direction_raw)
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise FeatureBuildError(
+                f"Feature {node.name!r} has invalid direction {direction_raw!r}; "
+                "expected an axis string ('+Z', '-Z', ...), '+normal'/'-normal', or 1/-1."
+            ) from exc
         if dir_vec is None:
             return 1.0
         dot = nx * dir_vec[0] + ny * dir_vec[1] + nz * dir_vec[2]
@@ -299,7 +317,7 @@ class EvalProfileFacesMixin:
         # +normal so something gets built.
         self._warnings.append(
             f"Feature {node.name!r} requested direction "
-            f"{direction_str!r} but the sketch plane's normal is "
+            f"{direction_raw!r} but the sketch plane's normal is "
             f"({nx:+.2f}, {ny:+.2f}, {nz:+.2f}); non-axial extrudes "
             "are not yet supported. Falling back to plane normal."
         )

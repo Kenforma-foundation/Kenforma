@@ -17,11 +17,58 @@ if TYPE_CHECKING:
     from kenforma.sketch import Sketch
 
 
+def _normalize_cut_direction(direction: object) -> str:
+    """Validate and normalize ``Part.cut_extrude(direction=...)``.
+
+    Accepts axis strings (``'+Z'``, ``'-Z'``, ``'+X'``, ``'-X'``, ``'+Y'``,
+    ``'-Y'``), plane-normal sign strings (``'+normal'``, ``'-normal'``,
+    ``'normal'``, ``'+1'``, ``'-1'``, ``'1'``), or numeric signs ``1`` / ``-1``.
+    Refuses booleans, zero, or unrecognized values with ``ValueError``.
+    """
+    from kenforma.geometry._propagation import parse_axis_string
+
+    if isinstance(direction, bool):
+        raise ValueError(
+            f"Part.cut_extrude(direction=...) got invalid direction {direction!r}; "
+            "expected an axis string ('+Z', '-Z', '+X', '-X', '+Y', '-Y'), "
+            "'+normal'/'-normal', or 1/-1."
+        )
+    if isinstance(direction, (int, float)):
+        if direction == 1:
+            return '+normal'
+        if direction == -1:
+            return '-normal'
+        raise ValueError(
+            f"Part.cut_extrude(direction=...) got invalid numeric direction {direction!r}; "
+            "expected 1 or -1 (or an axis string like '-Z')."
+        )
+    if isinstance(direction, str):
+        key = direction.strip().lower()
+        if key in ('+1', '1', '+normal', 'normal'):
+            return '+normal'
+        if key in ('-1', '-normal'):
+            return '-normal'
+        try:
+            parse_axis_string(direction)
+        except ValueError as exc:
+            raise ValueError(
+                f"Part.cut_extrude(direction=...) got invalid direction {direction!r}; "
+                "expected an axis string ('+Z', '-Z', '+X', '-X', '+Y', '-Y'), "
+                "'+normal'/'-normal', or 1/-1."
+            ) from exc
+        return direction
+    raise ValueError(
+        f"Part.cut_extrude(direction=...) got invalid direction {direction!r}; "
+        "expected an axis string ('+Z', '-Z', '+X', '-X', '+Y', '-Y'), "
+        "'+normal'/'-normal', or 1/-1."
+    )
+
+
 def cut_extrude(
     self,
     sketch_or_func: Union['Sketch', Callable],
     depth: Union[float, object] = None,
-    direction: str = '-Z',
+    direction: Union[str, int] = '-Z',
     symmetric: bool = False,
     up_to: Optional[object] = None,
     name: Optional[str] = None,
@@ -58,6 +105,7 @@ def cut_extrude(
         resolve_up_to,
     )
 
+    direction = _normalize_cut_direction(direction)
     refuse_up_to_combos(
         method='Part.cut_extrude',
         depth=depth,
