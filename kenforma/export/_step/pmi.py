@@ -754,7 +754,14 @@ def _match_on_unposed_then_map(part, shape, named, *, refine=None):
     except Exception:                              # noqa: BLE001
         groups = None
 
-    nf_with_exp = [(nf, expected_attrs(nf, part)) for nf in named]
+    from kenforma.drawing.binding.expected import _feature_tree_token
+    prev_pinned = getattr(part, '_pinned_tree_token', None)
+    try:
+        if prev_pinned is None:
+            part._pinned_tree_token = _feature_tree_token(part)
+        nf_with_exp = [(nf, expected_attrs(nf, part)) for nf in named]
+    finally:
+        part._pinned_tree_token = prev_pinned
     if refine is not None:
         nf_with_exp = refine(nf_with_exp, bind_shape)
 

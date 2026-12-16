@@ -3778,6 +3778,9 @@ def _feature_tree_token(part):
     """
     if part is None:
         return None
+    pinned = getattr(part, '_pinned_tree_token', None)
+    if pinned is not None:
+        return pinned
     features = getattr(part, '_features', None) or ()
     rows = []
     for node in features:
@@ -3799,27 +3802,41 @@ def _feature_tree_token(part):
 _draft_nodes_token = _feature_tree_token
 
 
-def _active_draft_nodes(part):
-    """Draft nodes on ``part``, memoised for the current tree.
-
-    ``_apply_drafts_to_attrs`` ran ``active_feature_nodes`` on every
-    NamedFace. Castle has 352 features and no drafts; that walk was
-    ~43 ms × 879 names (~38 s) of the split-face match (#3264).
-    """
+def _active_nodes_of_kind(part, kind: str, cache_attr: str):
+    """Active nodes of ``kind`` on ``part``, memoised for the current tree."""
     token = _feature_tree_token(part)
-    cached = getattr(part, '_cached_active_draft_nodes', None)
+    cached = getattr(part, cache_attr, None)
     if cached is not None and cached[0] == token:
         return cached[1]
-    from kenforma.part.active import active_feature_nodes
-    found = tuple(
-        node for node in active_feature_nodes(part)
-        if getattr(node, 'kind', None) == 'draft'
-    )
+    raw_features = getattr(part, '_features', None) or ()
+    if not any(getattr(f, 'kind', None) == kind for f in raw_features):
+        found = ()
+    else:
+        from kenforma.part.active import active_feature_nodes
+        found = tuple(
+            node for node in active_feature_nodes(part)
+            if getattr(node, 'kind', None) == kind
+        )
     try:
-        part._cached_active_draft_nodes = (token, found)
+        setattr(part, cache_attr, (token, found))
     except AttributeError:
         pass
     return found
+
+
+def _active_draft_nodes(part):
+    """Draft nodes on ``part``, memoised for the current tree."""
+    return _active_nodes_of_kind(part, 'draft', '_cached_active_draft_nodes')
+
+
+def _active_move_face_nodes(part):
+    """``move_face`` nodes on ``part``, memoised for the current tree."""
+    return _active_nodes_of_kind(part, 'move_face', '_cached_active_move_face_nodes')
+
+
+def _active_rotate_face_nodes(part):
+    """``rotate_face`` nodes on ``part``, memoised for the current tree."""
+    return _active_nodes_of_kind(part, 'rotate_face', '_cached_active_rotate_face_nodes')
 
 
 def _apply_move_faces_to_attrs(attrs: dict, part, *identifiers) -> dict:
@@ -3844,12 +3861,12 @@ def _apply_move_faces_to_attrs(attrs: dict, part, *identifiers) -> dict:
     point = attrs.get('point')
     if point is None or len(point) != 3:
         return attrs
-    from kenforma.part.active import active_feature_nodes
+    move_nodes = _active_move_face_nodes(part)
+    if not move_nodes:
+        return attrs
 
     out = attrs
-    for node in active_feature_nodes(part):
-        if getattr(node, 'kind', None) != 'move_face':
-            continue
+    for node in move_nodes:
         if not _draft_already_on_solid(part, node):
             continue
         faces = (getattr(node, 'params', None) or {}).get('faces') or ()
@@ -3890,13 +3907,13 @@ def _apply_rotate_faces_to_attrs(attrs: dict, part, *identifiers) -> dict:
     normal = attrs.get('normal')
     if point is None or len(point) != 3 or normal is None or len(normal) != 3:
         return attrs
-    from kenforma.part.active import active_feature_nodes
+    rotate_nodes = _active_rotate_face_nodes(part)
+    if not rotate_nodes:
+        return attrs
     from kenforma.part.face_ops import rodrigues, shear_point_along_normal
 
     out = attrs
-    for node in active_feature_nodes(part):
-        if getattr(node, 'kind', None) != 'rotate_face':
-            continue
+    for node in rotate_nodes:
         if not _draft_already_on_solid(part, node):
             continue
         faces = (getattr(node, 'params', None) or {}).get('faces') or ()
