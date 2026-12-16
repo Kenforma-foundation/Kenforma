@@ -299,8 +299,9 @@ class TestInvokeNamedTool:
         assert result.output['residual'] == pytest.approx(0.0, abs=1e-12)
         assert result.inspect['n_mates'] == 1
         assert result.inspect['mates'][0]['kind'] == 'fixed'
-        assert float(plate.transform[0, 3]) == pytest.approx(0.0)
-        assert float(plate.transform[2, 3]) == pytest.approx(0.0)
+        # Issue #89: mate_fixed preserves the instance's current pose by default
+        assert float(plate.transform[0, 3]) == pytest.approx(0.01)
+        assert float(plate.transform[2, 3]) == pytest.approx(0.03)
 
     def test_mate_aligned_declares_on_an_injected_assembly(self):
         units = UnitSystem('mm', 'degree')
