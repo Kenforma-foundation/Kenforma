@@ -198,6 +198,18 @@ class BOMTable:
     def __post_init__(self) -> None:
         if self.mass_unit not in ('g', 'kg'):
             raise ValueError(f"mass_unit must be 'g' or 'kg', got {self.mass_unit!r}")
+        norm = tuple(
+            r if isinstance(r, BOMRow) else BOMRow(
+                item_no=int(getattr(r, 'item_no', getattr(r, 'item', 1))),
+                part_name=str(getattr(r, 'part_name', getattr(r, 'description', getattr(r, 'name', '')))),
+                material=str(getattr(r, 'material', '')),
+                quantity=int(getattr(r, 'quantity', 1)),
+                unit_mass_g=float(getattr(r, 'unit_mass_g', 0.0)),
+                part_number=str(getattr(r, 'part_number', '')),
+            )
+            for r in self.rows
+        )
+        object.__setattr__(self, 'rows', norm)
 
     def uses_default_tolerance(self) -> bool:
         """Tables carry no dimensional tolerance."""

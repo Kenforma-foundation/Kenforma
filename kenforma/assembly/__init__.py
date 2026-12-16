@@ -4973,16 +4973,28 @@ class Assembly(ConfigurationMixin):
             p2, a2 = _entity_pt_axis(ent_b)
 
             if kind == MateType.COINCIDENT:
+                if isinstance(ent_a, FaceRef) and isinstance(ent_b, FaceRef):
+                    se3_mates.append(
+                        MateConstraintSE3(
+                            kind='plane_distance', body1=b1, body2=b2,
+                            p1=p1, p2=p2, axis1=a1, value=0.0,
+                        )
+                    )
+                else:
+                    se3_mates.append(
+                        MateConstraintSE3(kind='coincident_point', body1=b1, body2=b2, p1=p1, p2=p2)
+                    )
                 se3_mates.append(
-                    MateConstraintSE3(kind='coincident_point', body1=b1, body2=b2, p1=p1, p2=p2)
+                    MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
+                )
+            elif kind == MateType.CONCENTRIC:
+                se3_mates.append(
+                    MateConstraintSE3(kind='coaxial', body1=b1, body2=b2, p1=p1, p2=p2, axis1=a1)
                 )
                 se3_mates.append(
                     MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
                 )
-            elif kind in (MateType.CONCENTRIC, MateType.ALIGNED):
-                se3_mates.append(
-                    MateConstraintSE3(kind='coincident_point', body1=b1, body2=b2, p1=p1, p2=p2)
-                )
+            elif kind == MateType.ALIGNED:
                 se3_mates.append(
                     MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
                 )
@@ -4993,11 +5005,12 @@ class Assembly(ConfigurationMixin):
             elif kind == MateType.OFFSET:
                 se3_mates.append(
                     MateConstraintSE3(
-                        kind='distance_point',
+                        kind='plane_distance',
                         body1=b1,
                         body2=b2,
                         p1=p1,
                         p2=p2,
+                        axis1=a1,
                         value=float(getattr(mate, 'offset_si', 0.0)),
                     )
                 )
