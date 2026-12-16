@@ -2090,7 +2090,7 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
             'part_name': part_name,
             'stage': gate.stage,
             'verdict': gate.verdict,
-            'passed': gate.verdict == 'PASS',
+            'passed': gate.verdict in ('GO', 'PASS'),
             'passed_checks': int(gate.passed_checks),
             'checks': int(gate.total_checks),
             'check_results': check_dicts,
