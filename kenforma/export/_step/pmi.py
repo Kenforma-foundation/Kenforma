@@ -810,11 +810,17 @@ def _bind_active_faces(shape, part) -> dict:
         or getattr(getattr(face, 'status', None), 'name', None) == 'ACTIVE'
     ]
     assignments = _match_on_unposed_then_map(part, shape, named)
-    return {
+    out = {
         face.identifier: tuple(occ)
         for face, occ in assignments.items()
         if occ
     }
+    if any(getattr(f, 'kind', None) == 'subd_hull' for f in getattr(part, '_features', ()) or ()):
+        from kenforma.export._step._eval_subd_hull import bind_subd_hull_faces
+        for ident, occ_faces in bind_subd_hull_faces(shape, part).items():
+            if ident not in out and occ_faces:
+                out[ident] = occ_faces
+    return out
 
 
 def _label_is_null(label) -> bool:

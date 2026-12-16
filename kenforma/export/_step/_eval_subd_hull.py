@@ -221,7 +221,100 @@ class EvalSubdHullMixin:
         return self._fuse(current_solid, hull_shape)
 
 
+def _subd_face_references(part: Any) -> list[tuple[str, str, np.ndarray, np.ndarray, float]]:
+    """Collect ``(identifier, tag, centroid_mm, unit_normal, radius_mm)`` for all tagged Sub-D faces."""
+    refs: list[tuple[str, str, np.ndarray, np.ndarray, float]] = []
+    for feat in getattr(part, '_features', ()) or ():
+        if getattr(feat, 'kind', None) != 'subd_hull':
+            continue
+        subd_res = (getattr(feat, 'params', None) or {}).get('subd_result')
+        if subd_res is None:
+            continue
+        face_tags = getattr(subd_res, 'face_tags', None) or {}
+        if not face_tags:
+            continue
+        verts_mm = np.asarray(subd_res.vertices, dtype=np.float64) * 1000.0
+        per_tag_count: dict[str, int] = {}
+        for fi in sorted(face_tags.keys()):
+            if fi < 0 or fi >= len(subd_res.faces):
+                continue
+            f = subd_res.faces[fi]
+            if len(f) < 3:
+                continue
+            tag = str(face_tags[fi])
+            idx = per_tag_count.get(tag, 0)
+            per_tag_count[tag] = idx + 1
+            pts = verts_mm[list(f)]
+            centroid = pts.mean(axis=0)
+            nrm = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+            nlen = float(np.linalg.norm(nrm))
+            unit_n = (nrm / nlen) if nlen > 1e-12 else np.array([0.0, 0.0, 1.0], dtype=np.float64)
+            radius = float(np.max(np.linalg.norm(pts - centroid, axis=1)))
+            refs.append((f'{feat.name}.{tag}_{idx}', tag, centroid, unit_n, max(radius, 0.5)))
+    return refs
+
+
+def match_occ_faces_to_subd_tags(shape: Any, part: Any) -> list[tuple[Any, str | None, str | None]]:
+    """Match every OCC ``TopoDS_Face`` on ``shape`` to ``(occ_face, identifier, material_tag)``.
+
+    Surviving faces after post-SubD booleans (e.g. ``cut_extrude`` wheel arches)
+    retain their original semantic tag when their surface centroid lies on the
+    original Sub-D quad plane within its bounding radius; newly created cut
+    walls return ``(occ_face, None, None)``.
+    """
+    from OCC.Core.BRepGProp import brepgprop
+    from OCC.Core.GProp import GProp_GProps
+    from OCC.Core.TopAbs import TopAbs_FACE
+    from OCC.Core.TopExp import TopExp_Explorer
+    from OCC.Core.TopoDS import topods
+
+    refs = _subd_face_references(part)
+    occ_faces: list[Any] = []
+    exp = TopExp_Explorer(shape, TopAbs_FACE)
+    while exp.More():
+        occ_faces.append(topods.Face(exp.Current()))
+        exp.Next()
+
+    if not refs or not occ_faces:
+        return [(f, None, None) for f in occ_faces]
+
+    ref_centroids = np.asarray([r[2] for r in refs], dtype=np.float64)
+    ref_normals = np.asarray([r[3] for r in refs], dtype=np.float64)
+    ref_radii = np.asarray([r[4] for r in refs], dtype=np.float64)
+
+    matched: list[tuple[Any, str | None, str | None]] = []
+    for face in occ_faces:
+        props = GProp_GProps()
+        brepgprop.SurfaceProperties(face, props)
+        cm = props.CentreOfMass()
+        c_occ = np.array([float(cm.X()), float(cm.Y()), float(cm.Z())], dtype=np.float64)
+
+        diffs = ref_centroids - c_occ[None, :]
+        dists = np.linalg.norm(diffs, axis=1)
+        plane_dists = np.abs(np.einsum('ij,ij->i', diffs, ref_normals))
+        in_plane = plane_dists <= np.maximum(0.25, 0.08 * ref_radii)
+        in_rad = dists <= np.maximum(0.5, 1.05 * ref_radii)
+        cand = np.flatnonzero(in_plane & in_rad)
+        if cand.size == 0:
+            matched.append((face, None, None))
+            continue
+        best = int(cand[int(np.argmin(dists[cand]))])
+        matched.append((face, refs[best][0], refs[best][1]))
+    return matched
+
+
+def bind_subd_hull_faces(shape: Any, part: Any) -> dict[str, tuple[Any, ...]]:
+    """Return ``{identifier: (occ_face, ...)}`` bindings for XCAF STEP face labels."""
+    by_id: dict[str, list[Any]] = {}
+    for occ_face, ident, _tag in match_occ_faces_to_subd_tags(shape, part):
+        if ident is not None:
+            by_id.setdefault(ident, []).append(occ_face)
+    return {k: tuple(v) for k, v in by_id.items()}
+
+
 __all__ = [
     'EvalSubdHullMixin',
+    'bind_subd_hull_faces',
+    'match_occ_faces_to_subd_tags',
     'subd_mesh_to_occ_brep',
 ]

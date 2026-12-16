@@ -135,21 +135,148 @@ def export_subd_multimaterial_glb(
     return res
 
 
+_NON_SOLID_KINDS = frozenset({
+    'sketch', 'wrapped_section', 'helix', 'polyline_path', 'sketch_3d',
+    'reference_axis', 'reference_point', 'coordinate_system', 'derived_sketch',
+    'center_of_mass',
+})
+
+
+def _has_post_subd_solid_ops(part: Any) -> bool:
+    """Return True if any solid-modifying feature follows the last ``subd_hull``."""
+    feats = list(getattr(part, '_features', ()) or ())
+    last_subd_idx = -1
+    for i, f in enumerate(feats):
+        if getattr(f, 'kind', None) == 'subd_hull':
+            last_subd_idx = i
+    if last_subd_idx < 0:
+        return False
+    for f in feats[last_subd_idx + 1 :]:
+        if getattr(f, 'kind', None) not in _NON_SOLID_KINDS:
+            return True
+    return False
+
+
+def export_occ_brep_multimaterial_glb(
+    shape: Any,
+    part: Any,
+    *,
+    part_name: str = 'SubDHull',
+    default_material: str = 'Al-6061-T6',
+    scene_name: str | None = None,
+    path: str | Path | None = None,
+    linear_deflection_mm: float = 0.5,
+) -> GltfAssemblyExportResult | None:
+    """Tessellate a live post-boolean OCC B-Rep solid into a multi-material GLB."""
+    from OCC.Core.BRep import BRep_Tool
+    from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh
+    from OCC.Core.TopAbs import TopAbs_REVERSED
+    from OCC.Core.TopLoc import TopLoc_Location
+
+    from kenforma.export._step._eval_subd_hull import match_occ_faces_to_subd_tags
+
+    BRepMesh_IncrementalMesh(shape, float(linear_deflection_mm), False, 0.5, True)
+    face_matches = match_occ_faces_to_subd_tags(shape, part)
+
+    grouped_verts: dict[str, list[tuple[float, float, float]]] = {}
+    grouped_indices: dict[str, list[int]] = {}
+
+    for occ_face, _ident, tag in face_matches:
+        loc = TopLoc_Location()
+        tri = BRep_Tool.Triangulation(occ_face, loc)
+        if tri is None:
+            continue
+        trsf = loc.Transformation()
+        is_rev = occ_face.Orientation() == TopAbs_REVERSED
+        mat_tag = str(tag) if tag is not None else default_material
+        v_list = grouped_verts.setdefault(mat_tag, [])
+        i_list = grouped_indices.setdefault(mat_tag, [])
+        base_v = len(v_list)
+
+        n_nodes = tri.NbNodes()
+        for ni in range(1, n_nodes + 1):
+            p = tri.Node(ni).Transformed(trsf)
+            v_list.append((float(p.X()), float(p.Y()), float(p.Z())))
+
+        n_tris = tri.NbTriangles()
+        for ti in range(1, n_tris + 1):
+            t = tri.Triangle(ti)
+            n1, n2, n3 = t.Get()
+            if is_rev:
+                i_list.extend((base_v + n1 - 1, base_v + n3 - 1, base_v + n2 - 1))
+            else:
+                i_list.extend((base_v + n1 - 1, base_v + n2 - 1, base_v + n3 - 1))
+
+    nodes: list[AssemblyNodeSpec] = []
+    meshes: list[MeshPrimitiveSpec] = []
+    materials: list[PBRMaterialSpec] = []
+    for tag in sorted(grouped_indices.keys()):
+        idxs = grouped_indices[tag]
+        verts = grouped_verts[tag]
+        if not idxs or not verts:
+            continue
+        mesh_id = f'{part_name}_{tag}_mesh'
+        node_id = f'{part_name}_{tag}'
+        nodes.append(AssemblyNodeSpec(node_id=node_id, mesh_id=mesh_id))
+        meshes.append(
+            MeshPrimitiveSpec(
+                mesh_id=mesh_id,
+                vertices=tuple(verts),
+                indices=tuple(idxs),
+                material_name=tag,
+            )
+        )
+        materials.append(material_pbr_for_tag(tag))
+
+    if not meshes:
+        return None
+
+    res = export_gltf_pbr_assembly(
+        nodes=nodes,
+        meshes=meshes,
+        materials=materials,
+        scene_name=scene_name or part_name,
+    )
+    if path is not None:
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(res.glb_bytes)
+    return res
+
+
 def export_part_glb(
     part: Any,
     path: str | Path | None = None,
     *,
     scene_name: str | None = None,
 ) -> GltfAssemblyExportResult:
-    """Export ``part`` to GLB 2.0, using multi-material Sub-D meshes when present."""
+    """Export ``part`` to GLB 2.0, using post-boolean OCC B-Rep or Sub-D meshes."""
     part_name = str(getattr(part, 'name', 'Part'))
     mat_name = str(getattr(getattr(part, 'material', None), 'name', 'Al-6061-T6'))
 
-    # Prefer live Sub-D hull mesh with semantic material tags when present
+    # Prefer live Sub-D hull mesh (or post-boolean OCC B-Rep when downstream ops exist)
     for feat in reversed(list(getattr(part, '_features', ()) or ())):
         if getattr(feat, 'kind', None) == 'subd_hull':
             subd_res = (getattr(feat, 'params', None) or {}).get('subd_result')
             if subd_res is not None and getattr(subd_res, 'faces', None):
+                if _has_post_subd_solid_ops(part):
+                    try:
+                        from kenforma.export._step.evaluator import FeatureEvaluator
+
+                        _comp, shapes = FeatureEvaluator(part).evaluate()
+                        if shapes:
+                            brep_res = export_occ_brep_multimaterial_glb(
+                                shapes[0],
+                                part,
+                                part_name=part_name,
+                                default_material=mat_name,
+                                scene_name=scene_name or part_name,
+                                path=path,
+                            )
+                            if brep_res is not None:
+                                return brep_res
+                    except ImportError:
+                        pass
                 return export_subd_multimaterial_glb(
                     subd_res,
                     part_name=part_name,

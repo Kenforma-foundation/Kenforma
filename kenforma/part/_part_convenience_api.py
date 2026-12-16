@@ -77,6 +77,16 @@ class PartConvenienceMixin:
 
         return export_part_glb(self, path, scene_name=scene_name)
 
+    def export_step(
+        self,
+        path: str | Path,
+        **kwargs: Any,
+    ):
+        """Export this part as an ISO 10303-21 STEP file (AP214 / AP242)."""
+        from kenforma.export import export_step
+
+        return export_step(self, str(path), **kwargs)
+
     def export_3mf(
         self,
         path: str | Path | None = None,
