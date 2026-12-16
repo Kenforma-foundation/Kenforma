@@ -15,45 +15,45 @@ Measured live on shipped `.kenforma` / `.kendraw` assets and 100k-1M GPU compute
 
 | Category | Benchmark | Cold (ms) | Warm (ms) | Speedup | Details |
 |---|---|---:|---:|---:|---|
-| OCC Build + Cache | `first_hour.kenforma` | 476.15 | 0.21 | 2250.76x | STEP 416.4 ms -> 0.56 ms (28.5 KB, ok=True) |
-| OCC Build + Cache | `filleted_block.kenforma` | 79.66 | 0.15 | 534.67x | STEP 9.6 ms -> 0.63 ms (29.0 KB, ok=True) |
-| OCC Build + Cache | `open_box.kenforma` | 115.30 | 0.17 | 669.46x | STEP 12.5 ms -> 0.55 ms (37.2 KB, ok=True) |
-| OCC Build + Cache | `castle_dice_tower.kenforma` | 36504.02 | 3.49 | 10450.10x | STEP 12661.4 ms -> 16.84 ms (5158.4 KB, ok=True) |
-| OCC STEP Cache | `castle_dice_tower.kenforma (STEP export)` | 12661.37 | 16.84 | 751.95x | 5158.4 KB STEP, ok=True |
-| Drawing Parallel HLR | `drawings/bracket.kendraw (SVG)` | 93.90 | 4.36 | 21.55x | 20.2 KB SVG |
-| OCC Partial Rebuild | `PrefixCheckpointStore (10-feature edit last)` | 52.16 | 12.85 | 4.06x | resumed_idx=7, skipped=8/10, rebuilt=1 |
-| CLI | `kenforma export --format step` | 62.83 | — | — | exit=0 |
-| CLI | `kenforma export --format glb` | 8.01 | — | — | exit=0 |
-| CLI | `kenforma export --format 3mf` | 8.75 | — | — | exit=0 |
-| CLI | `kenforma export --format usda` | 6.35 | — | — | exit=0 |
-| CLI | `kenforma export --format parasolid` | 5.42 | — | — | exit=0 |
-| CLI | `kenforma analyze --mode dfm` | 4.97 | — | — | exit=0 |
-| CLI | `kenforma analyze --mode bom` | 6.67 | — | — | exit=0 |
-| CLI | `kenforma analyze --mode release-gate` | 68.96 | — | — | exit=0 |
-| CLI | `kenforma diff (filleted_block vs open_box)` | 8.85 | — | — | exit=0 |
-| Part API | `Part.export_glb` | 1.23 | — | — | filleted_block.kenforma |
-| Part API | `Part.export_3mf` | 0.33 | — | — | filleted_block.kenforma |
-| Part API | `Part.export_usda` | 0.14 | — | — | filleted_block.kenforma |
-| Part API | `Part.export_parasolid` | 0.10 | — | — | filleted_block.kenforma |
-| Part API | `Part.analyze_dfm` | 2.40 | — | — | filleted_block.kenforma |
+| OCC Build + Cache | `first_hour.kenforma` | 450.28 | 0.22 | 2016.42x | STEP 372.9 ms -> 0.73 ms (28.5 KB, ok=True) |
+| OCC Build + Cache | `filleted_block.kenforma` | 84.10 | 0.17 | 500.19x | STEP 9.9 ms -> 0.72 ms (29.0 KB, ok=True) |
+| OCC Build + Cache | `open_box.kenforma` | 70.96 | 0.21 | 342.35x | STEP 12.6 ms -> 0.54 ms (37.2 KB, ok=True) |
+| OCC Build + Cache | `castle_dice_tower.kenforma` | 12782.90 | 3.41 | 3744.44x | STEP 3298.9 ms -> 15.41 ms (5158.0 KB, ok=True) |
+| OCC STEP Cache | `castle_dice_tower.kenforma (STEP export)` | 3298.85 | 15.41 | 214.05x | 5158.0 KB STEP, ok=True |
+| Drawing Parallel HLR | `drawings/bracket.kendraw (SVG)` | 63.30 | 4.62 | 13.69x | 20.2 KB SVG |
+| OCC Partial Rebuild | `PrefixCheckpointStore (10-feature edit last)` | 54.43 | 14.76 | 3.69x | resumed_idx=7, skipped=8/10, rebuilt=1 |
+| CLI | `kenforma export --format step` | 33.43 | — | — | exit=0 |
+| CLI | `kenforma export --format glb` | 5.83 | — | — | exit=0 |
+| CLI | `kenforma export --format 3mf` | 8.21 | — | — | exit=0 |
+| CLI | `kenforma export --format usda` | 5.28 | — | — | exit=0 |
+| CLI | `kenforma export --format parasolid` | 4.34 | — | — | exit=0 |
+| CLI | `kenforma analyze --mode dfm` | 4.33 | — | — | exit=0 |
+| CLI | `kenforma analyze --mode bom` | 5.63 | — | — | exit=0 |
+| CLI | `kenforma analyze --mode release-gate` | 35.37 | — | — | exit=0 |
+| CLI | `kenforma diff (filleted_block vs open_box)` | 9.65 | — | — | exit=0 |
+| Part API | `Part.export_glb` | 0.40 | — | — | filleted_block.kenforma |
+| Part API | `Part.export_3mf` | 0.31 | — | — | filleted_block.kenforma |
+| Part API | `Part.export_usda` | 0.16 | — | — | filleted_block.kenforma |
+| Part API | `Part.export_parasolid` | 0.12 | — | — | filleted_block.kenforma |
+| Part API | `Part.analyze_dfm` | 1.40 | — | — | filleted_block.kenforma |
 | Part API | `Part.release_gate` | 0.18 | — | — | filleted_block.kenforma |
-| Solver | `ConstraintSolver + cluster_memo_cache` | 42.51 | 0.30 | 141.22x | converged=True |
-| Assembly | `sparse_se3_solver (40 bodies / 40 mates)` | 7.13 | — | — | iters=6, residual=2.26e-12, converged=True |
-| Assembly | `spatial_hash_broadphase (2,000 AABBs)` | 2.75 | — | — | 70 candidate pairs |
-| Multiphysics CLI | `kenforma analyze --mode cnc_cycle` | 12.06 | — | — | exit=0 |
+| Solver | `ConstraintSolver + cluster_memo_cache` | 42.70 | 0.28 | 151.99x | converged=True |
+| Assembly | `sparse_se3_solver (40 bodies / 40 mates)` | 7.19 | — | — | iters=6, residual=2.26e-12, converged=True |
+| Assembly | `spatial_hash_broadphase (2,000 AABBs)` | 2.98 | — | — | 70 candidate pairs |
+| Multiphysics CLI | `kenforma analyze --mode cnc_cycle` | 8.95 | — | — | exit=0 |
 | Multiphysics Part API | `Part.analyze('cnc_cycle')` | 0.04 | — | — | CNCCycleCostResult |
-| Multiphysics CLI | `kenforma analyze --mode bolted_joint` | 5.15 | — | — | exit=0 |
+| Multiphysics CLI | `kenforma analyze --mode bolted_joint` | 4.57 | — | — | exit=0 |
 | Multiphysics Part API | `Part.analyze('bolted_joint')` | 0.04 | — | — | BoltedJointResult |
-| Multiphysics CLI | `kenforma analyze --mode gear_stress` | 7.85 | — | — | exit=0 |
+| Multiphysics CLI | `kenforma analyze --mode gear_stress` | 5.99 | — | — | exit=0 |
 | Multiphysics Part API | `Part.analyze('gear_stress')` | 0.04 | — | — | GearStressReport |
-| Scale GPU Pipeline | `IncrementalBvh build (10,000 inst)` | 400.79 | — | — | 4095 nodes |
-| Scale GPU Pipeline | `IncrementalBvh refit (256 moved / 10,000 inst)` | 1.35 | — | — | 108 leaves updated |
-| Scale GPU Pipeline | `Hi-Z + MDI cull (10,000 inst)` | 4.76 | — | — | 9196/10000 vis, 1 MDI |
-| Scale GPU Pipeline | `16-bit mesh quantization (100,000 verts)` | 28.51 | — | — | 3.20x vert ratio, err=0.0013 mm |
-| GPU Compute Kernels | `gpu_batched_aabb_refit (100,000 pairs)` | 2.90 | — | — | 34.46 M-elems/s, backend=numpy (cpu, gpu=False) |
-| GPU Compute Kernels | `gpu_hiz_mdi_cull (100,000 spheres)` | 6.13 | — | — | 16.32 M-elems/s, 99931/100000 vis, backend=numpy (cpu, gpu=False) |
-| GPU Compute Kernels | `gpu_quantize_mesh_16bit (1,000,000 verts)` | 90.50 | — | — | 11.05 M-elems/s, 2.40x ratio, backend=numpy (cpu, gpu=False) |
-| GPU Compute Kernels | `gpu_narrowband_sdf_boolean (64^3 = 262,144 vox)` | 0.95 | — | — | 275.07 M-elems/s, backend=numpy (cpu, gpu=False) |
-| Scale Assembly | `sparse_se3_solver (100 bodies / 100 mates)` | 13.72 | — | — | iters=6, residual=5.77e-09, converged=True |
-| Scale Assembly | `sparse_se3_solver (500 bodies / 500 mates)` | 77.08 | — | — | iters=8, residual=2.51e-09, converged=True |
-| Scale Assembly | `spatial_hash_broadphase (10,000 AABBs)` | 9.57 | — | — | 97 candidate pairs |
+| Scale GPU Pipeline | `IncrementalBvh build (10,000 inst)` | 490.73 | — | — | 4095 nodes |
+| Scale GPU Pipeline | `IncrementalBvh refit (256 moved / 10,000 inst)` | 1.30 | — | — | 108 leaves updated |
+| Scale GPU Pipeline | `Hi-Z + MDI cull (10,000 inst)` | 2.72 | — | — | 9196/10000 vis, 1 MDI |
+| Scale GPU Pipeline | `16-bit mesh quantization (100,000 verts)` | 25.39 | — | — | 3.20x vert ratio, err=0.0013 mm |
+| GPU Compute Kernels | `gpu_batched_aabb_refit (100,000 pairs)` | 2.62 | — | — | 38.18 M-elems/s, backend=numpy (cpu, gpu=False) |
+| GPU Compute Kernels | `gpu_hiz_mdi_cull (100,000 spheres)` | 6.16 | — | — | 16.23 M-elems/s, 99931/100000 vis, backend=numpy (cpu, gpu=False) |
+| GPU Compute Kernels | `gpu_quantize_mesh_16bit (1,000,000 verts)` | 90.29 | — | — | 11.08 M-elems/s, 2.40x ratio, backend=numpy (cpu, gpu=False) |
+| GPU Compute Kernels | `gpu_narrowband_sdf_boolean (64^3 = 262,144 vox)` | 0.74 | — | — | 356.51 M-elems/s, backend=numpy (cpu, gpu=False) |
+| Scale Assembly | `sparse_se3_solver (100 bodies / 100 mates)` | 13.84 | — | — | iters=6, residual=5.77e-09, converged=True |
+| Scale Assembly | `sparse_se3_solver (500 bodies / 500 mates)` | 77.00 | — | — | iters=8, residual=2.51e-09, converged=True |
+| Scale Assembly | `spatial_hash_broadphase (10,000 AABBs)` | 9.79 | — | — | 97 candidate pairs |
