@@ -166,6 +166,37 @@ def _assemble_se3_system(
             _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, -w * (skew3(a1) @ skew3(a2)))
             r_idx += 3
 
+        elif k == "plane_distance":
+            b2 = m.body2
+            p2_pose = poses[b2]
+            q1 = p1_pose.rotation @ np.asarray(m.p1, dtype=np.float64)
+            q2 = p2_pose.rotation @ np.asarray(m.p2, dtype=np.float64)
+            n1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
+            n1 = n1 / max(float(np.linalg.norm(n1)), 1e-12)
+            diff = (p2_pose.translation + q2) - (p1_pose.translation + q1)
+            res_chunks.append(np.array([w * (float(np.dot(diff, n1)) - float(m.value))], dtype=np.float64))
+            _add_block(rows, cols, vals, r_idx, 6 * b1, (-w * n1).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * (n1 @ skew3(q1) - diff @ skew3(n1))).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2, (w * n1).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * (n1 @ skew3(q2))).reshape(1, 3))
+            r_idx += 1
+
+        elif k == "coaxial":
+            b2 = m.body2
+            p2_pose = poses[b2]
+            q1 = p1_pose.rotation @ np.asarray(m.p1, dtype=np.float64)
+            q2 = p2_pose.rotation @ np.asarray(m.p2, dtype=np.float64)
+            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
+            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
+            diff = (p2_pose.translation + q2) - (p1_pose.translation + q1)
+            s_a1 = skew3(a1)
+            res_chunks.append(w * np.cross(diff, a1))
+            _add_block(rows, cols, vals, r_idx, 6 * b1, w * s_a1)
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, w * (-s_a1 @ skew3(q1) - skew3(diff) @ s_a1))
+            _add_block(rows, cols, vals, r_idx, 6 * b2, -w * s_a1)
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, w * (s_a1 @ skew3(q2)))
+            r_idx += 3
+
         elif k == "distance_point":
             b2 = m.body2
             p2_pose = poses[b2]
