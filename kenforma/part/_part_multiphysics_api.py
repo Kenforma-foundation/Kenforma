@@ -8,6 +8,7 @@ OpenCASCADE ``TopoDS_Shape`` when ``use_occ=True``).
 from __future__ import annotations
 
 import dataclasses
+import math
 from typing import Any
 
 from kenforma.part._part_convenience_api import _part_envelope_mm, _try_build_occ_shape
@@ -248,11 +249,13 @@ def _run_conjugate_ht(part: Any, *, use_occ: bool = False, **kwargs: Any) -> Any
     from kenforma.physics.coupled_conjugate_ht_brep import (
         analyze_brep_conjugate_ht,
         compute_conjugate_coldplate_ht,
+        resolve_solid_conductivity_w_m_k,
     )
 
     lx, ly, lz, _, _, _ = _part_metrics_mm(part)
     heat_load_w = float(kwargs.pop('heat_load_w', 250.0))
     flow_lpm = float(kwargs.pop('total_flow_lpm', 4.0))
+    kwargs.setdefault('k_solid_w_m_k', resolve_solid_conductivity_w_m_k(getattr(part, 'material', None)))
     if use_occ:
         return analyze_brep_conjugate_ht(_try_build_occ_shape(part), heat_load_w, flow_lpm, **kwargs)
     return compute_conjugate_coldplate_ht(
@@ -271,9 +274,11 @@ def _run_weld_distortion(part: Any, *, use_occ: bool = False, **kwargs: Any) -> 
     from kenforma.fem.coupled_weld_distortion_brep import (
         analyze_brep_weld_distortion,
         predict_weld_distortion,
+        resolve_weld_material,
     )
 
     lx, ly, lz, _, _, _ = _part_metrics_mm(part)
+    kwargs.setdefault('material', resolve_weld_material(getattr(part, 'material', None)))
     if use_occ:
         return analyze_brep_weld_distortion(_try_build_occ_shape(part), **kwargs)
     t_mm = float(kwargs.pop('plate_thickness_mm', max(2.0, min(lx, ly, lz))))
@@ -286,11 +291,13 @@ def _run_emc(part: Any, *, use_occ: bool = False, **kwargs: Any) -> Any:
     from kenforma.routing.coupled_enclosure_emc_brep import (
         analyze_brep_enclosure_emc,
         evaluate_enclosure_emc,
+        resolve_shield_material,
     )
 
     lx, ly, lz, _, _, _ = _part_metrics_mm(part)
     freq_mhz = float(kwargs.pop('frequency_mhz', 1000.0))
     target_db = float(kwargs.pop('target_se_db', 40.0))
+    kwargs.setdefault('material', resolve_shield_material(getattr(part, 'material', None)))
     if use_occ:
         return analyze_brep_enclosure_emc(_try_build_occ_shape(part), freq_mhz, target_db, **kwargs)
     wall_mm = float(kwargs.pop('wall_thickness_mm', max(1.0, min(lx, ly, lz) * 0.1)))
@@ -328,6 +335,16 @@ def run_part_analysis(part: Any, mode: str, *, use_occ: bool = False, **kwargs: 
     return fn(part, use_occ=use_occ, **kwargs)
 
 
+def _sanitize_json_value(val: Any) -> Any:
+    if isinstance(val, float):
+        return None if (math.isnan(val) or math.isinf(val)) else val
+    if isinstance(val, dict):
+        return {k: _sanitize_json_value(v) for k, v in val.items()}
+    if isinstance(val, (list, tuple)):
+        return [_sanitize_json_value(v) for v in val]
+    return val
+
+
 def result_to_json_dict(mode: str, part_name: str, result: Any) -> dict[str, Any]:
     """Serialize any multiphysics analysis result dataclass to a JSON-friendly dict."""
     if hasattr(result, 'to_dict') and callable(result.to_dict):
@@ -338,6 +355,7 @@ def result_to_json_dict(mode: str, part_name: str, result: Any) -> dict[str, Any
         data = dict(result)
     else:
         data = {'result': repr(result)}
+    data = _sanitize_json_value(data)
     data.setdefault('mode', mode)
     data.setdefault('part_name', part_name)
     if 'passed' not in data:
