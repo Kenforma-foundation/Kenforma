@@ -369,3 +369,45 @@ def bench_occ_prefix_checkpoint_partial_rebuild() -> list[dict[str, Any]]:
             ),
         }
     ]
+
+
+def bench_gpu_steady_state_kernels(
+    n_instances: int = 100_000,
+    n_verts: int = 1_000_000,
+    sdf_res: int = 128,
+    *,
+    n_iters: int = 10,
+) -> list[dict[str, Any]]:
+    """Benchmark steady-state @jax.jit device-resident GPU kernels vs NumPy CPU."""
+    from kenforma.gpu._cuda_jit_kernels import benchmark_gpu_steady_state
+
+    res = benchmark_gpu_steady_state(
+        n_instances=int(n_instances),
+        n_verts=int(n_verts),
+        sdf_res=int(sdf_res),
+        n_iters=int(n_iters),
+    )
+    tag = f"backend={res['backend']} ({res['device']}, gpu={res['is_gpu']})"
+    labels = {
+        "aabb_refit": f"jit_aabb_refit ({int(n_instances):,} pairs)",
+        "hiz_mdi_cull": f"jit_hiz_mdi_cull ({int(n_instances):,} spheres)",
+        "quantize_mesh_16bit": f"jit_quantize_mesh_16bit ({int(n_verts):,} verts)",
+        "narrowband_sdf_boolean": f"jit_narrowband_sdf_boolean ({int(sdf_res)}^3 = {int(sdf_res)**3:,} vox)",
+    }
+    rows: list[dict[str, Any]] = []
+    for k in res["kernels"]:
+        parts = [f"{k['throughput_melems_s']:.2f} M-elems/s"]
+        if res["is_gpu"]:
+            parts.append(f"max_err={k['max_abs_err']:.2e}")
+        parts.append(tag)
+        rows.append(
+            {
+                "category": "GPU Steady-State JIT Kernels",
+                "name": labels[k["kernel"]],
+                "cold_ms": float(k["cpu_ms"]),
+                "warm_ms": float(k["steady_gpu_ms"]) if res["is_gpu"] else None,
+                "speedup_x": float(k["speedup_x"]) if res["is_gpu"] else None,
+                "detail": ", ".join(parts),
+            }
+        )
+    return rows
