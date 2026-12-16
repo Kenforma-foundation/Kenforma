@@ -420,9 +420,11 @@ def benchmark_gpu_vs_cpu_kernels(
     }
 
 
+from kenforma.gpu._cuda_jit_kernels import benchmark_gpu_steady_state  # noqa: E402, F401
+
 __all__ = [
     "ComputeBackendInfo", "CullKernelResult", "KernelTelemetry", "QuantizedMeshBuffers",
-    "benchmark_gpu_vs_cpu_kernels", "detect_compute_backend", "gpu_batched_aabb_refit",
-    "gpu_dequantize_mesh_16bit", "gpu_hiz_mdi_cull", "gpu_narrowband_sdf_boolean",
-    "gpu_quantize_mesh_16bit",
+    "benchmark_gpu_steady_state", "benchmark_gpu_vs_cpu_kernels", "detect_compute_backend",
+    "gpu_batched_aabb_refit", "gpu_dequantize_mesh_16bit", "gpu_hiz_mdi_cull",
+    "gpu_narrowband_sdf_boolean", "gpu_quantize_mesh_16bit",
 ]
