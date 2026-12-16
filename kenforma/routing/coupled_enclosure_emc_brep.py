@@ -107,13 +107,67 @@ def evaluate_enclosure_emc(
     )
 
 
+def _face_outward_plane(face: Any) -> tuple[tuple[float, float, float], float] | None:
+    """Return ``(outward_unit_normal, offset_d)`` for a planar OCC face, else None."""
+    from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
+    from OCC.Core.GeomAbs import GeomAbs_Plane
+    from OCC.Core.TopAbs import TopAbs_REVERSED
+
+    surf = BRepAdaptor_Surface(face)
+    if surf.GetType() != GeomAbs_Plane:
+        return None
+    pln = surf.Plane()
+    nd = pln.Axis().Direction()
+    sign = -1.0 if (face.Orientation() == TopAbs_REVERSED) == bool(pln.Direct()) else 1.0
+    nx, ny, nz = sign * nd.X(), sign * nd.Y(), sign * nd.Z()
+    loc = pln.Location()
+    return ((nx, ny, nz), nx * loc.X() + ny * loc.Y() + nz * loc.Z())
+
+
+def _boxes_overlap_transverse(
+    b1: tuple[float, float, float, float, float, float],
+    b2: tuple[float, float, float, float, float, float],
+    normal: tuple[float, float, float],
+) -> bool:
+    axis = max(range(3), key=lambda k: abs(normal[k]))
+    for k in range(3):
+        if k == axis:
+            continue
+        if b1[k + 3] < b2[k] - 1e-3 or b2[k + 3] < b1[k] - 1e-3:
+            return False
+    return True
+
+
+def _outer_envelope_side(
+    normal: tuple[float, float, float],
+    offset: float,
+    env: tuple[float, float, float, float, float, float],
+    tol: float = 0.05,
+) -> int | None:
+    """Return axis index 0..5 if planar face lies on outer bbox envelope, else None."""
+    xmin, ymin, zmin, xmax, ymax, zmax = env
+    checks = (
+        (0, (-1.0, 0.0, 0.0), -xmin),
+        (1, (1.0, 0.0, 0.0), xmax),
+        (2, (0.0, -1.0, 0.0), -ymin),
+        (3, (0.0, 1.0, 0.0), ymax),
+        (4, (0.0, 0.0, -1.0), -zmin),
+        (5, (0.0, 0.0, 1.0), zmax),
+    )
+    for side_idx, ref_n, ref_d in checks:
+        dot = normal[0] * ref_n[0] + normal[1] * ref_n[1] + normal[2] * ref_n[2]
+        if dot > 0.99 and abs(offset - ref_d) <= tol:
+            return side_idx
+    return None
+
+
 def analyze_brep_enclosure_emc(
     shape: Any,
     frequency_mhz: float = 1000.0,
     target_se_db: float = 40.0,
     material: ShieldWallMaterial = AL_6061_SHIELD,
 ) -> EnclosureEMCResult:
-    """Extract plate thickness & inner wire slot spans from OCC enclosure panel."""
+    """Extract hollowed wall thickness & all-wall apertures from an OCC enclosure."""
     from OCC.Core.Bnd import Bnd_Box
     from OCC.Core.BRepBndLib import brepbndlib
     from OCC.Core.BRepTools import breptools
@@ -123,31 +177,46 @@ def analyze_brep_enclosure_emc(
 
     bbox = Bnd_Box()
     brepbndlib.AddOptimal(shape, bbox, True, False)
-    xmin, ymin, zmin, xmax, ymax, zmax = bbox.Get()
-    dims = sorted([xmax - xmin, ymax - ymin, zmax - zmin])
-    t_mm = max(float(dims[0]), 0.5)
+    env = bbox.Get()
+    xmin, ymin, zmin, xmax, ymax, zmax = env
+    extents = (xmax - xmin, ymax - ymin, zmax - zmin)
+    t_fallback = max(float(min(extents)), 0.5)
 
-    # Detect inner wires (cut-out slots/apertures) on the largest planar face
-    best_face = None
-    best_area = -1.0
-    from OCC.Core.BRepGProp import brepgprop
-    from OCC.Core.GProp import GProp_GProps
-
+    planar_faces: list[tuple[Any, tuple[float, float, float], float, tuple[float, ...], int | None]] = []
     fexp = TopExp_Explorer(shape, TopAbs_FACE)
     while fexp.More():
         face = topods.Face(fexp.Current())
-        sp = GProp_GProps()
-        brepgprop.SurfaceProperties(face, sp)
-        area = float(sp.Mass())
-        if area > best_area:
-            best_area = area
-            best_face = face
+        pln = _face_outward_plane(face)
+        if pln is not None:
+            fb = Bnd_Box()
+            brepbndlib.AddOptimal(face, fb, True, False)
+            fbox = fb.Get()
+            side = _outer_envelope_side(pln[0], pln[1], env)
+            planar_faces.append((face, pln[0], pln[1], fbox, side))
         fexp.Next()
 
+    # Measure actual wall thickness from outer-envelope planar faces to opposing inner faces
+    wall_candidates: list[float] = []
+    for _f1, n1, d1, b1, side1 in planar_faces:
+        if side1 is None:
+            continue
+        for _f2, n2, d2, b2, _side2 in planar_faces:
+            if n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2] < -0.99:
+                sep = d1 + d2
+                if sep > 0.2 and _boxes_overlap_transverse(b1, b2, n1):
+                    wall_candidates.append(float(sep))
+    t_mm = max(min(wall_candidates), 0.5) if wall_candidates else t_fallback
+
+    # Scan inner wires (through-wall apertures/slots) on ALL 6 outer enclosure walls
     slot_lengths: list[float] = []
-    if best_face is not None:
-        outer = breptools.OuterWire(best_face)
-        wexp = TopExp_Explorer(best_face, TopAbs_WIRE)
+    seen_solid_plate_slots: set[tuple[int, int, int, int]] = set()
+    for face, _n, _d, _b, side in planar_faces:
+        if side is None:
+            continue
+        axis = side // 2
+        is_single_wall_axis = extents[axis] <= t_mm * 1.15
+        outer = breptools.OuterWire(face)
+        wexp = TopExp_Explorer(face, TopAbs_WIRE)
         while wexp.More():
             wire = topods.Wire(wexp.Current())
             if not wire.IsSame(outer):
@@ -156,6 +225,14 @@ def analyze_brep_enclosure_emc(
                 wx0, wy0, wz0, wx1, wy1, wz1 = wb.Get()
                 span = max(wx1 - wx0, wy1 - wy0, wz1 - wz0)
                 if span > 0.1:
+                    if is_single_wall_axis:
+                        centers = (0.5 * (wx0 + wx1), 0.5 * (wy0 + wy1), 0.5 * (wz0 + wz1))
+                        t_coords = [int(round(centers[k] * 2.0)) for k in range(3) if k != axis]
+                        sig = (axis, t_coords[0], t_coords[1], int(round(span * 2.0)))
+                        if sig in seen_solid_plate_slots:
+                            wexp.Next()
+                            continue
+                        seen_solid_plate_slots.add(sig)
                     slot_lengths.append(float(span))
             wexp.Next()
 
