@@ -158,6 +158,107 @@ def _quantize_3d(pt: np.ndarray, tol_mm: float = 1e-2) -> tuple[int, int, int]:
     )
 
 
+@dataclass(frozen=True)
+class _WorkSeg:
+    segment_id: str
+    parent_id: str
+    start_pt: np.ndarray
+    end_pt: np.ndarray
+    path_length_mm: float
+    bundle_od_mm: float
+    wire_ids: tuple[str, ...]
+
+
+def _polyline_split_candidates(
+    pts: list[np.ndarray],
+    other_endpoints: list[np.ndarray],
+    tol_mm: float,
+) -> tuple[list[float], list[tuple[float, np.ndarray]]]:
+    """Return cumulative arc lengths and sorted unique interior split ``(s, pt)`` pairs."""
+    cum_s: list[float] = [0.0]
+    for i in range(len(pts) - 1):
+        cum_s.append(cum_s[-1] + float(np.linalg.norm(pts[i + 1] - pts[i])))
+    total_len = cum_s[-1]
+    raw_splits: list[tuple[float, np.ndarray]] = []
+
+    for ep in other_endpoints:
+        for i in range(len(pts) - 1):
+            p0, p1 = pts[i], pts[i + 1]
+            edge = p1 - p0
+            seg_len = float(np.linalg.norm(edge))
+            if seg_len <= 1e-12:
+                continue
+            t = float(np.dot(ep - p0, edge)) / (seg_len * seg_len)
+            if t < -tol_mm / seg_len or t > 1.0 + tol_mm / seg_len:
+                continue
+            t_clamped = max(0.0, min(1.0, t))
+            proj = p0 + t_clamped * edge
+            if float(np.linalg.norm(ep - proj)) <= tol_mm:
+                s_val = cum_s[i] + t_clamped * seg_len
+                if tol_mm < s_val < total_len - tol_mm:
+                    raw_splits.append((s_val, ep.copy()))
+                    break
+
+    raw_splits.sort(key=lambda pair: pair[0])
+    dedup: list[tuple[float, np.ndarray]] = []
+    for s_val, pt in raw_splits:
+        if not dedup or abs(s_val - dedup[-1][0]) > tol_mm:
+            dedup.append((s_val, pt))
+    return cum_s, dedup
+
+
+def _split_segments_at_tsplices(
+    segments: Sequence[HarnessSegment],
+    audit_by_id: dict[str, Any],
+    tol_mm: float,
+) -> list[_WorkSeg]:
+    """Auto-split trunk segments at mid-segment T-splice junctions."""
+    all_endpoints: list[tuple[str, np.ndarray]] = []
+    for seg in segments:
+        all_endpoints.append((seg.segment_id, np.asarray(seg.waypoints_mm[0], dtype=np.float64)))
+        all_endpoints.append((seg.segment_id, np.asarray(seg.waypoints_mm[-1], dtype=np.float64)))
+
+    work: list[_WorkSeg] = []
+    for seg in segments:
+        sa = audit_by_id[seg.segment_id]
+        pts = [np.asarray(p, dtype=np.float64) for p in seg.waypoints_mm]
+        others = [ep for sid, ep in all_endpoints if sid != seg.segment_id]
+        cum_s, splits = _polyline_split_candidates(pts, others, tol_mm)
+        total_len = cum_s[-1]
+
+        if not splits:
+            work.append(
+                _WorkSeg(
+                    segment_id=seg.segment_id,
+                    parent_id=seg.segment_id,
+                    start_pt=pts[0],
+                    end_pt=pts[-1],
+                    path_length_mm=sa.path_length_mm,
+                    bundle_od_mm=sa.bundle_outer_diameter_mm,
+                    wire_ids=sa.wire_ids,
+                )
+            )
+            continue
+
+        scale = sa.path_length_mm / total_len if total_len > 1e-12 else 1.0
+        knots: list[tuple[float, np.ndarray]] = [(0.0, pts[0])] + splits + [(total_len, pts[-1])]
+        for idx in range(len(knots) - 1):
+            s0, p0 = knots[idx]
+            s1, p1 = knots[idx + 1]
+            work.append(
+                _WorkSeg(
+                    segment_id=f'{seg.segment_id}_S{idx + 1}',
+                    parent_id=seg.segment_id,
+                    start_pt=p0,
+                    end_pt=p1,
+                    path_length_mm=(s1 - s0) * scale,
+                    bundle_od_mm=sa.bundle_outer_diameter_mm,
+                    wire_ids=sa.wire_ids,
+                )
+            )
+    return work
+
+
 def flatten_harness_to_nailboard(
     segments: Sequence[HarnessSegment],
     wires: Sequence[HarnessWire],
@@ -178,45 +279,60 @@ def flatten_harness_to_nailboard(
 
     audit = analyze_harness(segments, wires)
     audit_by_id = {sa.segment_id: sa for sa in audit.segments}
+    work_segs = _split_segments_at_tsplices(segments, audit_by_id, tol_mm)
+    work_by_id = {ws.segment_id: ws for ws in work_segs}
 
-    # Build 3D node adjacency graph from segment start/end waypoints
+    # Build 3D node adjacency graph from (possibly T-splice-split) segment endpoints
     seg_endpoints: dict[str, tuple[tuple[int, int, int], tuple[int, int, int]]] = {}
     node_adj: dict[tuple[int, int, int], list[str]] = defaultdict(list)
-    for seg in segments:
-        k0 = _quantize_3d(seg.waypoints_mm[0], tol_mm)
-        k1 = _quantize_3d(seg.waypoints_mm[-1], tol_mm)
+    for ws in work_segs:
+        k0 = _quantize_3d(ws.start_pt, tol_mm)
+        k1 = _quantize_3d(ws.end_pt, tol_mm)
         if k0 == k1:
-            raise ValueError(f'Segment {seg.segment_id!r} has coincident start and end waypoints.')
-        seg_endpoints[seg.segment_id] = (k0, k1)
-        node_adj[k0].append(seg.segment_id)
-        node_adj[k1].append(seg.segment_id)
+            raise ValueError(f'Segment {ws.segment_id!r} has coincident start and end waypoints.')
+        seg_endpoints[ws.segment_id] = (k0, k1)
+        node_adj[k0].append(ws.segment_id)
+        node_adj[k1].append(ws.segment_id)
 
-    # BFS spanning tree starting at segments[0] (trunk along +X)
-    root_seg = segments[0]
+    # BFS spanning tree starting at work_segs[0] (trunk along +X)
+    root_seg = work_segs[0]
     root_k0, root_k1 = seg_endpoints[root_seg.segment_id]
-    root_len = audit_by_id[root_seg.segment_id].path_length_mm
+    root_len = root_seg.path_length_mm
 
     visited_segs: set[str] = {root_seg.segment_id}
     raw_branches: list[tuple[str, tuple[float, float], tuple[float, float], float]] = [
         (root_seg.segment_id, (0.0, 0.0), (root_len, 0.0), 0.0),
     ]
-    # Queue holds (3d_node_key, 2d_xy, incoming_heading_rad)
-    queue: deque[tuple[tuple[int, int, int], tuple[float, float], float]] = deque([
-        (root_k1, (root_len, 0.0), 0.0),
-        (root_k0, (0.0, 0.0), math.pi),
+    # Queue holds (3d_node_key, 2d_xy, incoming_heading_rad, incoming_parent_id)
+    queue: deque[tuple[tuple[int, int, int], tuple[float, float], float, str]] = deque([
+        (root_k1, (root_len, 0.0), 0.0, root_seg.parent_id),
+        (root_k0, (0.0, 0.0), math.pi, root_seg.parent_id),
     ])
 
     while queue:
-        node_key, origin_xy, heading_rad = queue.popleft()
+        node_key, origin_xy, heading_rad, in_parent = queue.popleft()
         children = [sid for sid in node_adj[node_key] if sid not in visited_segs]
         if not children:
             continue
-        k_cnt = len(children)
-        for idx, sid in enumerate(children):
+        cont = [sid for sid in children if work_by_id[sid].parent_id == in_parent]
+        sides = [sid for sid in children if work_by_id[sid].parent_id != in_parent]
+        if cont and sides:
+            ordered_offsets: list[tuple[str, float]] = [(sid, 0.0) for sid in cont]
+            for s_idx, sid in enumerate(sides):
+                sign = 1.0 if s_idx % 2 == 0 else -1.0
+                tier = (s_idx // 2) + 1
+                ordered_offsets.append((sid, sign * tier * fan_deg))
+        else:
+            k_cnt = len(children)
+            ordered_offsets = [
+                (sid, (idx - 0.5 * (k_cnt - 1)) * fan_deg if k_cnt > 1 else 0.0)
+                for idx, sid in enumerate(children)
+            ]
+
+        for sid, offset_deg in ordered_offsets:
             visited_segs.add(sid)
-            offset_deg = (idx - 0.5 * (k_cnt - 1)) * fan_deg if k_cnt > 1 else 0.0
             child_angle = heading_rad + math.radians(offset_deg)
-            seg_len = audit_by_id[sid].path_length_mm
+            seg_len = work_by_id[sid].path_length_mm
             end_xy = (
                 origin_xy[0] + seg_len * math.cos(child_angle),
                 origin_xy[1] + seg_len * math.sin(child_angle),
@@ -224,10 +340,10 @@ def flatten_harness_to_nailboard(
             raw_branches.append((sid, origin_xy, end_xy, math.degrees(child_angle)))
             k0, k1 = seg_endpoints[sid]
             next_node = k1 if k0 == node_key else k0
-            queue.append((next_node, end_xy, child_angle))
+            queue.append((next_node, end_xy, child_angle, work_by_id[sid].parent_id))
 
-    if len(visited_segs) != len(segments):
-        missing = sorted(s.segment_id for s in segments if s.segment_id not in visited_segs)
+    if len(visited_segs) != len(work_segs):
+        missing = sorted({ws.parent_id for ws in work_segs if ws.segment_id not in visited_segs})
         raise ValueError(
             f'Harness segment graph is disconnected; unreachable segment(s): {", ".join(missing)}.'
         )
@@ -242,15 +358,15 @@ def flatten_harness_to_nailboard(
 
     branches: list[NailboardBranch] = []
     for sid, p0, p1, ang_deg in raw_branches:
-        sa = audit_by_id[sid]
+        ws = work_by_id[sid]
         branches.append(
             NailboardBranch(
                 segment_id=sid,
                 start_xy_mm=(p0[0] + dx, p0[1] + dy),
                 end_xy_mm=(p1[0] + dx, p1[1] + dy),
-                true_length_mm=sa.path_length_mm,
-                bundle_od_mm=sa.bundle_outer_diameter_mm,
-                wire_ids=sa.wire_ids,
+                true_length_mm=ws.path_length_mm,
+                bundle_od_mm=ws.bundle_od_mm,
+                wire_ids=ws.wire_ids,
                 angle_deg=ang_deg,
             )
         )
