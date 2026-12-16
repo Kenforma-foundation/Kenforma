@@ -318,7 +318,7 @@ def test_limit_angle_stops_at_the_bound_it_started_past(backend, start, end):
     assert lim.residual() == pytest.approx(0.0, abs=1e-9)
 
 
-@pytest.mark.parametrize('lo,hi', [(-5, 60), (20, 181), (70, 60)])
+@pytest.mark.parametrize('lo,hi', [(-181, 60), (20, 181), (70, 60)])
 def test_limit_angle_refusals(lo, hi):
     mech = _mech()
     asm, a, b = _asm('bad', 'a', 'b')

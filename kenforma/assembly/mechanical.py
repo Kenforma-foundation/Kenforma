@@ -85,7 +85,7 @@ LIMIT_ANGLE_NEEDS_DIRECTIONS = (
     'Assembly.mate_limit_angle: pick two faces or axes, got {a} and {b}.'
 )
 LIMIT_ANGLE_RANGE = (
-    'Assembly.mate_limit_angle: limits must be between 0° and 180°, '
+    'Assembly.mate_limit_angle: limits must be between -180° and 180°, '
     'got {lo}° and {hi}°.'
 )
 SAME_INSTANCE = (
@@ -346,7 +346,7 @@ def build_limit_angle(a, b, lo_rad, hi_rad, name):
     if a.instance is b.instance:
         raise ValueError(SAME_INSTANCE.format(method='mate_limit_angle'))
     eps = 1e-12
-    if lo_rad < -eps or hi_rad > math.pi + eps:
+    if lo_rad < -math.pi - eps or hi_rad > math.pi + eps:
         raise ValueError(LIMIT_ANGLE_RANGE.format(
             lo=round(math.degrees(lo_rad), 6),
             hi=round(math.degrees(hi_rad), 6)))
@@ -357,7 +357,7 @@ def build_limit_angle(a, b, lo_rad, hi_rad, name):
             hi=f'{round(math.degrees(hi_rad), 6)}°'))
     return MateConstraint(
         kind=MateType.LIMIT_ANGLE, entity_a=a, entity_b=b, name=name,
-        mech=MechanicalParams(lo=max(0.0, float(lo_rad)),
+        mech=MechanicalParams(lo=max(-math.pi, float(lo_rad)),
                               hi=min(math.pi, float(hi_rad))))
 
 

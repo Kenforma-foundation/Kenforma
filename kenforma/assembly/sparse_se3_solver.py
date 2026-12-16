@@ -49,6 +49,7 @@ class MateConstraintSE3:
     min_limit: float = -1e9
     max_limit: float = 1e9
     weight: float = 1.0
+    target_rotation: Optional[np.ndarray] = None
 
 
 @dataclass(frozen=True)
@@ -127,7 +128,10 @@ def _assemble_se3_system(
         if k == "ground":
             target_t = np.asarray(m.p1, dtype=np.float64)
             err_t = w * (p1_pose.translation - target_t)
-            err_r = w * so3_log(p1_pose.rotation)
+            if m.target_rotation is not None:
+                err_r = w * so3_log(p1_pose.rotation @ np.asarray(m.target_rotation, dtype=np.float64).T)
+            else:
+                err_r = w * so3_log(p1_pose.rotation)
             res_chunks.append(err_t)
             _add_block(rows, cols, vals, r_idx, 6 * b1, w * np.eye(3))
             r_idx += 3
@@ -196,6 +200,59 @@ def _assemble_se3_system(
             res_chunks.append(np.array([w * (proj - bound)], dtype=np.float64))
             _add_block(rows, cols, vals, r_idx, 6 * b1, (-w * ax).reshape(1, 3))
             _add_block(rows, cols, vals, r_idx, 6 * b2, (w * ax).reshape(1, 3))
+            r_idx += 1
+
+        elif k == "angle":
+            b2 = m.body2
+            p2_pose = poses[b2]
+            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
+            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
+            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
+            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
+            err = float(np.dot(a1, a2)) - math.cos(float(m.value))
+            cross = np.cross(a1, a2)
+            res_chunks.append(np.array([w * err], dtype=np.float64))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * cross).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * cross).reshape(1, 3))
+            r_idx += 1
+
+        elif k == "limit_angle":
+            b2 = m.body2
+            p2_pose = poses[b2]
+            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
+            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
+            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
+            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
+            dot_val = max(-1.0, min(1.0, float(np.dot(a1, a2))))
+            theta = math.acos(dot_val)
+            lo_eff = 0.0 if m.min_limit < 0.0 else float(m.min_limit)
+            hi_eff = max(abs(float(m.min_limit)), abs(float(m.max_limit))) if m.min_limit < 0.0 else float(m.max_limit)
+            if theta < lo_eff:
+                bound = lo_eff
+            elif theta > hi_eff:
+                bound = hi_eff
+            else:
+                continue
+            active_limits += 1
+            cross = np.cross(a1, a2)
+            res_chunks.append(np.array([w * (dot_val - math.cos(bound))], dtype=np.float64))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * cross).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * cross).reshape(1, 3))
+            r_idx += 1
+
+        elif k == "gear":
+            b2 = m.body2
+            p2_pose = poses[b2]
+            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
+            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
+            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
+            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
+            phi1 = float(np.dot(so3_log(p1_pose.rotation), a1))
+            phi2 = float(np.dot(so3_log(p2_pose.rotation), a2))
+            ratio = float(m.value)
+            res_chunks.append(np.array([w * (phi1 - ratio * phi2)], dtype=np.float64))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * a1).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * ratio * a2).reshape(1, 3))
             r_idx += 1
         else:
             raise ValueError(f"Unsupported SE(3) mate kind {k!r}")

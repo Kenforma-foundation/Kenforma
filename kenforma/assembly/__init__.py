@@ -447,6 +447,19 @@ def _symmetric_entities(mc) -> tuple:
     return ea, eb, plane
 
 
+def _coerce_point_local_si(pt) -> np.ndarray:
+    """Convert a 3-point (float SI meters or Pint length Quantities) to float64 SI meters."""
+    if isinstance(pt, np.ndarray) and pt.dtype != object:
+        return pt.astype(np.float64, copy=False)
+    vals = []
+    for c in pt:
+        if isinstance(c, pint.Quantity):
+            vals.append(float(c.to('meter').magnitude))
+        else:
+            vals.append(float(c))
+    return np.asarray(vals, dtype=np.float64)
+
+
 @dataclass
 class FaceRef:
     """
@@ -457,12 +470,16 @@ class FaceRef:
     normal_local : np.ndarray
         Unit normal of the face in the part's local coordinate system.
     point_local : np.ndarray
-        A point on the face in local coordinates (SI metres).
+        A point on the face in local coordinates (SI metres, or Pint length Quantities).
     """
     instance:     'PartInstance'
     name:         str
     normal_local: np.ndarray = field(default_factory=lambda: np.array([0.,0.,1.]))
     point_local:  np.ndarray = field(default_factory=lambda: np.zeros(3))
+
+    def __post_init__(self) -> None:
+        self.normal_local = np.asarray(self.normal_local, dtype=np.float64)
+        self.point_local = _coerce_point_local_si(self.point_local)
 
     @property
     def normal_world(self) -> np.ndarray:
@@ -1259,6 +1276,10 @@ class AxisRef:
     name:           str
     direction_local: np.ndarray = field(default_factory=lambda: np.array([0.,0.,1.]))
     point_local:     np.ndarray = field(default_factory=lambda: np.zeros(3))
+
+    def __post_init__(self) -> None:
+        self.direction_local = np.asarray(self.direction_local, dtype=np.float64)
+        self.point_local = _coerce_point_local_si(self.point_local)
 
     @property
     def direction_world(self) -> np.ndarray:
@@ -3960,14 +3981,21 @@ class Assembly(ConfigurationMixin):
         return mc
 
     def mate_fixed(self, instance,
-                   name: str = '') -> MateConstraint:
-        """Anchor a part or subassembly instance at the assembly origin."""
-        instance.fixed()
+                   name: str = '',
+                   *,
+                   at_origin: bool = False) -> MateConstraint:
+        """Anchor a part or subassembly instance at its current pose (or origin when ``at_origin=True``)."""
+        from kenforma.assembly.subassembly import SubassemblyInstance
+        if at_origin:
+            instance.fixed()
+        elif isinstance(instance, SubassemblyInstance):
+            saved = np.array(instance.transform, dtype=np.float64, copy=True)
+            instance.fixed()
+            instance.transform = saved
         # SubassemblyInstance.fixed already records FIXED. Reuse
         # that one mate so mate_fixed(sub) does not double-ground.
         # PartInstance.fixed only parks; repeated mate_fixed on a
         # part still appends (scale tests pad to 256 that way).
-        from kenforma.assembly.subassembly import SubassemblyInstance
         if isinstance(instance, SubassemblyInstance):
             for mate in self._mates:
                 if getattr(mate, 'kind', None) != MateType.FIXED:
@@ -4892,6 +4920,7 @@ class Assembly(ConfigurationMixin):
                         kind='ground',
                         body1=idx,
                         p1=(float(trans[0]), float(trans[1]), float(trans[2])),
+                        target_rotation=rot.copy(),
                         weight=10.0,
                     )
                 )
@@ -4926,6 +4955,7 @@ class Assembly(ConfigurationMixin):
                             kind='ground',
                             body1=b1,
                             p1=(float(tr[0]), float(tr[1]), float(tr[2])),
+                            target_rotation=poses[b1].rotation.copy(),
                             weight=10.0,
                         )
                     )
@@ -4969,6 +4999,73 @@ class Assembly(ConfigurationMixin):
                         p1=p1,
                         p2=p2,
                         value=float(getattr(mate, 'offset_si', 0.0)),
+                    )
+                )
+            elif kind == MateType.PERPENDICULAR:
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='angle',
+                        body1=b1,
+                        body2=b2,
+                        axis1=a1,
+                        axis2=a2,
+                        value=math.pi * 0.5,
+                    )
+                )
+            elif kind == MateType.ANGLE:
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='angle',
+                        body1=b1,
+                        body2=b2,
+                        axis1=a1,
+                        axis2=a2,
+                        value=float(getattr(mate, 'angle_rad', 0.0)),
+                    )
+                )
+            elif kind == MateType.LIMIT_ANGLE:
+                mech = getattr(mate, 'mech', None)
+                lo_rad = float(getattr(mech, 'lo', 0.0)) if mech is not None else 0.0
+                hi_rad = float(getattr(mech, 'hi', math.pi)) if mech is not None else math.pi
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='limit_angle',
+                        body1=b1,
+                        body2=b2,
+                        axis1=a1,
+                        axis2=a2,
+                        min_limit=lo_rad,
+                        max_limit=hi_rad,
+                    )
+                )
+            elif kind == MateType.LIMIT_DISTANCE:
+                mech = getattr(mate, 'mech', None)
+                lo_m = float(getattr(mech, 'lo', 0.0)) if mech is not None else 0.0
+                hi_m = float(getattr(mech, 'hi', 1e9)) if mech is not None else 1e9
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='axis_limit',
+                        body1=b1,
+                        body2=b2,
+                        p1=p1,
+                        p2=p2,
+                        axis1=a1,
+                        min_limit=lo_m,
+                        max_limit=hi_m,
+                    )
+                )
+            elif kind == MateType.GEAR:
+                mech = getattr(mate, 'mech', None)
+                ratio = float(getattr(mech, 'ratio', 1.0)) if mech is not None else 1.0
+                rev = -1.0 if bool(getattr(mech, 'reverse', False)) else 1.0
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='gear',
+                        body1=b1,
+                        body2=b2,
+                        axis1=a1,
+                        axis2=a2,
+                        value=ratio * rev,
                     )
                 )
             else:
