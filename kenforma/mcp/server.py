@@ -25,9 +25,11 @@ import sys
 from pathlib import Path
 from typing import Any, Optional, TextIO
 
+from kenforma import __version__ as _KENFORMA_VERSION
+
 MCP_PROTOCOL_VERSION = '2024-11-05'
 SERVER_NAME = 'kenforma-mcp'
-SERVER_VERSION = '0.1.0'
+SERVER_VERSION = _KENFORMA_VERSION
 
 TOOL_NAMES = (
     'kenforma_check',
@@ -690,8 +692,24 @@ class KenformaMCPServer:
             for sr in result.sketch_results
             for warn in (sr.warnings or ())
         ]
-        all_errors = list(result.errors) + sketch_errors
-        all_warnings = list(result.warnings) + sketch_warnings
+        all_errors = list(dict.fromkeys(list(result.errors) + sketch_errors))
+        all_warnings = list(dict.fromkeys(list(result.warnings) + sketch_warnings))
+        hints: list[str] = []
+        for err in all_errors:
+            low = err.lower()
+            if 'requires length quantities' in low or 'expected quantity' in low:
+                hints.append(
+                    'Attach Pint units (e.g. 10.0 * mm or 45.0 * degree) to all length/angle arguments.'
+                )
+            elif 'overconstrained' in low:
+                hints.append(
+                    'Remove redundant or conflicting sketch constraints, or use sk.polyline(...) for fixed profiles.'
+                )
+            elif "execution error: '" in low and '.' in err:
+                hints.append(
+                    'Face identifier not found; call kenforma_query_faces to list active named faces on the part.'
+                )
+        hints = list(dict.fromkeys(hints))
         if not result.success or all_errors:
             exit_code = 2
         elif all_warnings:
@@ -705,6 +723,7 @@ class KenformaMCPServer:
             'n_features': result.part.n_features if result.part is not None else 0,
             'errors': all_errors,
             'warnings': all_warnings,
+            'hints': hints,
             'sketches': [
                 {
                     'name': sr.name,
@@ -1194,7 +1213,29 @@ class KenformaMCPServer:
             ')\n'
         )
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(kendraw_source, encoding='utf-8')
+        suffix = out_path.suffix.lower()
+        if suffix in ('.svg', '.pdf'):
+            from kenforma.drawing import Drawing, DrawingMetadata, Sheet
+
+            drawing = Drawing(
+                sheet=Sheet.A(scale=scale),
+                metadata=DrawingMetadata(title=title),
+            )
+            try:
+                drawing.export(out_path, backend=suffix.lstrip('.'))
+            except ModuleNotFoundError as exc:
+                if 'reportlab' in str(exc):
+                    return {
+                        'ok': False,
+                        'error_type': 'MissingDependencyError',
+                        'error': (
+                            'PDF export requires optional reportlab '
+                            '(pip install reportlab); use .svg or .kendraw instead.'
+                        ),
+                    }
+                raise
+        else:
+            out_path.write_text(kendraw_source, encoding='utf-8')
         return {
             'ok': True,
             'out_path': str(out_path.relative_to(self.jail.root)),
