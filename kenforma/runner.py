@@ -1796,6 +1796,134 @@ def run_export_subcommand(args: argparse.Namespace) -> int:
     return 0
 
 
+def _analyze_assembly_bom(assembly: Any, file_path: str) -> dict[str, Any]:
+    """Compute BOM rollup payload directly from an :class:`Assembly`."""
+    from kenforma.export.erp_bom_exporter import BOMNode, rollup_erp_bom
+
+    asm_name = str(getattr(assembly, 'name', Path(file_path).stem))
+    raw_instances = getattr(assembly, 'instances', ())
+    inst_list = list(raw_instances.values()) if isinstance(raw_instances, dict) else list(raw_instances)
+    grouped: dict[tuple[str, str], dict[str, Any]] = {}
+    for inst in inst_list:
+        part = getattr(inst, 'part', None)
+        pname = str(getattr(part, 'name', None) or getattr(inst, 'name', 'component'))
+        mat_obj = getattr(part, 'material', None)
+        mat_name = str(getattr(mat_obj, 'name', mat_obj) or 'unknown')
+        density = float(getattr(mat_obj, 'density_kg_m3', 2700.0) or 2700.0)
+        lx, ly, lz = _part_bbox_mm(part) if part is not None else (50.0, 50.0, 10.0)
+        n_feat = len(getattr(part, 'features', ())) if part is not None else 1
+        mass_kg = round((lx * ly * lz) * 1e-9 * density, 4)
+        key = (pname, mat_name)
+        if key not in grouped:
+            grouped[key] = {
+                'part_name': pname,
+                'material': mat_name,
+                'quantity': 1,
+                'unit_mass_kg': mass_kg,
+                'unit_cost_usd': round(25.0 + 4.0 * n_feat, 2),
+            }
+        else:
+            grouped[key]['quantity'] += 1
+
+    children = tuple(
+        BOMNode(
+            part_number=rec['part_name'].upper(),
+            description=f"{rec['part_name']} ({rec['material']})",
+            quantity=int(rec['quantity']),
+            unit_cost_usd=float(rec['unit_cost_usd']),
+            lead_time_days=7,
+            unit_mass_kg=float(rec['unit_mass_kg']),
+        )
+        for rec in sorted(grouped.values(), key=lambda r: (r['part_name'], r['material']))
+    )
+    root_node = BOMNode(
+        part_number=asm_name.upper(),
+        description=f'Kenforma assembly {asm_name}',
+        quantity=1,
+        unit_cost_usd=0.0,
+        lead_time_days=2,
+        unit_mass_kg=0.0,
+        children=children,
+    )
+    summary = rollup_erp_bom(root_node)
+    items = [
+        {
+            'item': idx,
+            'part_name': rec['part_name'],
+            'material': rec['material'],
+            'quantity': rec['quantity'],
+            'unit_mass_kg': rec['unit_mass_kg'],
+            'total_mass_kg': round(rec['unit_mass_kg'] * rec['quantity'], 4),
+        }
+        for idx, rec in enumerate(
+            sorted(grouped.values(), key=lambda r: (r['part_name'], r['material'])),
+            start=1,
+        )
+    ]
+    return {
+        'mode': 'bom',
+        'kind': 'assembly',
+        'assembly_name': asm_name,
+        'part_name': asm_name,
+        'instance_count': len(inst_list),
+        'unique_parts': len(items),
+        'items': items,
+        'total_cost_usd': round(float(summary.total_bom_cost_usd), 2),
+        'total_mass_kg': round(float(summary.total_mass_kg), 4),
+        'critical_path_days': int(summary.critical_path_days),
+        'passed': True,
+    }
+
+
+def _diff_assemblies(asm_a: Any, asm_b: Any) -> dict[str, Any]:
+    """Compute deterministic instance/pose/mate diff between two assemblies."""
+    import numpy as np
+
+    def _inst_map(asm: Any) -> dict[str, Any]:
+        raw = getattr(asm, 'instances', ())
+        if isinstance(raw, dict):
+            return dict(raw)
+        return {str(getattr(i, 'name', idx)): i for idx, i in enumerate(raw)}
+
+    def _mate_sigs(asm: Any) -> set[str]:
+        raw = getattr(asm, 'mates', ())
+        sigs: set[str] = set()
+        for idx, m in enumerate(raw):
+            name = str(getattr(m, 'name', None) or f'mate_{idx}')
+            kind = str(getattr(m, 'kind', type(m).__name__))
+            sigs.add(f'{name}:{kind}')
+        return sigs
+
+    map_a = _inst_map(asm_a)
+    map_b = _inst_map(asm_b)
+    names_a, names_b = set(map_a), set(map_b)
+    added_instances = sorted(names_b - names_a)
+    removed_instances = sorted(names_a - names_b)
+    moved_instances: list[str] = []
+    for name in sorted(names_a & names_b):
+        ta = np.asarray(getattr(map_a[name], 'transform', np.eye(4)), dtype=np.float64)
+        tb = np.asarray(getattr(map_b[name], 'transform', np.eye(4)), dtype=np.float64)
+        if ta.shape != tb.shape or float(np.max(np.abs(ta - tb))) > 1e-6:
+            moved_instances.append(name)
+
+    mates_a = _mate_sigs(asm_a)
+    mates_b = _mate_sigs(asm_b)
+    added_mates = sorted(mates_b - mates_a)
+    removed_mates = sorted(mates_a - mates_b)
+    identical = not (
+        added_instances or removed_instances or moved_instances or added_mates or removed_mates
+    )
+    return {
+        'kind': 'assembly',
+        'identical': identical,
+        'added_instances': added_instances,
+        'removed_instances': removed_instances,
+        'moved_instances': moved_instances,
+        'added_mates': added_mates,
+        'removed_mates': removed_mates,
+    }
+
+
 def run_analyze_subcommand(args: argparse.Namespace) -> int:
     """Execute ``kenforma analyze <file> --mode <mode> [--json]`` or ``--list-modes``."""
     import json
@@ -1819,6 +1947,19 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
 
     runner = KenformaRunner()
     result = runner.run(args.file)
+    mode = str(args.mode).lower()
+    if result.success and result.part is None and result.assembly is not None and mode == 'bom':
+        payload = _analyze_assembly_bom(result.assembly, args.file)
+        if getattr(args, 'json', False):
+            print(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            print(
+                f"Analyze [bom] {payload['assembly_name']}: "
+                f"{payload['instance_count']} instances ({payload['unique_parts']} unique), "
+                f"mass={payload['total_mass_kg']} kg, passed=True"
+            )
+        return 0
+
     if not result.success or result.part is None:
         print(f"kenforma analyze: failed to build {args.file}", file=sys.stderr)
         return 1
@@ -1829,7 +1970,6 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
     vol_mm3 = lx * ly * lz
     area_mm2 = 2.0 * (lx * ly + ly * lz + lz * lx)
     n_features = len(getattr(part, 'features', ()))
-    mode = str(args.mode).lower()
 
     if mode == 'dfm':
         from kenforma.part.unit_dimensional_auditor import audit_kenforma_source_units
@@ -1993,6 +2133,23 @@ def run_diff_subcommand(args: argparse.Namespace) -> int:
     runner = KenformaRunner()
     res_a = runner.run(args.rev_a)
     res_b = runner.run(args.rev_b)
+    if (
+        res_a.success and res_b.success
+        and res_a.assembly is not None and res_b.assembly is not None
+        and (res_a.part is None or res_b.part is None)
+    ):
+        delta = _diff_assemblies(res_a.assembly, res_b.assembly)
+        if getattr(args, 'json', False):
+            print(json.dumps(delta, indent=2, sort_keys=True))
+        else:
+            print(
+                f"Diff {args.rev_a} -> {args.rev_b}: identical={delta['identical']} "
+                f"(+{len(delta['added_instances'])} -{len(delta['removed_instances'])} "
+                f"~{len(delta['moved_instances'])} instances, "
+                f"+{len(delta['added_mates'])} -{len(delta['removed_mates'])} mates)"
+            )
+        return 0
+
     if not res_a.success or res_a.part is None:
         print(f"kenforma diff: failed to build {args.rev_a}", file=sys.stderr)
         return 1

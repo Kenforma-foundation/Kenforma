@@ -307,7 +307,9 @@ def _attach_view(views, sheet, v, *, caller='Drawing.view()'):
 
 def _attach_annotation(annotations, a, *, caller='Drawing.annotate()'):
     """Validate ``a`` and append it. The body of :meth:`Drawing.annotate`."""
-    if not isinstance(a, Annotation):
+    from kenforma.drawing.tables import BOMTable
+
+    if not isinstance(a, (Annotation, BOMTable)):
         raise TypeError(
             f'{caller} expected an Annotation instance, '
             f'got {type(a).__name__}'
@@ -672,6 +674,33 @@ class Drawing:
         though most callers won't need the reference.
         """
         return _attach_annotation(self.annotations, a)
+
+    def add_bom_table(self, bom_table, *, pos: Optional[tuple[float, float]] = None):
+        """Attach a :class:`BOMTable` (or build one from assembly items) onto this drawing."""
+        from dataclasses import replace as _dc_replace
+        from kenforma.drawing.tables import BOMTable
+
+        if isinstance(bom_table, BOMTable):
+            table = _dc_replace(bom_table, pos=(float(pos[0]), float(pos[1]))) if pos is not None else bom_table
+        elif isinstance(bom_table, (list, tuple)):
+            table = BOMTable.from_assembly_items(bom_table)
+            if pos is not None:
+                table = _dc_replace(table, pos=(float(pos[0]), float(pos[1])))
+        else:
+            raise TypeError(f'Drawing.add_bom_table() expected a BOMTable or item sequence, got {type(bom_table).__name__}')
+        return _attach_annotation(self.annotations, table, caller='Drawing.add_bom_table()')
+
+    def add_balloon(self, item_or_bom, instance_name: Optional[str] = None, *, applies_to=None, pos=None):
+        """Construct and attach a :class:`Balloon` annotation onto this drawing."""
+        from kenforma.drawing.annotation.balloon import Balloon
+
+        if isinstance(item_or_bom, Balloon):
+            balloon = item_or_bom
+        elif instance_name is not None:
+            balloon = Balloon.for_instance(item_or_bom, instance_name, applies_to=applies_to, pos=pos)
+        else:
+            balloon = Balloon(item=item_or_bom, applies_to=applies_to, pos=pos)
+        return self.annotate(balloon)
 
     def add_sheet(self, sheet: Optional[Sheet] = None, *,
                   continuation_block: bool = False) -> DrawingSheet:
@@ -1498,7 +1527,7 @@ class Drawing:
 
         found = []
         for annotation in self.annotations:
-            if not annotation.uses_default_tolerance():
+            if not getattr(annotation, 'uses_default_tolerance', lambda: False)():
                 continue
             if declared_plus_minus_for(annotation, self) is not None:
                 continue
