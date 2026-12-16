@@ -552,10 +552,14 @@ class FeatureEvaluator(
         from kenforma.export._step._eval_cold_fastpath import (
             resolve_prefix_checkpoint_store,
         )
-        (
-            self._prefix_checkpoints,
-            self._prefix_checkpoints_explicit,
-        ) = resolve_prefix_checkpoint_store(prefix_checkpoints)
+        if self._subdag_cache is not None and prefix_checkpoints is None:
+            self._prefix_checkpoints = None
+            self._prefix_checkpoints_explicit = False
+        else:
+            (
+                self._prefix_checkpoints,
+                self._prefix_checkpoints_explicit,
+            ) = resolve_prefix_checkpoint_store(prefix_checkpoints)
         self._last_prefix_resume_index = -1
         self._last_partial_rebuild_telemetry = None
         self._last_subdag_resume_index = -1
