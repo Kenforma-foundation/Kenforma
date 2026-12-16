@@ -2367,6 +2367,29 @@ class FeatureEvaluator(
         try:
             return self._part.named_face(selector)
         except Exception as exc:
+            from kenforma.geometry.registry import FaceNotActiveError
+            from kenforma.part.feature_names import occurrence_of
+
+            if isinstance(exc, FaceNotActiveError):
+                reg = getattr(self._part, '_face_registry', None)
+                face = reg.find(selector) if reg is not None else None
+                if face is not None and getattr(face, 'provenance', None):
+                    remover_name = face.provenance[-1]
+                    node_idx = occurrence_of(self._part, node)
+                    feats = getattr(self._part, '_features', ()) or ()
+                    remover_idx = next(
+                        (
+                            i for i, f in enumerate(feats)
+                            if getattr(f, 'name', None) == remover_name
+                        ),
+                        None,
+                    )
+                    if (
+                        node_idx is not None
+                        and remover_idx is not None
+                        and remover_idx > node_idx
+                    ):
+                        return face
             raise FeatureBuildError(
                 f"'{node.name}' asks to {ft} {selector!r}, which is not an "
                 f"active face on this part: {exc}. A face that was split "
@@ -3733,11 +3756,11 @@ class FeatureEvaluator(
         """Absolute mm³ slack for a volume-consistency compare.
 
         ``_CUT_VOLUME_EPS_MM3`` is the floor. A large operand also
-        gets a relative 1e-9 of its scale so OCC's volume integral
-        on a flange-sized solid is not a false refuse.
+        gets a relative 1e-7 of its scale so OCC's adaptive volume
+        integral on drafted/filleted solids is not a false refuse.
         """
         scale = max((abs(v) for v in volumes), default=0.0)
-        return max(_CUT_VOLUME_EPS_MM3, 1e-9 * scale)
+        return max(_CUT_VOLUME_EPS_MM3, 1e-7 * scale)
 
     @staticmethod
     def _raw_common(a, b):

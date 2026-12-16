@@ -795,7 +795,12 @@ def check_boss_on_face(name, part, face_id, at_si, od_si) -> None:
 
     profile = face_outline_si(part, face_id)
     if profile is None:
-        raise ValueError(NO_OUTLINE.format(name=name, face=face_id))
+        msg = NO_OUTLINE.format(name=name, face=face_id)
+        reg = getattr(part, '_face_registry', None)
+        upstream_err = getattr(reg, '_cached_compound_error', None) if reg is not None else None
+        if upstream_err:
+            msg = f'{msg} (upstream build error: {upstream_err})'
+        raise ValueError(msg)
     cx, cy = float(at_si[0]), float(at_si[1])
     radius = 0.5 * float(od_si)
     if profile[0] == 'disc':

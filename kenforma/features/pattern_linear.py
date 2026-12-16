@@ -30,6 +30,8 @@ def pattern_linear(
     """Linear pattern of a feature."""
     from kenforma.part import FeatureNode
 
+    if isinstance(feature, str):
+        feature = self.get_feature(feature)
     self._require_live_feature(feature)
     feature_name = name or self._auto_name('Pat')
     node = FeatureNode(
