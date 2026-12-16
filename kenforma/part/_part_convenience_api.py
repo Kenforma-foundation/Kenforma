@@ -71,11 +71,19 @@ class PartConvenienceMixin:
         path: str | Path | None = None,
         *,
         scene_name: str | None = None,
+        linear_deflection_mm: float = 0.25,
+        use_occ: bool = True,
     ):
         """Export this part as a glTF 2.0 / binary GLB 2.0 PBR asset."""
         from kenforma.export.glb_multimaterial import export_part_glb
 
-        return export_part_glb(self, path, scene_name=scene_name)
+        return export_part_glb(
+            self,
+            path,
+            scene_name=scene_name,
+            linear_deflection_mm=linear_deflection_mm,
+            use_occ=use_occ,
+        )
 
     def export_step(
         self,
