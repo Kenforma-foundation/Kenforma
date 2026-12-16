@@ -113,6 +113,8 @@ def analyze_brep_bolted_flange(
     external_axial_load_n: float,
     external_shear_load_n: float,
     spec: BoltedJointSpec | None = None,
+    *,
+    clamp_multiplier: float = 1.0,
 ) -> BoltedJointResult:
     """Extract flange thickness & bolt-circle holes from OCC B-Rep -> VDI 2230 report."""
     from OCC.Core.Bnd import Bnd_Box
@@ -153,7 +155,7 @@ def analyze_brep_bolted_flange(
         cfg = BoltedJointSpec(bolt_nominal_dia_mm=max(avg_h / 1.1, 3.0))
 
     return evaluate_vdi2230_bolted_joint(
-        clamp_thickness_mm=2.0 * flange_t,
+        clamp_thickness_mm=clamp_multiplier * flange_t,
         bolt_count=n_bolts,
         external_axial_load_n=external_axial_load_n,
         external_shear_load_n=external_shear_load_n,

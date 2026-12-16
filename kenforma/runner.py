@@ -2084,12 +2084,19 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
     elif mode == 'release-gate':
         use_occ_flag = bool(getattr(args, 'use_occ', False))
         gate = part.release_gate(use_occ=use_occ_flag)
+        check_dicts = [c.to_dict() for c in gate.checks]
         payload = {
             'mode': 'release-gate',
             'part_name': part_name,
             'stage': gate.stage,
+            'verdict': gate.verdict,
             'passed': gate.verdict == 'PASS',
+            'passed_checks': int(gate.passed_checks),
             'checks': int(gate.total_checks),
+            'check_results': check_dicts,
+            'failed_checks': [c for c in check_dicts if not c['passed']],
+            'blockers': list(gate.blockers),
+            'sha256_seal': gate.sha256_seal,
             'use_occ': use_occ_flag,
         }
     elif mode in MULTIPHYSICS_MODES:

@@ -49,6 +49,7 @@ class FiveAxisCollisionReport:
     min_clearance_mm: float
     all_collision_free: bool
     poses: tuple[PoseClearanceResult, ...]
+    remaining_collisions: int = 0
 
 
 def tilt_tool_axis(
@@ -183,7 +184,7 @@ def check_brep_five_axis_collisions(
     cfg = spec or FiveAxisToolSpec()
     results: list[PoseClearanceResult] = []
     init_collisions = 0
-    resolved_collisions = 0
+    remaining_collisions = 0
 
     for pose in poses:
         base_holder = _build_occ_holder_shape(pose.tip_xyz_mm, pose.axis_ijk, cfg)
@@ -213,7 +214,7 @@ def check_brep_five_axis_collisions(
 
         free = best_clr >= cfg.min_clearance_mm
         if not free:
-            resolved_collisions += 1
+            remaining_collisions += 1
         results.append(
             PoseClearanceResult(
                 point_id=pose.point_id,
@@ -227,11 +228,13 @@ def check_brep_five_axis_collisions(
         )
 
     min_clr = min((r.resolved_clearance_mm for r in results), default=0.0)
+    resolved_collisions = max(0, init_collisions - remaining_collisions)
     return FiveAxisCollisionReport(
         pose_count=len(results),
         initial_collisions=init_collisions,
         resolved_collisions=resolved_collisions,
         min_clearance_mm=min_clr,
-        all_collision_free=(resolved_collisions == 0),
+        all_collision_free=(remaining_collisions == 0),
         poses=tuple(results),
+        remaining_collisions=remaining_collisions,
     )
