@@ -193,10 +193,22 @@ class BOMTable:
     rows: tuple[BOMRow, ...]
     title: str = 'BILL OF MATERIALS'
     mass_unit: str = 'g'
+    pos: tuple[float, float] = (15.0, 15.0)
 
     def __post_init__(self) -> None:
         if self.mass_unit not in ('g', 'kg'):
             raise ValueError(f"mass_unit must be 'g' or 'kg', got {self.mass_unit!r}")
+
+    def uses_default_tolerance(self) -> bool:
+        """Tables carry no dimensional tolerance."""
+        return False
+
+    def render(self, backend: Any, drawing: Any) -> None:
+        """Render this BOM table onto ``backend`` (SVG or fallback primitives)."""
+        x_mm, y_mm = float(self.pos[0]), float(self.pos[1])
+        emit = getattr(backend, 'emit_line', None)
+        if callable(emit):
+            emit(self.to_svg(x_mm, y_mm))
 
     @classmethod
     def from_assembly_items(cls, items: Iterable[Any], *, title: str = 'BILL OF MATERIALS', mass_unit: str = 'g') -> BOMTable:
