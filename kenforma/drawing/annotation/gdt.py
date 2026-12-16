@@ -107,10 +107,15 @@ FORM_CHARACTERISTICS: frozenset = frozenset({
 
 #: Characteristics whose tolerance zone may be diametral (the ⌀ prefix
 #: inside the frame). A diametral zone on, say, flatness is meaningless.
+#: Per ASME Y14.5-2018 §9.3.2.1, orientation tolerances (perpendicularity,
+#: parallelism, angularity) also take cylindrical (⌀) zones on axes/centerlines.
 DIAMETRAL_ZONE_CHARACTERISTICS: frozenset = frozenset({
     Characteristic.POSITION,
     Characteristic.CONCENTRICITY,
-    Characteristic.STRAIGHTNESS,   # of an axis
+    Characteristic.STRAIGHTNESS,      # of an axis
+    Characteristic.PERPENDICULARITY,  # of an axis / centerline (Y14.5 §9.3.2.1)
+    Characteristic.PARALLELISM,       # of an axis / centerline (Y14.5 §9.3.2.1)
+    Characteristic.ANGULARITY,        # of an axis / centerline (Y14.5 §9.3.2.1)
 })
 
 #: Unicode glyph per characteristic, for the SVG preview and the CLI.
