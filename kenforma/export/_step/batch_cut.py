@@ -191,6 +191,10 @@ def execute_batch_cut(
             op.SetArguments(args)
             op.SetTools(tool_list)
             op.SetRunParallel(True)
+            if hasattr(op, 'SetUseOBB'):
+                op.SetUseOBB(True)
+            if hasattr(op, 'SetNonDestructive'):
+                op.SetNonDestructive(True)
             op.Build()
             if not op.IsDone():
                 return current_solid, False
