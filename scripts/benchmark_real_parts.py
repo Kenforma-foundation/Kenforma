@@ -332,6 +332,7 @@ def run_all_benchmarks(*, include_occ: bool = True, include_scale: bool = True) 
     if include_scale:
         rows.extend(scale_mod.bench_scale_gpu_pipeline())
         rows.extend(scale_mod.bench_gpu_compute_kernels())
+        rows.extend(scale_mod.bench_gpu_steady_state_kernels())
         rows.extend(scale_mod.bench_scale_assembly())
     return {
         "environment": {
