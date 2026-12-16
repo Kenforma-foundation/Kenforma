@@ -15,6 +15,107 @@ from typing import Any, Mapping
 
 SCHEMA_VERSION = "2.0"
 
+_SKETCH_KINDS = frozenset({"sketch", "derived_sketch", "sketch_3d"})
+_SKETCH_REF_KEYS = (
+    "sketch", "sketch_start", "sketch_end", "sketches", "profile", "profiles",
+    "path", "path_feature", "guide_curves", "guides", "centerline",
+    "boundary_sketch", "source_sketch", "curve",
+)
+
+
+def _round_si(val: Any) -> float:
+    return round(float(val), 12)
+
+
+def _point_xy(pt: Any) -> list[float] | None:
+    if hasattr(pt, "_x_si") and hasattr(pt, "_y_si"):
+        return [_round_si(pt._x_si), _round_si(pt._y_si)]
+    if hasattr(pt, "x_si") and hasattr(pt, "y_si"):
+        return [_round_si(pt.x_si), _round_si(pt.y_si)]
+    return None
+
+
+def _is_sketch_object(val: Any) -> bool:
+    return (hasattr(val, "entities") and hasattr(val, "constraints")) or (
+        type(val).__name__ == "Sketch3D" and hasattr(val, "to_dict")
+    )
+
+
+def _canonicalize_sketch_entity(ent: Any, constructions: set[int]) -> dict[str, Any]:
+    rec: dict[str, Any] = {
+        "type": type(ent).__name__,
+        "name": str(getattr(ent, "_name", getattr(ent, "name", ""))),
+        "construction": id(ent) in constructions or bool(getattr(ent, "construction", False)),
+    }
+    xy = _point_xy(ent)
+    if xy is not None:
+        rec.update({"x_si": xy[0], "y_si": xy[1], "pinned": bool(getattr(ent, "_pinned", False))})
+        return rec
+    if hasattr(ent, "_center") and hasattr(ent, "_radius_si"):
+        rec.update({"center": _point_xy(ent._center), "radius_si": _round_si(ent._radius_si)})
+        if hasattr(ent, "_start_rad") and hasattr(ent, "_sweep_rad"):
+            rec["start_rad"] = _round_si(ent._start_rad)
+            rec["sweep_rad"] = _round_si(ent._sweep_rad)
+            if hasattr(ent, "_start"):
+                rec["start"] = _point_xy(ent._start)
+            if hasattr(ent, "_end"):
+                rec["end"] = _point_xy(ent._end)
+        return rec
+    if hasattr(ent, "_start") and hasattr(ent, "_end"):
+        rec.update({"start": _point_xy(ent._start), "end": _point_xy(ent._end)})
+        return rec
+    if hasattr(ent, "_points_si"):
+        rec["points_si"] = [[_round_si(x), _round_si(y)] for x, y in ent._points_si]
+        rec["closed"] = bool(getattr(ent, "closed", True))
+        return rec
+    for attr in ("_center", "_major_si", "_minor_si", "_angle_rad", "_text", "_height_si"):
+        if hasattr(ent, attr):
+            raw = getattr(ent, attr)
+            pt = _point_xy(raw)
+            rec[attr.lstrip("_")] = pt if pt is not None else normalize_param_value(raw)
+    if hasattr(ent, "_control_points_si"):
+        rec["control_points_si"] = [[_round_si(c) for c in pt] for pt in ent._control_points_si]
+    return rec
+
+
+def _ref_entity_or_norm(val: Any) -> Any:
+    if hasattr(val, "_name") and any(
+        hasattr(val, a) for a in ("_x_si", "_start", "_center", "_points_si")
+    ):
+        return {"__entity__": str(val._name), "type": type(val).__name__}
+    return normalize_param_value(val)
+
+
+def canonicalize_sketch_geometry(sketch: Any) -> dict[str, Any]:
+    """Return a deterministic JSON-serializable geometry payload for a Sketch."""
+    if type(sketch).__name__ == "Sketch3D" and hasattr(sketch, "to_dict"):
+        return {"__sketch_3d__": normalize_param_value(sketch.to_dict())}
+    constructions = {id(e) for e in (getattr(sketch, "_constructions", None) or ())}
+    raw_entities = list(getattr(sketch, "entities", None) or getattr(sketch, "_entities", None) or ())
+    seen_ids = {id(e) for e in raw_entities}
+    polylines = getattr(sketch, "_polylines", None) or {}
+    if isinstance(polylines, Mapping):
+        for pname in sorted(polylines):
+            pl = polylines[pname]
+            if id(pl) not in seen_ids:
+                raw_entities.append(pl)
+                seen_ids.add(id(pl))
+    raw_constraints = getattr(sketch, "constraints", None) or getattr(sketch, "_constraints", None) or ()
+    return {
+        "__sketch__": str(getattr(sketch, "name", getattr(sketch, "_name", ""))),
+        "entities": [_canonicalize_sketch_entity(e, constructions) for e in raw_entities],
+        "constraints": [
+            {
+                "kind": str(getattr(c, "kind", type(c).__name__)),
+                "lhs": _ref_entity_or_norm(getattr(c, "lhs", None)),
+                "rhs": _ref_entity_or_norm(getattr(c, "rhs", None)),
+                "value": normalize_param_value(getattr(c, "value", None)),
+                "params": normalize_param_value(getattr(c, "params", {}) or {}),
+            }
+            for c in raw_constraints
+        ],
+    }
+
 
 def normalize_param_value(val: Any) -> Any:
     """Recursively convert Part feature parameters into canonical JSON types."""
@@ -30,7 +131,10 @@ def normalize_param_value(val: Any) -> Any:
         if isinstance(mag, float):
             mag = round(mag, 12)
         return {"__qty__": mag, "unit": str(val.units)}
-    # NamedFace / Sketch / callable references
+    # Sketch / Sketch3D geometry canonicalization
+    if _is_sketch_object(val):
+        return canonicalize_sketch_geometry(val)
+    # NamedFace / callable references
     if hasattr(val, "identifier") and isinstance(val.identifier, str):
         return {"__ref__": val.identifier}
     if callable(val) and hasattr(val, "__name__"):
@@ -145,34 +249,45 @@ def serialize_part_to_ir(
     material = getattr(part, "material", None)
     material_name = str(getattr(material, "name", "default"))
 
-    raw_features = getattr(part, "features", ())
+    raw_features = list(getattr(part, "features", ()))
+    sketch_hashes: dict[str, str] = {}
+    for idx, feat in enumerate(raw_features):
+        fname = str(getattr(feat, "name", f"feature_{idx}"))
+        sk_obj = (getattr(feat, "params", {}) or {}).get("sketch")
+        if _is_sketch_object(sk_obj):
+            sk_hash = compute_ir_sha256(canonicalize_sketch_geometry(sk_obj))
+            sketch_hashes[fname] = sk_hash
+            sk_name = str(getattr(sk_obj, "name", getattr(sk_obj, "_name", "")))
+            if sk_name:
+                sketch_hashes[sk_name] = sk_hash
+
     feat_records: list[IrFeatureRecord] = []
     for idx, feat in enumerate(raw_features):
         fname = str(getattr(feat, "name", f"feature_{idx}"))
         fkind = str(getattr(feat, "kind", getattr(feat, "feature_type", "unknown")))
-        suppressed = bool(getattr(feat, "suppressed", False))
         raw_params = getattr(feat, "params", {}) or {}
         norm_params = normalize_param_value(raw_params)
-        feat_records.append(
-            IrFeatureRecord(
-                name=fname,
-                kind=fkind,
-                order_index=idx,
-                suppressed=suppressed,
-                params=norm_params if isinstance(norm_params, dict) else {},
-            )
-        )
+        params_dict = norm_params if isinstance(norm_params, dict) else {}
+        if fkind not in _SKETCH_KINDS and sketch_hashes:
+            ref_hashes: dict[str, str] = {}
+            for key in _SKETCH_REF_KEYS:
+                val = raw_params.get(key)
+                items = val if isinstance(val, (list, tuple)) else (val,)
+                for item in items:
+                    if isinstance(item, str) and item in sketch_hashes:
+                        ref_hashes[item] = sketch_hashes[item]
+            if ref_hashes:
+                params_dict["__sketch_refs_sha256__"] = dict(sorted(ref_hashes.items()))
+        feat_records.append(IrFeatureRecord(
+            name=fname, kind=fkind, order_index=idx,
+            suppressed=bool(getattr(feat, "suppressed", False)), params=params_dict,
+        ))
 
     raw_configs = getattr(part, "configurations", None) or getattr(part, "_configurations", None) or {}
-    cfg_records: list[IrConfigRecord] = []
-    if isinstance(raw_configs, Mapping):
-        for cname in sorted(raw_configs):
-            cfg_records.append(
-                IrConfigRecord(
-                    name=str(cname),
-                    overrides=normalize_param_value(raw_configs[cname]),
-                )
-            )
+    cfg_records = [
+        IrConfigRecord(name=str(cname), overrides=normalize_param_value(raw_configs[cname]))
+        for cname in sorted(raw_configs)
+    ] if isinstance(raw_configs, Mapping) else []
 
     raw_ds = getattr(part, "display_states", None) or getattr(part, "_display_states", None) or {}
     ds_records: list[IrDisplayStateRecord] = []
@@ -297,6 +412,7 @@ __all__ = [
     "IrFeatureRecord",
     "PartIrDocument",
     "SCHEMA_VERSION",
+    "canonicalize_sketch_geometry",
     "compute_ir_sha256",
     "diff_part_ir",
     "dumps_part_ir",
