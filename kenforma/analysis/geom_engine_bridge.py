@@ -99,6 +99,74 @@ class GeometryCoupledBundle:
         }
 
 
+def _compute_bore_wall_candidates(
+    internal_bores: list[tuple[tuple[float, float, float], tuple[float, float, float], float, float, float]],
+    bbox: tuple[float, float, float, float, float, float],
+    outer_z_cyl: tuple[float, float, float] | None,
+) -> list[float]:
+    """Compute positive wall thicknesses from internal bores to outer bounds & parallel bores."""
+    xmin, ymin, zmin, xmax, ymax, zmax = bbox
+    candidates: list[float] = []
+
+    for (bx, by, bz), (ux, uy, uz), r, _t0, _t1 in internal_bores:
+        if abs(uz) > 0.9:
+            if outer_z_cyl is not None:
+                cx_o, cy_o, r_o = outer_z_cyl
+                dists: tuple[float, ...] = (r_o - (math.hypot(bx - cx_o, by - cy_o) + r),)
+            else:
+                dists = ((bx - xmin) - r, (xmax - bx) - r, (by - ymin) - r, (ymax - by) - r)
+        elif abs(ux) > 0.9:
+            dists = ((by - ymin) - r, (ymax - by) - r, (bz - zmin) - r, (zmax - bz) - r)
+        elif abs(uy) > 0.9:
+            dists = ((bx - xmin) - r, (xmax - bx) - r, (bz - zmin) - r, (zmax - bz) - r)
+        else:
+            dists = ()
+        candidates.extend(d for d in dists if d > 1e-3)
+
+    for i, (p1, u1, r1, a1_min, a1_max) in enumerate(internal_bores):
+        for p2, u2, r2, a2_min, a2_max in internal_bores[i + 1:]:
+            dot_u = u1[0] * u2[0] + u1[1] * u2[1] + u1[2] * u2[2]
+            if abs(dot_u) < 0.99:
+                continue
+            if dot_u < 0.0:
+                a2_min, a2_max = -a2_max, -a2_min
+            if min(a1_max, a2_max) - max(a1_min, a2_min) <= 1e-3:
+                continue
+            dxp, dyp, dzp = p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]
+            proj = dxp * u1[0] + dyp * u1[1] + dzp * u1[2]
+            px, py, pz = dxp - proj * u1[0], dyp - proj * u1[1], dzp - proj * u1[2]
+            web = math.sqrt(px * px + py * py + pz * pz) - (r1 + r2)
+            if web > 1e-3:
+                candidates.append(web)
+    return candidates
+
+
+def _min_opposing_planar_wall(
+    planes: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float, float, float, float]]],
+) -> float | None:
+    """Return smallest positive separation between anti-parallel overlapping planar faces."""
+    min_wall: float | None = None
+    for i, (ni, ci, bi) in enumerate(planes):
+        best_sep: float | None = None
+        for j, (nj, cj, bj) in enumerate(planes):
+            if i == j or (ni[0] * nj[0] + ni[1] * nj[1] + ni[2] * nj[2]) >= -0.98:
+                continue
+            sep = ni[0] * (ci[0] - cj[0]) + ni[1] * (ci[1] - cj[1]) + ni[2] * (ci[2] - cj[2])
+            if sep <= 1e-3:
+                continue
+            if abs(ni[0]) > 0.9:
+                ov = min(bi[4], bj[4]) - max(bi[1], bj[1]) > 1e-3 and min(bi[5], bj[5]) - max(bi[2], bj[2]) > 1e-3
+            elif abs(ni[1]) > 0.9:
+                ov = min(bi[3], bj[3]) - max(bi[0], bj[0]) > 1e-3 and min(bi[5], bj[5]) - max(bi[2], bj[2]) > 1e-3
+            else:
+                ov = min(bi[3], bj[3]) - max(bi[0], bj[0]) > 1e-3 and min(bi[4], bj[4]) - max(bi[1], bj[1]) > 1e-3
+            if ov and (best_sep is None or sep < best_sep):
+                best_sep = sep
+        if best_sep is not None and (min_wall is None or best_sep < min_wall):
+            min_wall = best_sep
+    return min_wall
+
+
 def extract_live_brep_features(
     shape: Any,
     *,
@@ -113,10 +181,11 @@ def extract_live_brep_features(
     from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
     from OCC.Core.BRepBndLib import brepbndlib
     from OCC.Core.BRepCheck import BRepCheck_Analyzer
-    from OCC.Core.BRepGProp import brepgprop
+    from OCC.Core.BRepGProp import BRepGProp_Face, brepgprop
     from OCC.Core.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
     from OCC.Core.GProp import GProp_GProps
-    from OCC.Core.TopAbs import TopAbs_FACE
+    from OCC.Core.gp import gp_Pnt, gp_Vec
+    from OCC.Core.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCC.Core.TopExp import TopExp_Explorer
     from OCC.Core.TopoDS import topods
 
@@ -137,10 +206,14 @@ def extract_live_brep_features(
     cx_box = 0.5 * (xmin + xmax)
     cy_box = 0.5 * (ymin + ymax)
     outer_r = 0.5 * min(dx, dy)
+    max_xy = max(dx, dy, 1.0)
 
     planar_count = 0
     cyl_count = 0
     raw_holes: list[CylindricalHoleInfo] = []
+    outer_z_cyl: tuple[float, float, float] | None = None
+    bore_map: dict[tuple[Any, ...], tuple[tuple[float, float, float], tuple[float, float, float], float, float, float]] = {}
+    planes: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float, float, float, float]]] = []
 
     exp = TopExp_Explorer(shape, TopAbs_FACE)
     while exp.More():
@@ -149,37 +222,67 @@ def extract_live_brep_features(
         stype = surf.GetType()
         if stype == GeomAbs_Plane:
             planar_count += 1
+            gf = BRepGProp_Face(face)
+            u0, u1, v0, v1 = gf.Bounds()
+            pt, nv = gp_Pnt(), gp_Vec()
+            gf.Normal(0.5 * (u0 + u1), 0.5 * (v0 + v1), pt, nv)
+            nmag = nv.Magnitude()
+            if nmag > 1e-9:
+                fb = Bnd_Box()
+                brepbndlib.AddOptimal(face, fb, True, False)
+                fx0, fy0, fz0, fx1, fy1, fz1 = fb.Get()
+                planes.append((
+                    (nv.X() / nmag, nv.Y() / nmag, nv.Z() / nmag),
+                    (0.5 * (fx0 + fx1), 0.5 * (fy0 + fy1), 0.5 * (fz0 + fz1)),
+                    (fx0, fy0, fz0, fx1, fy1, fz1),
+                ))
         elif stype == GeomAbs_Cylinder:
             cyl_count += 1
             cyl = surf.Cylinder()
             r = float(cyl.Radius())
             loc = cyl.Location()
-            hx = float(loc.X()) - cx_box
-            hy = float(loc.Y()) - cy_box
-            roff = math.hypot(hx, hy)
-            # Off-center small cylindrical faces represent bolt holes
-            if roff > 1.0 and r < 0.35 * outer_r:
-                raw_holes.append(
-                    CylindricalHoleInfo(
-                        diameter_mm=round(2.0 * r, 4),
-                        center_xy_mm=(round(hx, 4), round(hy, 4)),
-                        radial_offset_mm=round(roff, 4),
-                    )
+            lx, ly, lz = float(loc.X()), float(loc.Y()), float(loc.Z())
+            adir = cyl.Axis().Direction()
+            ux, uy, uz = float(adir.X()), float(adir.Y()), float(adir.Z())
+            if (ux, uy, uz) < (0.0, 0.0, 0.0):
+                ux, uy, uz = -ux, -uy, -uz
+            is_internal = (face.Orientation() == TopAbs_REVERSED) == bool(cyl.Direct())
+
+            if (not is_internal and abs(uz) > 0.9 and abs(dx - dy) < 0.02 * max_xy
+                    and math.hypot(lx - cx_box, ly - cy_box) < 0.02 * max_xy and abs(r - outer_r) < 0.02 * max_xy):
+                outer_z_cyl = (lx, ly, r)
+
+            if is_internal:
+                fb = Bnd_Box()
+                brepbndlib.AddOptimal(face, fb, True, False)
+                fx0, fy0, fz0, fx1, fy1, fz1 = fb.Get()
+                projs = [x * ux + y * uy + z * uz for x in (fx0, fx1) for y in (fy0, fy1) for z in (fz0, fz1)]
+                t0, t1 = min(projs), max(projs)
+                dot_lp = lx * ux + ly * uy + lz * uz
+                px0, py0, pz0 = lx - dot_lp * ux, ly - dot_lp * uy, lz - dot_lp * uz
+                bkey = (round(ux, 2), round(uy, 2), round(uz, 2), round(px0, 2), round(py0, 2), round(pz0, 2), round(r, 2))
+                prev = bore_map.get(bkey)
+                bore_map[bkey] = ((lx, ly, lz), (ux, uy, uz), r, t0, t1) if prev is None else (
+                    prev[0], prev[1], prev[2], min(prev[3], t0), max(prev[4], t1)
                 )
+
+                if abs(uz) > 0.9:
+                    hx, hy = lx - cx_box, ly - cy_box
+                    roff = math.hypot(hx, hy)
+                    if roff > 1.0 and r < 0.35 * outer_r:
+                        raw_holes.append(CylindricalHoleInfo(round(2.0 * r, 4), (round(hx, 4), round(hy, 4)), round(roff, 4)))
         exp.Next()
 
-    # Deduplicate split seam cylinders by (hx, hy)
-    dedup: dict[tuple[float, float], CylindricalHoleInfo] = {}
-    for h in raw_holes:
-        key = (round(h.center_xy_mm[0], 2), round(h.center_xy_mm[1], 2))
-        dedup[key] = h
+    dedup = {(round(h.center_xy_mm[0], 2), round(h.center_xy_mm[1], 2)): h for h in raw_holes}
     bolt_holes = tuple(dedup.values())
 
     bcd = 2.0 * (sum(h.radial_offset_mm for h in bolt_holes) / len(bolt_holes)) if bolt_holes else 0.0
-    if bolt_holes:
-        min_edge_wall = min(max(outer_r - (h.radial_offset_mm + 0.5 * h.diameter_mm), 0.1) for h in bolt_holes)
-    else:
-        min_edge_wall = min(dx, dy, dz)
+    wall_candidates = [min(dx, dy, dz)] if min(dx, dy, dz) > 0.0 else []
+    wall_candidates.extend(_compute_bore_wall_candidates(list(bore_map.values()), (xmin, ymin, zmin, xmax, ymax, zmax), outer_z_cyl))
+    planar_wall = _min_opposing_planar_wall(planes)
+    if planar_wall is not None:
+        wall_candidates.append(planar_wall)
+    min_edge_wall = min(wall_candidates) if wall_candidates else min(dx, dy, dz)
 
     mass_kg = vol * 1e-9 * MATERIAL_DENSITY_KG_M3[material]
     return LiveBRepFeatures(

@@ -130,6 +130,118 @@ def predict_weld_distortion(
     )
 
 
+def weighted_median_thickness(samples: list[tuple[float, float]]) -> float | None:
+    """Return the area-weighted median thickness from ``(thickness_mm, area_mm2)`` pairs."""
+    valid = [(float(t), float(w)) for t, w in samples if t > 1e-3 and w > 0.0]
+    if not valid:
+        return None
+    valid.sort(key=lambda item: item[0])
+    half_weight = 0.5 * sum(w for _, w in valid)
+    acc = 0.0
+    for thickness, weight in valid:
+        acc += weight
+        if acc >= half_weight:
+            return thickness
+    return valid[-1][0]
+
+
+def _orthonormal_basis(n: tuple[float, float, float]) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """Build two unit vectors orthogonal to unit normal ``n``."""
+    nx, ny, nz = n
+    hx, hy, hz = (1.0, 0.0, 0.0) if abs(nx) < 0.9 else (0.0, 1.0, 0.0)
+    ux = ny * hz - nz * hy
+    uy = nz * hx - nx * hz
+    uz = nx * hy - ny * hx
+    umag = math.sqrt(ux * ux + uy * uy + uz * uz) or 1.0
+    ux, uy, uz = ux / umag, uy / umag, uz / umag
+    vx = ny * uz - nz * uy
+    vy = nz * ux - nx * uz
+    vz = nx * uy - ny * ux
+    return (ux, uy, uz), (vx, vy, vz)
+
+
+def _bbox_uv_bounds(
+    bbox: tuple[float, float, float, float, float, float],
+    u: tuple[float, float, float],
+    v: tuple[float, float, float],
+) -> tuple[float, float, float, float]:
+    """Project an axis-aligned 3D bounding box onto orthonormal basis ``(u, v)``."""
+    x0, y0, z0, x1, y1, z1 = bbox
+    ux, uy, uz = u
+    vx, vy, vz = v
+    u_vals = []
+    v_vals = []
+    for x in (x0, x1):
+        for y in (y0, y1):
+            for z in (z0, z1):
+                u_vals.append(x * ux + y * uy + z * uz)
+                v_vals.append(x * vx + y * vy + z * vz)
+    return min(u_vals), max(u_vals), min(v_vals), max(v_vals)
+
+
+def _extract_representative_plate_thickness_mm(shape: Any, fallback_mm: float) -> float:
+    """Measure representative member/plate thickness from opposing planar B-Rep faces."""
+    from OCC.Core.Bnd import Bnd_Box
+    from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
+    from OCC.Core.BRepBndLib import brepbndlib
+    from OCC.Core.BRepGProp import BRepGProp_Face, brepgprop
+    from OCC.Core.GeomAbs import GeomAbs_Plane
+    from OCC.Core.GProp import GProp_GProps
+    from OCC.Core.gp import gp_Pnt, gp_Vec
+    from OCC.Core.TopAbs import TopAbs_FACE
+    from OCC.Core.TopExp import TopExp_Explorer
+    from OCC.Core.TopoDS import topods
+
+    planes: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float, float, float, float], float]] = []
+    exp = TopExp_Explorer(shape, TopAbs_FACE)
+    while exp.More():
+        face = topods.Face(exp.Current())
+        surf = BRepAdaptor_Surface(face)
+        if surf.GetType() == GeomAbs_Plane:
+            sp = GProp_GProps()
+            brepgprop.SurfaceProperties(face, sp)
+            area = float(sp.Mass())
+            if area > 1e-3:
+                gf = BRepGProp_Face(face)
+                u0, u1, v0, v1 = gf.Bounds()
+                p = gp_Pnt()
+                nvec = gp_Vec()
+                gf.Normal(0.5 * (u0 + u1), 0.5 * (v0 + v1), p, nvec)
+                mag = nvec.Magnitude()
+                if mag > 1e-9:
+                    normal = (nvec.X() / mag, nvec.Y() / mag, nvec.Z() / mag)
+                    fb = Bnd_Box()
+                    brepbndlib.AddOptimal(face, fb, True, False)
+                    x0, y0, z0, x1, y1, z1 = fb.Get()
+                    center = (0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1))
+                    planes.append((normal, center, (x0, y0, z0, x1, y1, z1), area))
+        exp.Next()
+
+    samples: list[tuple[float, float]] = []
+    for i, (ni, ci, bi, area_i) in enumerate(planes):
+        u_vec, v_vec = _orthonormal_basis(ni)
+        ui0, ui1, vi0, vi1 = _bbox_uv_bounds(bi, u_vec, v_vec)
+        best_sep: float | None = None
+        for j, (nj, cj, bj, _area_j) in enumerate(planes):
+            if i == j:
+                continue
+            if ni[0] * nj[0] + ni[1] * nj[1] + ni[2] * nj[2] >= -0.98:
+                continue
+            sep = ni[0] * (ci[0] - cj[0]) + ni[1] * (ci[1] - cj[1]) + ni[2] * (ci[2] - cj[2])
+            if sep <= 1e-3:
+                continue
+            uj0, uj1, vj0, vj1 = _bbox_uv_bounds(bj, u_vec, v_vec)
+            if min(ui1, uj1) - max(ui0, uj0) <= 1e-3 or min(vi1, vj1) - max(vi0, vj0) <= 1e-3:
+                continue
+            if best_sep is None or sep < best_sep:
+                best_sep = sep
+        if best_sep is not None:
+            samples.append((best_sep, area_i))
+
+    rep_t = weighted_median_thickness(samples)
+    return max(rep_t, 1.0) if rep_t is not None else max(fallback_mm, 1.0)
+
+
 def analyze_brep_weld_distortion(
     shape: Any,
     process: WeldProcessSpec | None = None,
@@ -145,13 +257,13 @@ def analyze_brep_weld_distortion(
     brepbndlib.AddOptimal(shape, bbox, True, False)
     xmin, ymin, zmin, xmax, ymax, zmax = bbox.Get()
     dims = sorted([xmax - xmin, ymax - ymin, zmax - zmin])
-    t_mm = max(float(dims[0]), 1.0)
+    t_mm = _extract_representative_plate_thickness_mm(shape, float(dims[0]))
     span_mm = max(float(dims[2]), 10.0)
 
     vprops = GProp_GProps()
     brepgprop.VolumeProperties(shape, vprops)
     vol_mm3 = max(float(vprops.Mass()), 1.0)
-    area_mm2 = max(vol_mm3 / span_mm, t_mm * t_mm)
+    area_mm2 = max(vol_mm3 / span_mm, t_mm)
 
     return predict_weld_distortion(
         plate_thickness_mm=t_mm,
