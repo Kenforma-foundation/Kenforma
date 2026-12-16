@@ -148,7 +148,7 @@ def _sketch_diagnostics(sketch: Any) -> dict[str, Any]:
 
     try:
         from kenforma.solver import ConstraintSolver, ConstraintSystemStatus
-        from kenforma.solver.dof import entity_dof
+        from kenforma.solver.solver import entity_dof
 
         solver = ConstraintSolver()
         result = solver.solve(sketch)
