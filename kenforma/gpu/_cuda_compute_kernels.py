@@ -345,15 +345,84 @@ def gpu_narrowband_sdf_boolean(
     return out, tel
 
 
+def benchmark_gpu_vs_cpu_kernels(
+    n_instances: int = 100_000,
+    n_verts: int = 1_000_000,
+    sdf_res: int = 64,
+    *,
+    backend: str = "auto",
+    seed: int = 4050,
+) -> dict[str, object]:
+    """Benchmark all 4 compute kernels at scale with real timings, throughput, and parity."""
+    info = detect_compute_backend(backend)
+    rng = np.random.default_rng(int(seed))
+    n_inst, n_v, s_res = int(n_instances), int(n_verts), int(sdf_res)
+
+    def _row(name: str, n_items: int, act_ms: float, cpu_ms: float, max_err: float, extra: dict) -> dict[str, object]:
+        return {
+            "kernel": name, "n_items": n_items, "active_backend": info.name,
+            "active_ms": round(act_ms, 4), "cpu_ms": round(cpu_ms, 4),
+            "speedup_x": round(cpu_ms / max(act_ms, 1e-6), 3),
+            "throughput_melems_s": round((float(n_items) / 1e6) / max(act_ms / 1000.0, 1e-9), 3),
+            "max_abs_err": float(max_err), "extra": extra,
+        }
+
+    lo = rng.uniform(-50.0, 40.0, size=(n_inst * 2, 3)).astype(np.float32)
+    hi = lo + rng.uniform(0.5, 5.0, size=(n_inst * 2, 3)).astype(np.float32)
+    li = np.arange(0, n_inst * 2, 2, dtype=np.int64)
+    pmin_a, pmax_a, t_refit_a = gpu_batched_aabb_refit(lo, hi, li, li + 1, backend=info.name)
+    if info.is_gpu:
+        pmin_c, pmax_c, t_refit_c = gpu_batched_aabb_refit(lo, hi, li, li + 1, backend="numpy")
+        err_refit, cpu_ms_refit = float(max(np.max(np.abs(pmin_a - pmin_c)), np.max(np.abs(pmax_a - pmax_c)))), t_refit_c.elapsed_ms
+    else:
+        err_refit, cpu_ms_refit = 0.0, t_refit_a.elapsed_ms
+
+    centers = rng.uniform(-20.0, 20.0, size=(n_inst, 3)).astype(np.float32)
+    radii = rng.uniform(0.2, 1.5, size=(n_inst,)).astype(np.float32)
+    vp = np.diag(np.array([0.04, 0.04, 0.04, 1.0], dtype=np.float32))
+    hiz = np.full((64, 64), 0.55, dtype=np.float32)
+    cull_a = gpu_hiz_mdi_cull(centers, radii, vp, hiz_depth=hiz, backend=info.name)
+    if info.is_gpu:
+        cull_c = gpu_hiz_mdi_cull(centers, radii, vp, hiz_depth=hiz, backend="numpy")
+        err_cull, cpu_ms_cull = float(np.count_nonzero(cull_a.visible_mask != cull_c.visible_mask)), cull_c.telemetry.elapsed_ms
+    else:
+        err_cull, cpu_ms_cull = 0.0, cull_a.telemetry.elapsed_ms
+
+    pos = rng.uniform(-50.0, 50.0, size=(n_v, 3)).astype(np.float32)
+    nrm = rng.normal(size=(n_v, 3)).astype(np.float32)
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
+    q_a = gpu_quantize_mesh_16bit(pos, nrm, backend=info.name)
+    if info.is_gpu:
+        q_c = gpu_quantize_mesh_16bit(pos, nrm, backend="numpy")
+        err_q, cpu_ms_q = float(np.max(np.abs(q_a.quantized_positions.astype(np.int32) - q_c.quantized_positions.astype(np.int32)))), q_c.telemetry.elapsed_ms
+    else:
+        err_q, cpu_ms_q = 0.0, q_a.telemetry.elapsed_ms
+
+    sdf_a = rng.uniform(-5.0, 5.0, size=(s_res, s_res, s_res)).astype(np.float32)
+    sdf_b = rng.uniform(-5.0, 5.0, size=(s_res, s_res, s_res)).astype(np.float32)
+    out_a, t_sdf_a = gpu_narrowband_sdf_boolean(sdf_a, sdf_b, op="union", band_width=3.0, smooth_k=0.5, backend=info.name)
+    if info.is_gpu:
+        out_c, t_sdf_c = gpu_narrowband_sdf_boolean(sdf_a, sdf_b, op="union", band_width=3.0, smooth_k=0.5, backend="numpy")
+        err_sdf, cpu_ms_sdf = float(np.max(np.abs(out_a - out_c))), t_sdf_c.elapsed_ms
+    else:
+        err_sdf, cpu_ms_sdf = 0.0, t_sdf_a.elapsed_ms
+
+    return {
+        "backend": info.name, "device": info.device, "is_gpu": info.is_gpu,
+        "available_backends": list(info.available_backends),
+        "scale": {"n_instances": n_inst, "n_verts": n_v, "sdf_res": s_res, "sdf_voxels": s_res ** 3},
+        "kernels": [
+            _row("batched_aabb_refit", n_inst, t_refit_a.elapsed_ms, cpu_ms_refit, err_refit, {}),
+            _row("hiz_mdi_cull", n_inst, cull_a.telemetry.elapsed_ms, cpu_ms_cull, err_cull, {"visible": cull_a.hiz_survivors}),
+            _row("quantize_mesh_16bit", n_v, q_a.telemetry.elapsed_ms, cpu_ms_q, err_q, {"compression_ratio": round(q_a.compression_ratio, 3)}),
+            _row("narrowband_sdf_union", s_res ** 3, t_sdf_a.elapsed_ms, cpu_ms_sdf, err_sdf, {"sdf_res": s_res}),
+        ],
+    }
+
+
 __all__ = [
-    "ComputeBackendInfo",
-    "CullKernelResult",
-    "KernelTelemetry",
-    "QuantizedMeshBuffers",
-    "detect_compute_backend",
-    "gpu_batched_aabb_refit",
-    "gpu_dequantize_mesh_16bit",
-    "gpu_hiz_mdi_cull",
-    "gpu_narrowband_sdf_boolean",
+    "ComputeBackendInfo", "CullKernelResult", "KernelTelemetry", "QuantizedMeshBuffers",
+    "benchmark_gpu_vs_cpu_kernels", "detect_compute_backend", "gpu_batched_aabb_refit",
+    "gpu_dequantize_mesh_16bit", "gpu_hiz_mdi_cull", "gpu_narrowband_sdf_boolean",
     "gpu_quantize_mesh_16bit",
 ]

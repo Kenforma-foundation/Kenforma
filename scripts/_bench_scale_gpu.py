@@ -235,85 +235,49 @@ def bench_multiphysics_cli_and_part_api(repo_root: Path) -> list[dict[str, Any]]
 
 
 def bench_gpu_compute_kernels(
-    n_pairs: int = 10_000,
-    n_spheres: int = 10_000,
-    n_verts: int = 100_000,
+    n_pairs: int = 100_000,
+    n_spheres: int = 100_000,
+    n_verts: int = 1_000_000,
     sdf_grid: int = 64,
 ) -> list[dict[str, Any]]:
-    """Benchmark v0.4.0 GPU/CUDA compute kernels with automatic backend telemetry."""
-    from kenforma.gpu._cuda_compute_kernels import (
-        detect_compute_backend,
-        gpu_batched_aabb_refit,
-        gpu_hiz_mdi_cull,
-        gpu_narrowband_sdf_boolean,
-        gpu_quantize_mesh_16bit,
+    """Benchmark v0.5.0 GPU/CUDA compute kernels at 100k-1M scale with throughput & parity."""
+    from kenforma.gpu._cuda_compute_kernels import benchmark_gpu_vs_cpu_kernels
+
+    n_inst = max(int(n_pairs), int(n_spheres))
+    res = benchmark_gpu_vs_cpu_kernels(
+        n_instances=n_inst,
+        n_verts=int(n_verts),
+        sdf_res=int(sdf_grid),
     )
-
-    info = detect_compute_backend("auto")
-    tag = f"backend={info.name} ({info.device}, gpu={info.is_gpu})"
-    rng = np.random.default_rng(4040)
-
-    n_nodes = n_pairs * 2
-    lo = rng.uniform(-50.0, 40.0, size=(n_nodes, 3)).astype(np.float32)
-    hi = lo + rng.uniform(0.5, 5.0, size=(n_nodes, 3)).astype(np.float32)
-    left_idx = np.arange(0, n_nodes, 2, dtype=np.int64)
-    right_idx = left_idx + 1
-    _pmin, _pmax, tel_refit = gpu_batched_aabb_refit(lo, hi, left_idx, right_idx)
-
-    centers = rng.uniform(-20.0, 20.0, size=(n_spheres, 3)).astype(np.float32)
-    radii = rng.uniform(0.2, 1.5, size=(n_spheres,)).astype(np.float32)
-    vp = np.eye(4, dtype=np.float32)
-    vp[0, 0] = 0.04
-    vp[1, 1] = 0.04
-    vp[2, 2] = 0.04
-    hiz = np.full((64, 64), 0.55, dtype=np.float32)
-    cull = gpu_hiz_mdi_cull(centers, radii, vp, hiz_depth=hiz)
-
-    pos = rng.uniform(-50.0, 50.0, size=(n_verts, 3)).astype(np.float32)
-    nrm = rng.normal(size=(n_verts, 3)).astype(np.float32)
-    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
-    qbuf = gpu_quantize_mesh_16bit(pos, nrm)
-
-    sdf_a = rng.uniform(-5.0, 5.0, size=(sdf_grid, sdf_grid, sdf_grid)).astype(np.float32)
-    sdf_b = rng.uniform(-5.0, 5.0, size=(sdf_grid, sdf_grid, sdf_grid)).astype(np.float32)
-    _sdf_out, tel_sdf = gpu_narrowband_sdf_boolean(
-        sdf_a, sdf_b, op="union", band_width=3.0, smooth_k=0.5,
-    )
-
-    return [
-        {
-            "category": "GPU Compute Kernels",
-            "name": f"gpu_batched_aabb_refit ({n_pairs:,} pairs)",
-            "cold_ms": tel_refit.elapsed_ms,
-            "warm_ms": None,
-            "speedup_x": None,
-            "detail": tag,
-        },
-        {
-            "category": "GPU Compute Kernels",
-            "name": f"gpu_hiz_mdi_cull ({n_spheres:,} spheres)",
-            "cold_ms": cull.telemetry.elapsed_ms,
-            "warm_ms": None,
-            "speedup_x": None,
-            "detail": f"{cull.hiz_survivors}/{n_spheres} vis, {tag}",
-        },
-        {
-            "category": "GPU Compute Kernels",
-            "name": f"gpu_quantize_mesh_16bit ({n_verts:,} verts)",
-            "cold_ms": qbuf.telemetry.elapsed_ms,
-            "warm_ms": None,
-            "speedup_x": None,
-            "detail": f"{qbuf.compression_ratio:.2f}x ratio, {tag}",
-        },
-        {
-            "category": "GPU Compute Kernels",
-            "name": f"gpu_narrowband_sdf_boolean ({sdf_grid}^3 = {sdf_grid**3:,} vox)",
-            "cold_ms": tel_sdf.elapsed_ms,
-            "warm_ms": None,
-            "speedup_x": None,
-            "detail": f"smooth union, {tag}",
-        },
-    ]
+    tag = f"backend={res['backend']} ({res['device']}, gpu={res['is_gpu']})"
+    labels = {
+        "batched_aabb_refit": f"gpu_batched_aabb_refit ({n_inst:,} pairs)",
+        "hiz_mdi_cull": f"gpu_hiz_mdi_cull ({n_inst:,} spheres)",
+        "quantize_mesh_16bit": f"gpu_quantize_mesh_16bit ({int(n_verts):,} verts)",
+        "narrowband_sdf_union": f"gpu_narrowband_sdf_boolean ({int(sdf_grid)}^3 = {int(sdf_grid)**3:,} vox)",
+    }
+    rows: list[dict[str, Any]] = []
+    for k in res["kernels"]:
+        extra = k["extra"]
+        parts = [f"{k['throughput_melems_s']:.2f} M-elems/s"]
+        if "visible" in extra:
+            parts.append(f"{extra['visible']}/{n_inst} vis")
+        if "compression_ratio" in extra:
+            parts.append(f"{extra['compression_ratio']:.2f}x ratio")
+        if res["is_gpu"]:
+            parts.append(f"max_err={k['max_abs_err']:.2e}")
+        parts.append(tag)
+        rows.append(
+            {
+                "category": "GPU Compute Kernels",
+                "name": labels[k["kernel"]],
+                "cold_ms": float(k["cpu_ms"]) if res["is_gpu"] else float(k["active_ms"]),
+                "warm_ms": float(k["active_ms"]) if res["is_gpu"] else None,
+                "speedup_x": float(k["speedup_x"]) if res["is_gpu"] else None,
+                "detail": ", ".join(parts),
+            }
+        )
+    return rows
 
 
 def _make_stepped_plate_part(*, top_boss_depth_mm: float = 10.0) -> Any:
