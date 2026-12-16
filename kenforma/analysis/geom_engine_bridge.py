@@ -276,11 +276,14 @@ def run_geometry_coupled_analysis(
 
     flange_res: BoltedFlangeGasketResult | None = None
     if len(features.bolt_holes) >= 4 and features.bolt_circle_diameter_mm > 20.0:
-        flange_od = min(dx, dy)
         bcd = features.bolt_circle_diameter_mm
-        gasket_od = min(bcd - 1.6 * features.bolt_holes[0].diameter_mm, 0.85 * bcd)
-        gasket_id = 0.72 * gasket_od
         bolt_d = max(features.bolt_holes[0].diameter_mm - 1.5, 6.0)
+        flange_od = max(min(dx, dy), bcd + 2.0 * bolt_d)
+        gasket_od = max(
+            0.4 * bcd,
+            min(bcd - 1.6 * features.bolt_holes[0].diameter_mm, 0.85 * bcd),
+        )
+        gasket_id = 0.72 * gasket_od
         root_area = 0.7854 * (0.82 * bolt_d) ** 2
         flange_res = analyze_bolted_flange_gasket(
             BoltedFlangeGasketSpec(

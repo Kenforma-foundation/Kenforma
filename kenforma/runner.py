@@ -2082,34 +2082,15 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
             'passed': True,
         }
     elif mode == 'release-gate':
-        from kenforma.analysis.geom_engine_bridge import LiveBRepFeatures
-        from kenforma.plm.coupled_release_gate import (
-            ReleaseGatePolicy,
-            evaluate_release_gate_from_features,
-        )
-        mass_kg = vol_mm3 * 1e-9 * 2700.0
-        feats = LiveBRepFeatures(
-            part_name=part_name,
-            material='aluminum_6061',
-            is_valid=True,
-            volume_mm3=vol_mm3,
-            surface_area_mm2=area_mm2,
-            mass_kg=mass_kg,
-            bbox_size_mm=(lx, ly, lz),
-            center_of_mass_mm=(lx * 0.5, ly * 0.5, lz * 0.5),
-            planar_face_count=max(6, n_features * 2),
-            cylindrical_face_count=0,
-            bolt_holes=(),
-            bolt_circle_diameter_mm=0.0,
-            min_wall_thickness_mm=min(lx, ly, lz),
-        )
-        gate = evaluate_release_gate_from_features(feats, policy=ReleaseGatePolicy())
+        use_occ_flag = bool(getattr(args, 'use_occ', False))
+        gate = part.release_gate(use_occ=use_occ_flag)
         payload = {
             'mode': 'release-gate',
             'part_name': part_name,
             'stage': gate.stage,
             'passed': gate.verdict == 'PASS',
             'checks': int(gate.total_checks),
+            'use_occ': use_occ_flag,
         }
     elif mode in MULTIPHYSICS_MODES:
         res = part.analyze(mode, use_occ=bool(getattr(args, 'use_occ', False)))
