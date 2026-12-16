@@ -8,8 +8,8 @@ import re
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-HOUSING_KENFORMA = REPO_ROOT / 'examples' / 'dogfood_cast_cnc_housing.kenforma'
-HOUSING_KENDRAW = REPO_ROOT / 'drawings' / 'dogfood_cast_cnc_housing.kendraw'
+HOUSING_KENFORMA = REPO_ROOT / 'tests' / 'fixtures' / 'dogfood_cast_cnc_housing.kenforma'
+HOUSING_KENDRAW = REPO_ROOT / 'tests' / 'fixtures' / 'dogfood_cast_cnc_housing.kendraw'
 
 
 def test_dogfood_housing_check_and_run_plain():

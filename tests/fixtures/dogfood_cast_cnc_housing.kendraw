@@ -36,7 +36,7 @@ d = Drawing(
 
 part = d.load_part(
     __file__,
-    '../examples/dogfood_cast_cnc_housing.kenforma',
+    'dogfood_cast_cnc_housing.kenforma',
 )
 
 # ── Multi-view layout (Sheet B: 431.8 x 279.4 mm, scale 1:2) ─
