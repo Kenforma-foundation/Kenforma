@@ -243,7 +243,8 @@ def test_dogfood_3b_occ_coldplate_cli_and_part_analyze(tmp_path: Path) -> None:
 
     emc = _run_cli_analyze(cp_path, "emc", use_occ=True)
     assert emc["material_name"] == "Al-6061"
-    assert emc["aperture_count"] == 1
+    # 1 top vent slot (30mm) + 6 cooling-channel openings on +-X walls (6mm)
+    assert emc["aperture_count"] == 7
     assert math.isclose(emc["max_slot_length_mm"], 30.0, abs_tol=1e-2)
     assert math.isclose(emc["first_slot_resonance_ghz"], 5.0, abs_tol=0.05)
 
