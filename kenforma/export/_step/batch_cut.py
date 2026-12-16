@@ -146,7 +146,7 @@ def execute_batch_cut(
     current_solid: Any,
     batch_nodes: Sequence[Any],
     *,
-    chunk_size: int = 32,
+    chunk_size: int = 64,
 ) -> tuple[Any, bool]:
     """Execute a batch of consecutive ``cut_extrude`` nodes in chunked multi-tool OCC cuts.
 
@@ -176,10 +176,10 @@ def execute_batch_cut(
             tools.append((node, tool_solid))
 
         solid = current_solid
+        vol_initial = _shape_volume_mm3(solid)
         step = max(2, int(chunk_size))
         for start in range(0, len(tools), step):
             chunk = tools[start : start + step]
-            vol_before = _shape_volume_mm3(solid)
 
             args = TopTools_ListOfShape()
             args.Append(solid)
@@ -201,12 +201,13 @@ def execute_batch_cut(
             res = op.Shape()
             if res is None or res.IsNull():
                 return current_solid, False
-            if not BRepCheck_Analyzer(res).IsValid():
-                return current_solid, False
-            vol_after = _shape_volume_mm3(res)
-            if vol_after <= 0.0 or vol_after >= vol_before - 1e-6:
-                return current_solid, False
             solid = res
+
+        if not BRepCheck_Analyzer(solid).IsValid():
+            return current_solid, False
+        vol_final = _shape_volume_mm3(solid)
+        if vol_final <= 0.0 or vol_final >= vol_initial - 1e-6:
+            return current_solid, False
 
         for node, t_shape in tools:
             evaluator._cache_seed_shape(node.name, t_shape, additive=False, node=node)

@@ -526,6 +526,7 @@ class FeatureEvaluator(
         self._boolean_healing_events: list[dict] = []
         self._last_boolean_healing_count = 0
         self._last_batched_cut_count = 0
+        self._last_batched_feature_count = 0
         self._last_persistent_cache_hit = False
         self._last_tess_result = None
         if tess_cache is True:
@@ -660,6 +661,7 @@ class FeatureEvaluator(
         self._last_prefix_resume_index = -1
         self._last_partial_rebuild_telemetry = None
         self._last_batched_cut_count = 0
+        self._last_batched_feature_count = 0
         self._boolean_healing_events = []
         self._last_boolean_healing_count = 0
         self._last_persistent_cache_hit = False
@@ -903,15 +905,15 @@ class FeatureEvaluator(
             and cancel_cb is None
         )
         if batch_cuts_ok:
-            from kenforma.export._step.batch_cut import (
-                execute_batch_cut,
-                plan_cut_extrude_batches,
+            from kenforma.export._step._eval_cold_fastpath import (
+                execute_batch_feature_group,
+                plan_cold_feature_batches,
             )
             active_eval_nodes = [
                 n for n in active_feature_nodes(self._part)
                 if n.kind not in _SKIP_EVAL_KINDS
             ]
-            node_groups = plan_cut_extrude_batches(
+            node_groups = plan_cold_feature_batches(
                 active_eval_nodes,
                 self._sketches_by_name,
                 stop_after=stop_after,
@@ -933,12 +935,14 @@ class FeatureEvaluator(
                     for n in group
                 )
             ):
-                batched_solid, used_batch = execute_batch_cut(
+                batched_solid, used_batch = execute_batch_feature_group(
                     self, current_solid, group,
                 )
                 if used_batch:
                     current_solid = batched_solid
-                    self._last_batched_cut_count += len(group)
+                    self._last_batched_feature_count += len(group)
+                    if getattr(group[0], 'kind', None) == 'cut_extrude':
+                        self._last_batched_cut_count += len(group)
                     _prefix_features_rebuilt += len(group)
                     for n in group:
                         self._note_applied_feature(n)
@@ -991,6 +995,9 @@ class FeatureEvaluator(
                     # of Boss.lateral must still match the cylinder, not
                     # the cone Taper has not built yet.
                     self._part._building_feature = node.name
+                    self._part._pinned_tree_token = None
+                    from kenforma.drawing.binding.expected import _feature_tree_token
+                    self._part._pinned_tree_token = _feature_tree_token(self._part)
                     current_solid = self._apply_feature(node, current_solid)
                     store_frozen = getattr(self._part, '_store_frozen_solid', None)
                     if (
@@ -1039,6 +1046,7 @@ class FeatureEvaluator(
                         f"Feature '{node.name}' (kind={node.kind}): {e}"
                     )
                 finally:
+                    self._part._pinned_tree_token = None
                     self._part._building_feature = None
                 if (
                     subdag_active
