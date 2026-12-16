@@ -3803,19 +3803,20 @@ _draft_nodes_token = _feature_tree_token
 
 
 def _active_nodes_of_kind(part, kind: str, cache_attr: str):
-    """Active nodes of ``kind`` on ``part``, fast-pathed when absent & memoised."""
-    raw_features = getattr(part, '_features', None) or ()
-    if not any(getattr(f, 'kind', None) == kind for f in raw_features):
-        return ()
+    """Active nodes of ``kind`` on ``part``, memoised for the current tree."""
     token = _feature_tree_token(part)
     cached = getattr(part, cache_attr, None)
     if cached is not None and cached[0] == token:
         return cached[1]
-    from kenforma.part.active import active_feature_nodes
-    found = tuple(
-        node for node in active_feature_nodes(part)
-        if getattr(node, 'kind', None) == kind
-    )
+    raw_features = getattr(part, '_features', None) or ()
+    if not any(getattr(f, 'kind', None) == kind for f in raw_features):
+        found = ()
+    else:
+        from kenforma.part.active import active_feature_nodes
+        found = tuple(
+            node for node in active_feature_nodes(part)
+            if getattr(node, 'kind', None) == kind
+        )
     try:
         setattr(part, cache_attr, (token, found))
     except AttributeError:
