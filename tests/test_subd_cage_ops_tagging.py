@@ -49,7 +49,7 @@ def _build_cyber_nose_cage() -> SubDCage:
         .extrude_faces([0], offset_vec_mm=(10.0, 0.0, 0.0), crease=1.0, tag='grille_mesh')
         .inset_faces([6], distance_mm=6.0, tag='headlight_lens')
         .extrude_faces([6], offset_vec_mm=(0.0, -6.0, 0.0), crease=1.0, tag='headlight_lens')
-        .inset_faces([2], distance_mm=4.0, tag='smoked_glass')
+        .inset_faces([2], distance_mm=4.0, inner_tag='smoked_glass')
         .tag_faces([2], material_tag='smoked_glass')
     )
     return cage

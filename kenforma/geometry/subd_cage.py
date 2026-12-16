@@ -95,6 +95,7 @@ class SubDCage:
                     self._face_tags[int(fi)] = str(tag)
 
         self._last_inset_faces: list[int] = []
+        self._last_inset_ring_faces: list[int] = []
         self._last_extruded_faces: list[int] = []
 
     @classmethod
@@ -156,6 +157,10 @@ class SubDCage:
         return tuple(self._last_inset_faces)
 
     @property
+    def last_inset_ring_faces(self) -> tuple[int, ...]:
+        return tuple(self._last_inset_ring_faces)
+
+    @property
     def last_extruded_faces(self) -> tuple[int, ...]:
         return tuple(self._last_extruded_faces)
 
@@ -214,18 +219,27 @@ class SubDCage:
         face_ids: int | Sequence[int],
         distance_mm: Any,
         tag: str | None = None,
+        *,
+        ring_tag: str | None = None,
+        inner_tag: str | None = None,
     ) -> SubDCage:
         """Inset each target face inward by ``distance_mm``, preserving face IDs.
 
         Each target face ``fi`` becomes the inner inset polygon (so chaining
-        ``cage.inset_faces([fi], ...).extrude_faces([fi], ...)`` works directly),
-        while surrounding bevel/frame quads are appended and inherit the outer tag.
+        ``cage.inset_faces([fi], ..., tag='grille_bezel').extrude_faces([fi], ..., tag='grille_mesh')``
+        tags the outer bevel/ring quads with ``'grille_bezel'`` while leaving
+        the inner face ready for ``extrude_faces``). Pass explicit ``ring_tag``
+        and/or ``inner_tag`` to tag both independently.
         """
         dist_m = _val_to_meters(distance_mm, 1e-3)
         if dist_m <= 0.0:
             raise ValueError(f'inset distance_mm must be > 0, got {distance_mm!r}')
         ids = self._validate_face_ids(face_ids)
         self._last_inset_faces = list(ids)
+        self._last_inset_ring_faces = []
+
+        eff_ring_tag = str(ring_tag) if ring_tag is not None else (str(tag) if tag is not None else None)
+        eff_inner_tag = str(inner_tag) if inner_tag is not None else None
 
         for fi in ids:
             face = self._faces[fi]
@@ -246,11 +260,12 @@ class SubDCage:
                 inner_ids.append(len(self._verts))
                 self._verts.append(new_pt)
 
-            # Inner face replaces fi in-place; surrounding quads are appended
+            # Inner face replaces fi in-place; surrounding bevel/ring quads are appended
             self._faces[fi] = tuple(inner_ids)
-            if tag is not None:
-                self._face_tags[fi] = str(tag)
+            if eff_inner_tag is not None:
+                self._face_tags[fi] = eff_inner_tag
 
+            quad_tag = eff_ring_tag if eff_ring_tag is not None else old_tag
             for i in range(k):
                 v0 = face[i]
                 v1 = face[(i + 1) % k]
@@ -258,8 +273,9 @@ class SubDCage:
                 u1 = inner_ids[(i + 1) % k]
                 quad_idx = len(self._faces)
                 self._faces.append((v0, v1, u1, u0))
-                if old_tag is not None:
-                    self._face_tags[quad_idx] = old_tag
+                self._last_inset_ring_faces.append(quad_idx)
+                if quad_tag is not None:
+                    self._face_tags[quad_idx] = quad_tag
 
         return self
 
