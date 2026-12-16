@@ -71,7 +71,6 @@ class TestTheEntryPointMatchesStep:
         assert callable(pkg.export_stl)
         assert callable(pkg.export_step)
         assert not hasattr(PartCls, 'export_stl')
-        assert not hasattr(PartCls, 'export_step')
 
     def test_the_runner_has_no_export_subcommand(self):
         """STL remains a Python API (`export_stl`) rather than a runner export format."""

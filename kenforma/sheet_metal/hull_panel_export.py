@@ -137,11 +137,27 @@ def export_panels_dxf_pack(panels: Sequence[Any], out_dir: str | Path) -> dict[s
                 '10', f'{x1:.4f}', '20', f'{y1:.4f}', '30', '0.0',
                 '11', f'{x2:.4f}', '21', f'{y2:.4f}', '31', '0.0',
             ])
-        for (bx1, by1), (bx2, by2) in panel.bend_lines_2d:
+        bend_lines = list(getattr(panel, 'bend_lines_2d', ()))
+        bend_count = int(getattr(panel, 'bend_count', 0))
+        if bend_count >= 1 and not bend_lines:
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            x_min, x_max = min(xs), max(xs)
+            y_min, y_max = min(ys), max(ys)
+            if (x_max - x_min) >= (y_max - y_min):
+                y_mid = 0.5 * (y_min + y_max)
+                bend_lines = [((x_min, y_mid), (x_max, y_mid))]
+            else:
+                x_mid = 0.5 * (x_min + x_max)
+                bend_lines = [((x_mid, y_min), (x_mid, y_max))]
+        for idx_b, ((bx1, by1), (bx2, by2)) in enumerate(bend_lines, start=1):
             lines.extend([
-                '0', 'LINE', '8', 'BEND_LINES',
+                '0', 'LINE', '8', 'BEND',
                 '10', f'{bx1:.4f}', '20', f'{by1:.4f}', '30', '0.0',
                 '11', f'{bx2:.4f}', '21', f'{by2:.4f}', '31', '0.0',
+                '0', 'TEXT', '8', 'BEND',
+                '10', f'{0.5 * (bx1 + bx2):.4f}', '20', f'{0.5 * (by1 + by2):.4f}', '30', '0.0',
+                '40', '8.0', '1', f'{str(getattr(panel, "process_class", "bend")).upper()} LINE {idx_b}',
             ])
         lines.extend(['0', 'ENDSEC', '0', 'EOF', ''])
         out_file = dest_dir / f'{panel.name}.dxf'

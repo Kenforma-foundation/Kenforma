@@ -715,8 +715,10 @@ class TestEmit:
         mates = _fixed_mates(rebuilt.assembly)
         assert len(mates) == 1
         assert mates[0].name == 'box_b'
+        # Issue #89: mate_fixed preserves box_b's current pose by default
         assert np.allclose(
-            rebuilt.assembly.get_instance('box_b').transform, np.eye(4))
+            rebuilt.assembly.get_instance('box_b').transform,
+            assembly.get_instance('box_b').transform)
 
         a_dest, a_source = _write_stack(tmp_path / 'host_a', host='a')
         a_edit = plan_fix_component(a_source, 'box_b')
@@ -1330,7 +1332,10 @@ def test_success_e2e(window, qapp, tmp_path, monkeypatch, cache):
     mates = _fixed_mates(rebuilt)
     assert len(mates) == 1
     assert mates[0].name == 'box_b'
-    assert np.allclose(rebuilt.get_instance('box_b').transform, np.eye(4))
+    # Issue #89: mate_fixed preserves box_b's posed translation [0, 0, 0.04] m
+    box_b_tf = rebuilt.get_instance('box_b').transform
+    assert np.allclose(box_b_tf[:3, :3], np.eye(3))
+    assert np.allclose(box_b_tf[:3, 3], [0.0, 0.0, 0.04])
     solve = getattr(window._mate_result, 'assembly_solve_result', None)
     if solve is None:
         solve = getattr(rebuilt, '_last_solve', None)

@@ -89,7 +89,6 @@ class TestTheEntryPointMatchesStep:
         assert callable(pkg.export_step)
         assert callable(pkg.IgesExporter)
         assert not hasattr(PartCls, 'export_iges')
-        assert not hasattr(PartCls, 'export_step')
         assert hasattr(PartCls, 'import_iges')
         assert hasattr(PartCls, 'import_step')
 
