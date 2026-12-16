@@ -1,0 +1,125 @@
+# Classification: UNCONTROLLED
+"""Dogfood 2: Parametric Cast + CNC-Machined Gearbox/Manifold Housing.
+
+Exercises cast draft, intersecting constant + variable fillets, thin-wall
+shell with thickened manifold floor, counterbored M6 bolt pattern,
+SAE J1926-1 hydraulic port, static axial O-ring groove, and finned
+mounting boss.
+"""
+from kenforma.color import ColorRegistry
+from kenforma.part import Material, Part
+from kenforma.units import UnitSystem, degree, mm
+
+part = Part(
+    name='cast_cnc_housing',
+    units=UnitSystem('mm', 'degree'),
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+)
+
+# Top-level parametric dimensions (mutated in upstream edit tests)
+housing_width = 120.0 * mm
+housing_depth = 90.0 * mm
+housing_height = 50.0 * mm
+wall_thickness = 5.0 * mm
+floor_thickness = 18.0 * mm
+draft_angle = 2.0 * degree
+zero = 0.0 * mm
+
+
+half_w = housing_width * 0.5
+half_d = housing_depth * 0.5
+
+
+@part.sketch(part.XY_plane)
+def base_profile(sk):
+    sk.polyline(
+        [
+            (-half_w, -half_d),
+            (half_w, -half_d),
+            (half_w, half_d),
+            (-half_w, half_d),
+        ],
+        name='housing_outline',
+    )
+    return sk
+
+
+# 1. Base cast body + external draft + intersecting fillets + thin-wall shell
+part.extrude(base_profile, depth=housing_height, name='CastBody')
+part.draft(
+    ['CastBody.side_0', 'CastBody.side_1', 'CastBody.side_2', 'CastBody.side_3'],
+    draft_angle,
+    direction='+Z',
+    neutral='CastBody.bottom',
+    name='CastDraft',
+)
+part.shell(
+    wall_thickness,
+    openings='CastBody.top',
+    face_thickness={'CastBody.bottom': floor_thickness},
+    name='CavityShell',
+)
+part.fillet(
+    ['CastBody.bottom.edge_2'],
+    radius=3.0 * mm,
+    name='BaseRound',
+)
+part.fillet_variable(
+    'CastBody.bottom.edge_0',
+    radii=[(0.0, 2.0 * mm), (0.5, 3.5 * mm), (1.0, 2.0 * mm)],
+    propagate_tangent=True,
+    name='BaseBlend',
+)
+
+# 2. CNC-machined manifold floor features (entering from Z=0 toward +Z)
+bottom_entry = part.offset_plane(part.XY_plane, offset=zero, flip=True)
+
+part.hole(
+    plane=bottom_entry,
+    center=(-half_w + 16.0 * mm, -half_d + 16.0 * mm),
+    kind='counterbore',
+    size='M6',
+    depth=14.0 * mm,
+    name='MountBolt',
+)
+part.pattern_linear(
+    'MountBolt',
+    direction='+X',
+    spacing=housing_width - 32.0 * mm,
+    count=2,
+    direction_2='+Y',
+    spacing_2=housing_depth - 32.0 * mm,
+    count_2=2,
+    name='BoltPattern',
+)
+
+part.sae_port(
+    plane=bottom_entry,
+    center=(zero, zero),
+    spec='SAE-04',
+    name='InletPort',
+)
+part.oring_groove(
+    plane=bottom_entry,
+    center=(zero, zero),
+    spec='AS568-016',
+    bore_dia=22.0 * mm,
+    name='FaceSeal',
+)
+
+# 3. Finned mounting boss on the machined bottom face
+part.mounting_boss(
+    'CastBody.bottom',
+    at=(housing_width * 0.28, zero),
+    od=16.0 * mm,
+    id=6.0 * mm,
+    height=10.0 * mm,
+    fins=4,
+    name='SensorBoss',
+)
+
+# 4. Datums for shop drawing
+part.named_face('CastBody.bottom').as_datum('A')
+part.named_face('CastBody.side_0').as_datum('B')
+part.named_face('CastBody.side_3').as_datum('C')

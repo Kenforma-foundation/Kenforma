@@ -1,0 +1,86 @@
+# ═══════════════════════════════════════════════════════════
+# DRAWING:        dogfood_cast_cnc_housing.kendraw
+# Description:    Shop-ready multi-view drawing of the cast +
+#                 CNC-machined gearbox/manifold housing.
+# ═══════════════════════════════════════════════════════════
+
+from datetime import date
+
+from kenforma.drawing import (
+    BilateralTol,
+    Drawing,
+    DrawingMetadata,
+    LinearDimension,
+    OrthographicView,
+    Sheet,
+)
+from kenforma.drawing.annotation import (
+    SurfaceFinish,
+    SurfaceKind,
+)
+
+d = Drawing(
+    sheet=Sheet.B(scale='1:2'),
+    metadata=DrawingMetadata(
+        title='Cast + CNC-Machined Gearbox / Manifold Housing',
+        drawing_number='KF-DF2-001',
+        author='Kenforma Dogfooding',
+        date=date(2026, 12, 16),
+        notes=(
+            'Aluminum 6061-T6. Cast external draft 2 deg, 5 mm wall, '
+            '18 mm machined manifold floor. 4x M6 SHCS CBORE, SAE-04 port, '
+            'AS568-016 axial O-ring groove.'
+        ),
+    ),
+)
+
+part = d.load_part(
+    __file__,
+    'dogfood_cast_cnc_housing.kenforma',
+)
+
+# ── Multi-view layout (Sheet B: 431.8 x 279.4 mm, scale 1:2) ─
+front = d.view(OrthographicView(
+    part=part,
+    projection='front',
+    pos=(115, 110),
+))
+
+top = d.view(OrthographicView(
+    part=part,
+    projection='top',
+    pos=(115, 205),
+))
+
+right = d.view(OrthographicView(
+    part=part,
+    projection='right',
+    pos=(240, 110),
+))
+
+iso = d.view(OrthographicView(
+    part=part,
+    projection='iso',
+    pos=(335, 200),
+))
+
+# ── Dimensions & surface texture ─────────────────────────────
+d.annotate(LinearDimension(
+    from_=top.endpoint(part.named_face('CastBody.side_3'), at='centroid'),
+    to_=top.endpoint(part.named_face('CastBody.side_1'), at='centroid'),
+    pos=(115, 252),
+    tolerance=BilateralTol(0.25),
+))
+
+d.annotate(LinearDimension(
+    from_=top.endpoint(part.named_face('CastBody.side_0'), at='centroid'),
+    to_=top.endpoint(part.named_face('CastBody.side_2'), at='centroid'),
+    pos=(38, 205),
+    tolerance=BilateralTol(0.25),
+))
+
+d.annotate(SurfaceFinish(
+    kind=SurfaceKind.REMOVE,
+    roughness='1.6',
+    applies_to=front.face(part.named_face('CastBody.bottom')),
+))

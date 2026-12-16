@@ -618,10 +618,12 @@ class NamedFace:
         if compound is None:
             try:
                 compound, _ = FeatureEvaluator(part, posed=False).evaluate()
-            except Exception:
+            except Exception as exc:
                 self._registry._cached_compound = _OCC_COMPOUND_FAILED
+                self._registry._cached_compound_error = str(exc)
                 return ()
             self._registry._cached_compound = compound
+            self._registry._cached_compound_error = None
         if compound is _OCC_COMPOUND_FAILED:
             return ()
 
