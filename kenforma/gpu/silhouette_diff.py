@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple, Unio
 import numpy as np
 
 from kenforma.gpu._silhouette_interior_edges import (
+    box_mesh_mm as _box_mesh_mm,
     compose_overlay_rgb as _compose_overlay_rgb,
     compute_chamfer_metrics as _chamfer_metrics,
     compute_composite_score,
@@ -25,8 +26,10 @@ from kenforma.gpu._silhouette_interior_edges import (
     compute_quadrant_errors as _quadrant_errors,
     extract_reference_interior_edges,
     extract_rendered_interior_edges,
+    extrude_polygon_mesh_mm as _extrude_polygon_mesh_mm,
     load_reference_image_and_mask,
     paint_interior_edges_on_overlay,
+    subd_result_to_triangles_mm as _subd_result_to_triangles_mm,
 )
 
 
@@ -105,6 +108,18 @@ class SilhouetteDiffReport:
     def __contains__(self, key: str) -> bool:
         return key in self.to_dict()
 
+    def keys(self):
+        return self.to_dict().keys()
+
+    def items(self):
+        return self.to_dict().items()
+
+    def values(self):
+        return self.to_dict().values()
+
+    def __iter__(self):
+        return iter(self.to_dict())
+
 
 def _resolve_camera(view: Union[str, CameraSpec]) -> CameraSpec:
     if isinstance(view, CameraSpec):
@@ -113,20 +128,6 @@ def _resolve_camera(view: Union[str, CameraSpec]) -> CameraSpec:
     if key not in PRESET_CAMERAS:
         raise ValueError(f"Unknown view {view!r}; expected one of {sorted(PRESET_CAMERAS)}")
     return PRESET_CAMERAS[key]
-
-
-def _box_mesh_mm(bmin: np.ndarray, bmax: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    x0, y0, z0 = float(bmin[0]), float(bmin[1]), float(bmin[2])
-    x1, y1, z1 = float(bmax[0]), float(bmax[1]), float(bmax[2])
-    verts = np.array(
-        [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
-         [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], dtype=np.float32,
-    )
-    faces = np.array(
-        [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
-         [2, 3, 7], [2, 7, 6], [1, 2, 6], [1, 6, 5], [3, 0, 4], [3, 4, 7]], dtype=np.int32,
-    )
-    return verts, faces
 
 
 def _qty_mm(val: Any) -> float:
@@ -138,21 +139,6 @@ def _qty_mm(val: Any) -> float:
     return float(val)
 
 
-def _extrude_polygon_mesh_mm(pts_2d: np.ndarray, z0: float, z1: float) -> Tuple[np.ndarray, np.ndarray]:
-    n = int(pts_2d.shape[0])
-    if n < 3:
-        return np.zeros((0, 3), dtype=np.float32), np.zeros((0, 3), dtype=np.int32)
-    verts = np.vstack([
-        np.column_stack([pts_2d, np.full(n, z0, dtype=np.float32)]),
-        np.column_stack([pts_2d, np.full(n, z1, dtype=np.float32)]),
-    ]).astype(np.float32)
-    faces = [[0, i + 1, i] for i in range(1, n - 1)] + [[n, n + i, n + i + 1] for i in range(1, n - 1)]
-    for i in range(n):
-        j = (i + 1) % n
-        faces.extend(([i, j, n + j], [i, n + j, n + i]))
-    return verts, np.asarray(faces, dtype=np.int32)
-
-
 def _try_occ_tessellate_mm(part: Any) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     try:
         from OCC.Core.BRep import BRep_Tool  # type: ignore
@@ -162,7 +148,8 @@ def _try_occ_tessellate_mm(part: Any) -> Optional[Tuple[np.ndarray, np.ndarray]]
         from OCC.Core.TopLoc import TopLoc_Location  # type: ignore
         from OCC.Core.TopoDS import topods  # type: ignore
         from kenforma.export._step.evaluator import FeatureEvaluator
-        shape = FeatureEvaluator(part).evaluate()
+        eval_res = FeatureEvaluator(part).evaluate()
+        shape = eval_res[0] if isinstance(eval_res, tuple) else eval_res
         if shape is None:
             return None
         BRepMesh_IncrementalMesh(shape, 0.5, False, 0.5, True).Perform()
@@ -215,9 +202,19 @@ def _extract_part_triangles_mm(part: Any, *, use_occ: bool = True) -> Tuple[np.n
 
     verts_list, faces_list, offset, z_cursor = [], [], 0, 0.0
     for feat in getattr(part, "features", ()) or ():
-        if getattr(feat, "kind", "") != "extrude":
-            continue
+        kind = getattr(feat, "kind", "")
         params = getattr(feat, "params", {}) or {}
+        if kind == "subd_hull":
+            sr = params.get("subd_result")
+            tri = _subd_result_to_triangles_mm(sr) if sr is not None else None
+            if tri is not None:
+                v, f = tri
+                verts_list.append(v)
+                faces_list.append(f + offset)
+                offset += int(v.shape[0])
+            continue
+        if kind != "extrude":
+            continue
         depth_mm = float(params["depth_si"]) * 1000.0 if "depth_si" in params else _qty_mm(params.get("depth", 10.0))
         pts = _sketch_polygon_pts_mm(part, params.get("sketch"))
         if len(pts) >= 3:
