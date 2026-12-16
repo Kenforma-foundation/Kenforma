@@ -166,17 +166,27 @@ def export_occ_brep_multimaterial_glb(
     scene_name: str | None = None,
     path: str | Path | None = None,
     linear_deflection_mm: float = 0.5,
+    match_subd_tags: bool = True,
 ) -> GltfAssemblyExportResult | None:
-    """Tessellate a live post-boolean OCC B-Rep solid into a multi-material GLB."""
+    """Tessellate a live OCC B-Rep solid/compound into a (multi-material) GLB."""
     from OCC.Core.BRep import BRep_Tool
     from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh
-    from OCC.Core.TopAbs import TopAbs_REVERSED
+    from OCC.Core.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+    from OCC.Core.TopExp import TopExp_Explorer
     from OCC.Core.TopLoc import TopLoc_Location
-
-    from kenforma.export._step._eval_subd_hull import match_occ_faces_to_subd_tags
+    from OCC.Core.TopoDS import topods
 
     BRepMesh_IncrementalMesh(shape, float(linear_deflection_mm), False, 0.5, True)
-    face_matches = match_occ_faces_to_subd_tags(shape, part)
+    if match_subd_tags:
+        from kenforma.export._step._eval_subd_hull import match_occ_faces_to_subd_tags
+
+        face_matches = match_occ_faces_to_subd_tags(shape, part)
+    else:
+        face_matches = []
+        exp = TopExp_Explorer(shape, TopAbs_FACE)
+        while exp.More():
+            face_matches.append((topods.Face(exp.Current()), None, None))
+            exp.Next()
 
     grouped_verts: dict[str, list[tuple[float, float, float]]] = {}
     grouped_indices: dict[str, list[int]] = {}
@@ -249,17 +259,20 @@ def export_part_glb(
     path: str | Path | None = None,
     *,
     scene_name: str | None = None,
+    linear_deflection_mm: float = 0.25,
+    use_occ: bool = True,
 ) -> GltfAssemblyExportResult:
-    """Export ``part`` to GLB 2.0, using post-boolean OCC B-Rep or Sub-D meshes."""
+    """Export ``part`` to GLB 2.0, tessellating live OCC B-Rep or Sub-D meshes."""
     part_name = str(getattr(part, 'name', 'Part'))
     mat_name = str(getattr(getattr(part, 'material', None), 'name', 'Al-6061-T6'))
+    features = list(getattr(part, '_features', ()) or getattr(part, 'features', ()) or ())
 
     # Prefer live Sub-D hull mesh (or post-boolean OCC B-Rep when downstream ops exist)
-    for feat in reversed(list(getattr(part, '_features', ()) or ())):
+    for feat in reversed(features):
         if getattr(feat, 'kind', None) == 'subd_hull':
             subd_res = (getattr(feat, 'params', None) or {}).get('subd_result')
             if subd_res is not None and getattr(subd_res, 'faces', None):
-                if _has_post_subd_solid_ops(part):
+                if use_occ and _has_post_subd_solid_ops(part):
                     try:
                         from kenforma.export._step.evaluator import FeatureEvaluator
 
@@ -272,6 +285,8 @@ def export_part_glb(
                                 default_material=mat_name,
                                 scene_name=scene_name or part_name,
                                 path=path,
+                                linear_deflection_mm=linear_deflection_mm,
+                                match_subd_tags=True,
                             )
                             if brep_res is not None:
                                 return brep_res
@@ -284,6 +299,29 @@ def export_part_glb(
                     scene_name=scene_name or part_name,
                     path=path,
                 )
+
+    # General solid parts (extrude, cut_extrude, revolve, fillet, etc.): tessellate live OCC B-Rep
+    if use_occ and features:
+        try:
+            from kenforma.export._step.evaluator import FeatureEvaluator
+
+            comp, shapes = FeatureEvaluator(part).evaluate()
+            target_shape = comp if comp is not None else (shapes[0] if shapes else None)
+            if target_shape is not None:
+                brep_res = export_occ_brep_multimaterial_glb(
+                    target_shape,
+                    part,
+                    part_name=part_name,
+                    default_material=mat_name,
+                    scene_name=scene_name or part_name,
+                    path=path,
+                    linear_deflection_mm=linear_deflection_mm,
+                    match_subd_tags=False,
+                )
+                if brep_res is not None:
+                    return brep_res
+        except Exception:
+            pass
 
     from kenforma.part._part_convenience_api import _box_mesh_mm, _part_envelope_mm
 
