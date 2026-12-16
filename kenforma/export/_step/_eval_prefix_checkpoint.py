@@ -114,6 +114,29 @@ class PrefixCheckpointStore:
             self._entries.clear()
 
 
+_SEED_OR_BODY_CONSUMER_KINDS = frozenset({
+    'union', 'difference', 'intersection', 'smooth_union',
+    'mirror', 'mirror_part',
+    'pattern_linear', 'pattern_circular', 'pattern_curve',
+    'pattern_sketch', 'pattern_fill', 'pattern_table',
+    'move_body', 'delete_body', 'split', 'split_part', 'intersect', 'derived',
+    'import_step', 'import_iges', 'insert_part',
+    'mounting_boss', 'snap_hook', 'snap_hook_groove', 'lip_groove', 'vent',
+    'stud', 'indent',
+})
+
+
+def _has_downstream_seed_consumer(part: Any, resume_idx: int, stop_index: int | None) -> bool:
+    """Return True if any feature after ``resume_idx`` needs earlier seed/body caches."""
+    feats = getattr(part, '_features', None) or ()
+    hi = len(feats) - 1 if stop_index is None else min(int(stop_index), len(feats) - 1)
+    for idx in range(resume_idx + 1, hi + 1):
+        kind = getattr(feats[idx], 'kind', None)
+        if kind in _SEED_OR_BODY_CONSUMER_KINDS:
+            return True
+    return False
+
+
 class EvalPrefixCheckpointMixin:
     """FeatureEvaluator mixin for per-feature prefix checkpoint resumption."""
 
@@ -130,11 +153,21 @@ class EvalPrefixCheckpointMixin:
         store = getattr(self, '_prefix_checkpoints', None)
         if store is None or prefix_hashes is None:
             return -1, None
-        hit = store.find_longest_prefix(prefix_hashes, through_at_most=stop_index)
+        max_probe = stop_index
+        if not getattr(self, '_prefix_checkpoints_explicit', True):
+            # Default-on prefix cache is strictly for partial rebuilds (never
+            # whole-part hits, which belong to load_evaluated / persistent_cache).
+            strict_cap = len(prefix_hashes) - 2
+            if strict_cap < 0:
+                return -1, None
+            max_probe = strict_cap if max_probe is None else min(int(max_probe), strict_cap)
+        hit = store.find_longest_prefix(prefix_hashes, through_at_most=max_probe)
         if hit is None:
             return -1, None
         hit_idx, entry = hit
         if stop_index is not None and hit_idx > stop_index:
+            return -1, None
+        if _has_downstream_seed_consumer(self._part, hit_idx, stop_index):
             return -1, None
         self._last_prefix_resume_index = hit_idx
         self._warnings.extend(entry.warnings)

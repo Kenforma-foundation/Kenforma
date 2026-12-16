@@ -16,7 +16,6 @@ from kenforma.export._step._eval_cache_tess import EvalCacheTessMixin
 from kenforma.export._step._eval_prefix_checkpoint import (
     EvalPrefixCheckpointMixin,
     PartialRebuildTelemetry,
-    PrefixCheckpointStore,
 )
 from kenforma.export._step._eval_draft import EvalDraftMixin
 from kenforma.export._step._eval_patterns import EvalPatternsMixin
@@ -550,12 +549,13 @@ class FeatureEvaluator(
             self._subdag_cache = subdag_cache
         else:
             self._subdag_cache = None
-        if prefix_checkpoints is True:
-            self._prefix_checkpoints = PrefixCheckpointStore()
-        elif prefix_checkpoints not in (None, False):
-            self._prefix_checkpoints = prefix_checkpoints
-        else:
-            self._prefix_checkpoints = None
+        from kenforma.export._step._eval_cold_fastpath import (
+            resolve_prefix_checkpoint_store,
+        )
+        (
+            self._prefix_checkpoints,
+            self._prefix_checkpoints_explicit,
+        ) = resolve_prefix_checkpoint_store(prefix_checkpoints)
         self._last_prefix_resume_index = -1
         self._last_partial_rebuild_telemetry = None
         self._last_subdag_resume_index = -1
@@ -720,7 +720,7 @@ class FeatureEvaluator(
             if (
                 stop_after is None
                 and self._subdag_cache is None
-                and self._prefix_checkpoints is None
+                and not self._prefix_checkpoints_explicit
             ):
                 cached = load_evaluated(self)
                 if cached is not None:
@@ -895,7 +895,6 @@ class FeatureEvaluator(
             self._batch_cuts
             and not self._track_history
             and self._subdag_cache is None
-            and not (use_cache and checkpoints_enabled())
             and freeze_through is None
             and cancel_cb is None
         )
@@ -936,11 +935,29 @@ class FeatureEvaluator(
                 if used_batch:
                     current_solid = batched_solid
                     self._last_batched_cut_count += len(group)
+                    _prefix_features_rebuilt += len(group)
                     for n in group:
                         self._note_applied_feature(n)
                         if stop_after is not None and n.name == stop_after:
                             stop_hit = True
                             break
+                    last_node = group[-1]
+                    last_idx = occurrence_of(self._part, last_node)
+                    if prefix_ckpt_active and self._record_prefix_checkpoint(
+                        last_idx, last_node, current_solid, prefix_hashes, prefix_failed,
+                    ):
+                        _prefix_ckpts_stored += 1
+                    if (
+                        use_cache
+                        and last_idx is not None
+                        and prefix_hashes is not None
+                        and not prefix_failed
+                        and checkpoints_enabled()
+                    ):
+                        store_checkpoint(
+                            self, current_solid, through=last_idx,
+                            prefix_hashes=prefix_hashes,
+                        )
                     if stop_hit:
                         break
                     continue
@@ -1088,7 +1105,7 @@ class FeatureEvaluator(
             and use_cache
             and not prefix_failed
             and self._subdag_cache is None
-            and self._prefix_checkpoints is None
+            and not self._prefix_checkpoints_explicit
         ):
             store_evaluated(self, compound, shapes)
         if (
