@@ -324,8 +324,45 @@ def _actual_kind_is_compatible(e_kind, a_kind) -> bool:
     return a_kind in accepted
 
 
+def _build_candidate_index(candidates: list) -> dict | None:
+    """Pre-index ``candidates`` by kind + NumPy plane AABB table for O(1) lookup."""
+    if len(candidates) <= 8:
+        return None
+    import numpy as np
+
+    by_kind: dict = {}
+    plane_accepted = _COMPATIBLE_KINDS.get('plane') or frozenset(('plane',))
+    plane_with_bb: list = []
+    plane_no_bb: list = []
+    plane_bbs: list = []
+    for item in candidates:
+        attrs = item[1]
+        k = attrs.get('kind')
+        bucket = by_kind.get(k)
+        if bucket is None:
+            by_kind[k] = [item]
+        else:
+            bucket.append(item)
+        if k in plane_accepted:
+            bb = attrs.get('bbox')
+            if bb is not None and len(bb) == 6:
+                plane_with_bb.append(item)
+                plane_bbs.append(bb)
+            else:
+                plane_no_bb.append(item)
+    bb_arr = np.asarray(plane_bbs, dtype=np.float64) if plane_bbs else None
+    return {
+        'base_len': len(candidates),
+        'by_kind': by_kind,
+        'plane_with_bb': plane_with_bb,
+        'plane_no_bb': plane_no_bb,
+        'plane_bb_arr': bb_arr,
+    }
+
+
 def _finite_scores(expected: dict, candidates: list, *,
-                   span_term: bool | None, limit: float) -> list:
+                   span_term: bool | None, limit: float,
+                   _index: dict | None = None) -> list:
     """``(score, faces, attrs)`` for candidates that can still bind.
 
     Kind-indexes and a cheap bbox / radius lower bound run
@@ -339,24 +376,104 @@ def _finite_scores(expected: dict, candidates: list, *,
     accepted = _COMPATIBLE_KINDS.get(e_kind) if prune else None
     e_point = expected.get('point') if e_kind == 'plane' else None
     e_radius = expected.get('radius') if e_kind == 'cylinder' else None
-    if prune and accepted is not None and len(candidates) > 8:
+
+    if prune and _index is not None:
+        base_len = _index['base_len']
+        extras = candidates[base_len:] if len(candidates) > base_len else ()
+        if e_point is not None:
+            import numpy as np
+
+            out = []
+            px, py, pz = e_point[0], e_point[1], e_point[2]
+            pad = BBOX_PAD_MM
+            lim_pad = limit + pad
+            lim_sq = limit * limit
+            bb_arr = _index['plane_bb_arr']
+            if bb_arr is not None:
+                mask = (
+                    (px >= bb_arr[:, 0] - lim_pad) & (px <= bb_arr[:, 3] + lim_pad)
+                    & (py >= bb_arr[:, 1] - lim_pad) & (py <= bb_arr[:, 4] + lim_pad)
+                    & (pz >= bb_arr[:, 2] - lim_pad) & (pz <= bb_arr[:, 5] + lim_pad)
+                )
+                plane_with_bb = _index['plane_with_bb']
+                for idx in np.flatnonzero(mask):
+                    faces, attrs = plane_with_bb[idx]
+                    bb = attrs['bbox']
+                    lo_x, hi_x = bb[0] - pad, bb[3] + pad
+                    dx = (lo_x - px) if px < lo_x else ((px - hi_x) if px > hi_x else 0.0)
+                    lo_y, hi_y = bb[1] - pad, bb[4] + pad
+                    dy = (lo_y - py) if py < lo_y else ((py - hi_y) if py > hi_y else 0.0)
+                    lo_z, hi_z = bb[2] - pad, bb[5] + pad
+                    dz = (lo_z - pz) if pz < lo_z else ((pz - hi_z) if pz > hi_z else 0.0)
+                    if dx * dx + dy * dy + dz * dz > lim_sq:
+                        continue
+                    s = score_match(expected, attrs, span_term=span_term)
+                    if s != float('inf'):
+                        out.append((s, faces, attrs))
+            for faces, attrs in _index['plane_no_bb']:
+                s = score_match(expected, attrs, span_term=span_term)
+                if s != float('inf'):
+                    out.append((s, faces, attrs))
+            for faces, attrs in extras:
+                if accepted is not None and attrs.get('kind') not in accepted:
+                    continue
+                if _distance_outside_bbox(e_point, attrs.get('bbox')) > limit:
+                    continue
+                s = score_match(expected, attrs, span_term=span_term)
+                if s != float('inf'):
+                    out.append((s, faces, attrs))
+            return out
+        if accepted is not None:
+            by_kind = _index['by_kind']
+            pool = []
+            for k in accepted:
+                bucket = by_kind.get(k)
+                if bucket:
+                    pool.extend(bucket)
+            for item in extras:
+                if item[1].get('kind') in accepted:
+                    pool.append(item)
+            candidates = pool
+    elif prune and accepted is not None and len(candidates) > 8:
         pool = []
         for item in candidates:
             if item[1].get('kind') in accepted:
                 pool.append(item)
         candidates = pool
     out = []
-    for faces, attrs in candidates:
-        if prune:
-            if e_point is not None:
-                if _distance_outside_bbox(e_point, attrs.get('bbox')) > limit:
+    if prune and e_point is not None:
+        px, py, pz = e_point[0], e_point[1], e_point[2]
+        pad = BBOX_PAD_MM
+        lim_pad = limit + pad
+        lim_sq = limit * limit
+        for faces, attrs in candidates:
+            bb = attrs.get('bbox')
+            if bb is not None and len(bb) == 6:
+                if (
+                    px < bb[0] - lim_pad or px > bb[3] + lim_pad
+                    or py < bb[1] - lim_pad or py > bb[4] + lim_pad
+                    or pz < bb[2] - lim_pad or pz > bb[5] + lim_pad
+                ):
                     continue
-            elif e_radius is not None:
-                ar = attrs.get('radius')
-                if ar is not None:
-                    dr = abs(float(e_radius) - float(ar))
-                    if dr > RADIUS_TOLERANCE_MM and dr * 10.0 > limit:
-                        continue
+                lo_x, hi_x = bb[0] - pad, bb[3] + pad
+                dx = (lo_x - px) if px < lo_x else ((px - hi_x) if px > hi_x else 0.0)
+                lo_y, hi_y = bb[1] - pad, bb[4] + pad
+                dy = (lo_y - py) if py < lo_y else ((py - hi_y) if py > hi_y else 0.0)
+                lo_z, hi_z = bb[2] - pad, bb[5] + pad
+                dz = (lo_z - pz) if pz < lo_z else ((pz - hi_z) if pz > hi_z else 0.0)
+                if dx * dx + dy * dy + dz * dz > lim_sq:
+                    continue
+            s = score_match(expected, attrs, span_term=span_term)
+            if s != float('inf'):
+                out.append((s, faces, attrs))
+        return out
+    for faces, attrs in candidates:
+        if prune and e_radius is not None:
+            ar = attrs.get('radius')
+            if ar is not None:
+                dr = abs(float(e_radius) - float(ar))
+                if dr > RADIUS_TOLERANCE_MM and dr * 10.0 > limit:
+                    continue
         s = score_match(expected, attrs, span_term=span_term)
         if s != float('inf'):
             out.append((s, faces, attrs))
@@ -2870,6 +2987,7 @@ def _assign_matches_multi_impl(
     # First pass: each NamedFace's own best confident candidate.
     claims: dict = {}
 
+    cand_index = _build_candidate_index(candidates)
     for named_face, expected in named_faces_with_expected:
         # Layer 1 (RFC-2 exact BRepTools_History lineage): bind in O(1)
         # with score 0.0, skipping geometric attribute scoring. Retired
@@ -2909,8 +3027,16 @@ def _assign_matches_multi_impl(
         # Kernel #3264: the cost is O(names × faces) score
         # calls, not a per-candidate Cut.
         limit = abs_threshold + gap_threshold
+        use_idx = (
+            cand_index
+            if cand_index is not None and (
+                these is candidates
+                or (len(these) >= len(candidates) and these[0] is candidates[0])
+            )
+            else None
+        )
         base = _finite_scores(
-            expected, these, span_term=False, limit=limit)
+            expected, these, span_term=False, limit=limit, _index=use_idx)
         if not base:
             continue
         base.sort(key=lambda t: t[0])

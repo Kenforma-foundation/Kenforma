@@ -1273,8 +1273,14 @@ def store_evaluated(evaluator, compound, shapes) -> bool:
         return False
     if not shapes or _shape_invalid(compound):
         return False
-    if any(_shape_invalid(shape) for shape in shapes):
-        return False
+    compound_children = _immediate_children(compound)
+    for shape in shapes:
+        already_checked = any(
+            getattr(child, 'IsSame', None) and child.IsSame(shape)
+            for child in compound_children
+        )
+        if not already_checked and _shape_invalid(shape):
+            return False
     imported = _imported_slots(evaluator)
     present = [shape for shape in imported if shape is not None]
     if any(_shape_invalid(shape) for shape in present):
