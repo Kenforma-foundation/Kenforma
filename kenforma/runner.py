@@ -2095,20 +2095,47 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
             'passed_chars': int(ev.passed_characteristics),
         }
     elif mode == 'rfq':
-        from kenforma.plm.coupled_rfq_package_brep import build_rfq_package_from_metrics
-        rfq = build_rfq_package_from_metrics(
-            part_name.upper(),
-            volume_mm3=vol_mm3,
-            surface_area_mm2=area_mm2,
-            bbox_dims_mm=(lx, ly, lz),
+        from kenforma.plm.coupled_rfq_package_brep import (
+            build_rfq_package_from_metrics,
+            generate_brep_supplier_rfq,
         )
+        use_occ_flag = bool(getattr(args, 'use_occ', False))
+        rfq = None
+        if use_occ_flag:
+            from kenforma.export._step.evaluator import FeatureEvaluator
+            eval_res = FeatureEvaluator(part).evaluate()
+            shape = eval_res[0] if isinstance(eval_res, tuple) else eval_res
+            if shape is not None:
+                rfq = generate_brep_supplier_rfq(shape, part_name.upper())
+        if rfq is None:
+            rfq = build_rfq_package_from_metrics(
+                part_name.upper(),
+                volume_mm3=vol_mm3,
+                surface_area_mm2=area_mm2,
+                bbox_dims_mm=(lx, ly, lz),
+            )
         payload = {
             'mode': 'rfq',
             'part_name': part_name,
+            'material_name': rfq.material_name,
             'recommended_process': rfq.recommended_process,
+            'finished_mass_kg': round(float(rfq.finished_mass_kg), 4),
+            'billet_mass_kg': round(float(rfq.billet_mass_kg), 4),
             'buy_to_fly_ratio': round(float(rfq.buy_to_fly_ratio), 3),
             'lead_time_days': int(rfq.lead_time_days),
+            'cost_breaks': [
+                {
+                    'quantity': int(b.quantity),
+                    'unit_material_usd': float(b.unit_material_usd),
+                    'unit_machining_usd': float(b.unit_machining_usd),
+                    'unit_setup_amortized_usd': float(b.unit_setup_amortized_usd),
+                    'unit_total_usd': float(b.unit_total_usd),
+                    'extended_total_usd': float(b.extended_total_usd),
+                }
+                for b in rfq.cost_breaks
+            ],
             'package_sha256': rfq.package_sha256,
+            'use_occ': use_occ_flag,
             'passed': True,
         }
     elif mode == 'release-gate':
@@ -2140,6 +2167,17 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         print(f"Analyze [{mode}] {part_name}: passed={payload['passed']}")
+        if mode == 'rfq':
+            print(
+                f"  mass: finished={payload['finished_mass_kg']} kg, "
+                f"billet={payload['billet_mass_kg']} kg, "
+                f"buy_to_fly={payload['buy_to_fly_ratio']}x"
+            )
+            breaks_str = ', '.join(
+                f"qty={b['quantity']}: ${b['unit_total_usd']:.2f}"
+                for b in payload['cost_breaks']
+            )
+            print(f"  cost_breaks: {breaks_str}")
     return 0
 
 
