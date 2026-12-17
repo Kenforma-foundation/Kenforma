@@ -615,22 +615,65 @@ def entry_paths(key: str, part=None) -> tuple[Path, Path]:
     return folder / f'{key}.kbc', folder / f'{key}.json'
 
 
+_STATS_FILENAME = 'stats.json'
+_STAT_KEYS = ('hits', 'misses', 'stores', 'checkpoint_hits', 'checkpoint_stores')
+
+
+def _read_persisted_stats(root: Path) -> dict[str, int]:
+    """Read cumulative cross-process stats from ``<root>/stats.json``."""
+    out = {k: 0 for k in _STAT_KEYS}
+    stats_path = root / _STATS_FILENAME
+    try:
+        raw = json.loads(stats_path.read_text(encoding='utf-8'))
+        if isinstance(raw, dict):
+            for k in _STAT_KEYS:
+                val = raw.get(k, 0)
+                if isinstance(val, int) and val >= 0:
+                    out[k] = val
+    except Exception:
+        pass
+    return out
+
+
+def _bump_persisted_stat(key: str, root: Optional[Path] = None) -> None:
+    """Atomically increment one counter in ``<root>/stats.json`` (best-effort)."""
+    if not cache_enabled():
+        return
+    try:
+        target_root = root or cache_root()
+        if not cache_root_is_safe(target_root):
+            return
+        target_root.mkdir(parents=True, exist_ok=True)
+        data = _read_persisted_stats(target_root)
+        data[key] = data.get(key, 0) + 1
+        tmp = target_root / (
+            f'{_STATS_FILENAME}{_TMP_MARK}{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}'
+        )
+        tmp.write_text(json.dumps(data, sort_keys=True), encoding='utf-8')
+        os.replace(tmp, target_root / _STATS_FILENAME)
+    except Exception:
+        pass
+
+
 def _record_hit() -> None:
     global _hits
     with _lock:
         _hits += 1
+        _bump_persisted_stat('hits')
 
 
 def _record_miss() -> None:
     global _misses
     with _lock:
         _misses += 1
+        _bump_persisted_stat('misses')
 
 
 def _record_store() -> None:
     global _stores
     with _lock:
         _stores += 1
+        _bump_persisted_stat('stores')
 
 
 def _record_checkpoint_hit(through: int) -> None:
@@ -638,12 +681,14 @@ def _record_checkpoint_hit(through: int) -> None:
     with _lock:
         _checkpoint_hits += 1
         _checkpoint_resume_through = through
+        _bump_persisted_stat('checkpoint_hits')
 
 
 def _record_checkpoint_store() -> None:
     global _checkpoint_stores
     with _lock:
         _checkpoint_stores += 1
+        _bump_persisted_stat('checkpoint_stores')
 
 
 def _indexed_faces(shape):
@@ -1094,19 +1139,20 @@ def _prune_if_over_cap(root: Path, *, keep: Path, added: int) -> None:
 
 
 def cache_stats(root: Optional[Path] = None) -> dict:
-    """On-disk totals plus this process's hit/miss/store counts."""
+    """On-disk totals plus persistent cross-process hit/miss/store counts."""
     root = root or cache_root()
     entries = _iter_entries(root)
+    persisted = _read_persisted_stats(root)
     return {
         'root': str(root),
         'entries': len(entries),
         'bytes': sum(item[2] for item in entries),
         'limit_bytes': cache_limit_bytes(),
-        'hits': hits(),
-        'misses': misses(),
-        'stores': stores(),
-        'checkpoint_hits': checkpoint_hits(),
-        'checkpoint_stores': checkpoint_stores(),
+        'hits': max(hits(), persisted['hits']),
+        'misses': max(misses(), persisted['misses']),
+        'stores': max(stores(), persisted['stores']),
+        'checkpoint_hits': max(checkpoint_hits(), persisted['checkpoint_hits']),
+        'checkpoint_stores': max(checkpoint_stores(), persisted['checkpoint_stores']),
         'enabled': cache_enabled(),
         'checkpoints': checkpoints_enabled(),
     }
@@ -1158,6 +1204,8 @@ def clear_cache(root: Optional[Path] = None) -> int:
         if kbc_ok and side_ok:
             removed += 1
     _rmdir_hex_shards(root)
+    _unlink_regular(root / _STATS_FILENAME)
+    reset_stats()
     return removed
 
 

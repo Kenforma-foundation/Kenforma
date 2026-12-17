@@ -421,9 +421,9 @@ def _tool_definitions() -> list[dict[str, Any]]:
         {
             'name': 'kenforma_export',
             'description': (
-                'Export a workspace .kenforma part to STEP, IGES, or STL '
-                'inside the workspace. Requires --allow-occ and strictly '
-                'enforces allow_itar=False.'
+                'Export a workspace .kenforma part to STEP, IGES, STL, GLB, '
+                'or 3MF inside the workspace. Requires --allow-occ and '
+                'strictly enforces allow_itar=False.'
             ),
             'inputSchema': {
                 'type': 'object',
@@ -432,7 +432,7 @@ def _tool_definitions() -> list[dict[str, Any]]:
                     'out_path': {'type': 'string'},
                     'format': {
                         'type': 'string',
-                        'enum': ['step', 'iges', 'stl'],
+                        'enum': ['step', 'iges', 'stl', 'glb', '3mf'],
                         'default': 'step',
                     },
                 },
@@ -1009,7 +1009,7 @@ class KenformaMCPServer:
         src_path = self.jail.resolve(args['path'])
         out_path = self.jail.resolve(args['out_path'])
         fmt = str(args.get('format') or 'step').lower()
-        if fmt not in ('step', 'iges', 'stl'):
+        if fmt not in ('step', 'iges', 'stl', 'glb', '3mf'):
             return {'ok': False, 'error': f'Unsupported export format: {fmt!r}'}
         if not src_path.is_file():
             return {'ok': False, 'error': f'File not found: {src_path.name}'}
@@ -1031,8 +1031,24 @@ class KenformaMCPServer:
                 exp = export_step(result.part, out_path, allow_itar=False)
             elif fmt == 'iges':
                 exp = export_iges(result.part, out_path, allow_itar=False)
-            else:
+            elif fmt == 'stl':
                 exp = export_stl(result.part, out_path, allow_itar=False)
+            else:
+                from kenforma.export.step import ITARViolationError
+                from kenforma.runner import Classification
+
+                cls = getattr(result.part, 'classification', None)
+                if cls is None:
+                    cls = getattr(result.part, '_classification', None)
+                if cls in (Classification.ITAR, Classification.CLASSIFIED):
+                    raise ITARViolationError(
+                        f"Part '{result.part.name}' is {cls.value}; "
+                        f"export refused (allow_itar=False)."
+                    )
+                if fmt == 'glb':
+                    exp = result.part.export_glb(out_path)
+                else:
+                    exp = result.part.export_3mf(out_path)
         except Exception as exc:
             return {
                 'ok': False,
@@ -1049,6 +1065,8 @@ class KenformaMCPServer:
             'errors': list(getattr(exp, 'errors', ()) or ()),
             'warnings': list(getattr(exp, 'warnings', ()) or ()),
         }
+        if out_path.is_file():
+            res['bytes'] = int(out_path.stat().st_size)
         if hasattr(exp, 'n_triangles'):
             res['n_triangles'] = int(exp.n_triangles)
         return res
