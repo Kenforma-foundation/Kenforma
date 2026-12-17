@@ -127,8 +127,6 @@ class TradeStudyReport:
         height_px: int = 420,
     ) -> str:
         """Render a deterministic XML-valid SVG Mass vs. Cost Pareto frontier chart."""
-        from kenforma.ai.closed_loop_trade_study import render_pareto_svg
-
         pts = [
             {
                 "id": o.option_id,
