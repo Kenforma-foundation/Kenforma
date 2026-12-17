@@ -119,6 +119,32 @@ class TradeStudyReport:
             ])
         return "\n".join(lines) + "\n"
 
+    def to_pareto_svg(
+        self,
+        *,
+        title: str | None = None,
+        width_px: int = 640,
+        height_px: int = 420,
+    ) -> str:
+        """Render a deterministic XML-valid SVG Mass vs. Cost Pareto frontier chart."""
+        pts = [
+            {
+                "id": o.option_id,
+                "mass_kg": o.mass_kg,
+                "cost_usd": o.unit_cost_usd,
+                "feasible": o.feasible,
+                "pareto_rank": o.pareto_rank,
+                "recommended": self.recommended is not None and o.option_id == self.recommended.option_id,
+            }
+            for o in self.options
+        ]
+        return render_pareto_svg(
+            pts,
+            title=title or f"Pareto Frontier: {self.study_name}",
+            width_px=width_px,
+            height_px=height_px,
+        )
+
 
 DEFAULT_MATERIALS: tuple[MaterialCandidate, ...] = (
     MaterialCandidate("Al-6061-T6", 2700.0, 276.0, 68_900.0, 6.5, 1.0, 11.5, 150.0),
@@ -272,3 +298,12 @@ def run_trade_study(
         pareto_front=pareto_front,
         recommended=recommended,
     )
+
+
+from kenforma.ai.closed_loop_trade_study import (  # noqa: E402, F401
+    ClosedLoopTradeStudyReport,
+    ParametricTradeConstraints,
+    ParametricTradeResult,
+    render_pareto_svg,
+    run_closed_loop_part_trade_study,
+)
