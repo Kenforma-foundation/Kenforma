@@ -44,6 +44,7 @@ handling.
 
 from __future__ import annotations
 
+import math
 import string
 from dataclasses import dataclass
 from typing import Optional, TYPE_CHECKING
@@ -109,6 +110,81 @@ def next_detail_letter(used) -> str:
 def detail_caption(letter: str) -> str:
     """View title: ``DETAIL A`` from letter ``A``."""
     return f'DETAIL {letter}'
+
+
+def _clip_segment_to_circle(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    cx: float,
+    cy: float,
+    r: float,
+) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """Analytically clip a 2D line segment to a circle ``(cx, cy, r)``."""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    fx, fy = p0[0] - cx, p0[1] - cy
+    a = dx * dx + dy * dy
+    r2 = r * r
+    if a <= 1e-18:
+        return (p0, p1) if (fx * fx + fy * fy) <= r2 else None
+    b = 2.0 * (fx * dx + fy * dy)
+    c = fx * fx + fy * fy - r2
+    disc = b * b - 4.0 * a * c
+    if disc < 0.0:
+        return None
+    sq = math.sqrt(max(disc, 0.0))
+    t0 = max(0.0, (-b - sq) / (2.0 * a))
+    t1 = min(1.0, (-b + sq) / (2.0 * a))
+    if t0 >= t1 - 1e-12:
+        return None
+    return ((p0[0] + t0 * dx, p0[1] + t0 * dy), (p0[0] + t1 * dx, p0[1] + t1 * dy))
+
+
+def _clip_polylines_to_circle(
+    polylines: list,
+    cx: float,
+    cy: float,
+    r: float,
+) -> list:
+    out: list = []
+    for pl in polylines or ():
+        if len(pl) < 2:
+            continue
+        cur: list[tuple[float, float]] = []
+        for i in range(len(pl) - 1):
+            seg = _clip_segment_to_circle(pl[i], pl[i + 1], cx, cy, r)
+            if seg is None:
+                if len(cur) >= 2:
+                    out.append(cur)
+                cur = []
+            else:
+                if not cur:
+                    cur = [seg[0], seg[1]]
+                elif math.hypot(cur[-1][0] - seg[0][0], cur[-1][1] - seg[0][1]) <= 1e-4:
+                    cur.append(seg[1])
+                else:
+                    if len(cur) >= 2:
+                        out.append(cur)
+                    cur = [seg[0], seg[1]]
+        if len(cur) >= 2:
+            out.append(cur)
+    return out
+
+
+def _clip_hlr_to_circle_2d(
+    full_data: HiddenLineData,
+    cx: float,
+    cy: float,
+    radius_mm: float,
+) -> HiddenLineData:
+    clipped = HiddenLineData(
+        visible_sharp=_clip_polylines_to_circle(full_data.visible_sharp, cx, cy, radius_mm),
+        visible_smooth=_clip_polylines_to_circle(full_data.visible_smooth, cx, cy, radius_mm),
+        visible_outline=_clip_polylines_to_circle(full_data.visible_outline, cx, cy, radius_mm),
+        hidden_sharp=_clip_polylines_to_circle(full_data.hidden_sharp, cx, cy, radius_mm),
+        hidden_smooth=_clip_polylines_to_circle(full_data.hidden_smooth, cx, cy, radius_mm),
+    )
+    clipped.recompute_bbox()
+    return clipped
 
 
 # ── DetailView ────────────────────────────────────────────────────────────────
@@ -214,21 +290,55 @@ class DetailView(OrthographicView):
                 f'{self.part.name!r}: {e}'
             ) from e
 
-        # Clip to the magnification cylinder. The cylinder's axis runs
-        # along the projection's look direction so the cross-section
-        # is what the parent view's circular detail-callout window
-        # frames.
-        clipped = clip_compound_to_cylinder(
-            compound,
-            axis_point=self.center_3d,
-            axis_dir=self.effective_look_dir,
-            radius_mm=self.radius_3d,
-        )
+        # Clip to the magnification cylinder. If 3D boolean clipping fails or
+        # produces empty visible HLR (e.g. tangent bores/fillets), fall back to
+        # projecting the unclipped part and analytically clipping its 2D HLR
+        # polylines to the detail circle so the detail view never renders blank.
+        projected = None
+        try:
+            clipped = clip_compound_to_cylinder(
+                compound,
+                axis_point=self.center_3d,
+                axis_dir=self.effective_look_dir,
+                radius_mm=self.radius_3d,
+            )
+            projected = _project_compound(
+                self.part, clipped, self.effective_look_dir,
+            )
+        except Exception:
+            projected = None
 
-        # Project the clipped compound — face binding etc. comes for free.
-        return self._store_projected(_project_compound(
-            self.part, clipped, self.effective_look_dir,
-        ))
+        has_visible = (
+            projected is not None
+            and projected.bbox is not None
+            and bool(
+                projected.visible_sharp
+                or projected.visible_smooth
+                or projected.visible_outline
+            )
+        )
+        if not has_visible:
+            full_hlr = _project_compound(
+                self.part, compound, self.effective_look_dir,
+            )
+            cx_2d, cy_2d = self._project_center_3d_2d()
+            fallback = _clip_hlr_to_circle_2d(
+                full_hlr, cx_2d, cy_2d, float(self.radius_3d),
+            )
+            if fallback.bbox is not None:
+                projected = fallback
+            elif projected is None:
+                projected = fallback
+
+        return self._store_projected(projected)
+
+    def _project_center_3d_2d(self) -> tuple[float, float]:
+        """Project ``center_3d`` into this view's 2D HLR plane."""
+        from OCC.Core.gp import gp_Pnt
+        from kenforma.drawing.view._hidden_line import _make_projector, _project_point
+        proj = _make_projector(self.effective_look_dir)
+        px, py, pz = self.center_3d
+        return _project_point(proj, gp_Pnt(float(px), float(py), float(pz)))
 
     # ── Detail label (DETAIL A) ──────────────────────────────────────────────
 

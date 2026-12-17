@@ -60,6 +60,7 @@ def _render_svg_table(
     row_height_mm: float = 6.5,
     header_height_mm: float = 7.5,
     bottom_up: bool = False,
+    y_up: bool = False,
 ) -> str:
     """Render a deterministic, XML-escaped SVG ``<g>`` table at ``(x_mm, y_mm)``."""
     ox, oy = _coerce_coord_mm(x_mm, 'x_mm'), _coerce_coord_mm(y_mm, 'y_mm')
@@ -67,8 +68,12 @@ def _render_svg_table(
     title_h = header_height_mm if title else 0.0
     total_h = title_h + header_height_mm + len(rows) * row_height_mm
 
+    xform = (
+        f'translate({ox:.3f},{oy + total_h:.3f}) scale(1,-1)'
+        if y_up else f'translate({ox:.3f},{oy:.3f})'
+    )
     parts: list[str] = [
-        f'<g class="kenforma-table {_xml_escape(css_class)}" transform="translate({ox:.3f},{oy:.3f})" '
+        f'<g class="kenforma-table {_xml_escape(css_class)}" transform="{xform}" '
         f'font-family="DejaVu Sans, Arial, sans-serif" font-size="3.0">',
         f'  <rect x="0.000" y="0.000" width="{total_w:.3f}" height="{total_h:.3f}" '
         f'fill="#ffffff" stroke="#111111" stroke-width="0.40"/>',
@@ -135,10 +140,7 @@ def _render_svg_table(
     cx = 0.0
     for _, width, _ in columns[:-1]:
         cx += width
-        parts.append(
-            f'  <line x1="{cx:.3f}" y1="{grid_y0:.3f}" x2="{cx:.3f}" y2="{grid_y1:.3f}" '
-            f'stroke="#111111" stroke-width="0.25"/>'
-        )
+        parts.append(f'  <line x1="{cx:.3f}" y1="{grid_y0:.3f}" x2="{cx:.3f}" y2="{grid_y1:.3f}" stroke="#111111" stroke-width="0.25"/>')
     parts.append('</g>')
     return '\n'.join(parts)
 
@@ -162,22 +164,15 @@ class BOMRow:
             raise ValueError(f'unit_mass_g must be finite and >= 0, got {self.unit_mass_g!r}')
 
     @classmethod
-    def from_quantity(
-        cls, item_no: int, part_name: str, material: str, quantity: int, unit_mass: Any, *, part_number: str = ''
-    ) -> BOMRow:
+    def from_quantity(cls, item_no: int, part_name: str, material: str, quantity: int, unit_mass: Any, *, part_number: str = '') -> BOMRow:
         return cls(item_no, str(part_name), str(material), quantity, _req_mass_g(unit_mass, 'unit_mass'), str(part_number))
 
     @property
-    def total_mass_g(self) -> float:
-        return self.unit_mass_g * self.quantity
-
+    def total_mass_g(self) -> float: return self.unit_mass_g * self.quantity
     @property
-    def unit_mass_kg(self) -> float:
-        return self.unit_mass_g / 1000.0
-
+    def unit_mass_kg(self) -> float: return self.unit_mass_g / 1000.0
     @property
-    def total_mass_kg(self) -> float:
-        return self.total_mass_g / 1000.0
+    def total_mass_kg(self) -> float: return self.total_mass_g / 1000.0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -193,7 +188,7 @@ class BOMTable:
     rows: tuple[BOMRow, ...]
     title: str = 'BILL OF MATERIALS'
     mass_unit: str = 'g'
-    pos: tuple[float, float] = (15.0, 15.0)
+    pos: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         if self.mass_unit not in ('g', 'kg'):
@@ -217,10 +212,18 @@ class BOMTable:
 
     def render(self, backend: Any, drawing: Any) -> None:
         """Render this BOM table onto ``backend`` (SVG or fallback primitives)."""
-        x_mm, y_mm = float(self.pos[0]), float(self.pos[1])
         emit = getattr(backend, 'emit_line', None)
-        if callable(emit):
-            emit(self.to_svg(x_mm, y_mm))
+        if not callable(emit):
+            return
+        y_up = getattr(backend, 'name', '') == 'svg'
+        if self.pos is not None:
+            x_mm, y_mm = float(self.pos[0]), float(self.pos[1])
+        else:
+            sheet = getattr(drawing, 'sheet', None)
+            total_h = (7.5 if self.title else 0.0) + 7.5 + len(self.rows) * 6.5
+            x_mm = max(15.0, float(sheet.width_mm) - 169.0) if sheet is not None else 15.0
+            y_mm = max(15.0, float(sheet.height_mm) - 15.0 - total_h) if sheet is not None else 15.0
+        emit(self.to_svg(x_mm, y_mm, y_up=y_up))
 
     @classmethod
     def from_assembly_items(cls, items: Iterable[Any], *, title: str = 'BILL OF MATERIALS', mass_unit: str = 'g') -> BOMTable:
@@ -268,7 +271,7 @@ class BOMTable:
             'rows': [r.to_dict() for r in self.rows],
         }
 
-    def to_svg(self, x_mm: Any = 0.0, y_mm: Any = 0.0) -> str:
+    def to_svg(self, x_mm: Any = 0.0, y_mm: Any = 0.0, *, y_up: bool = False) -> str:
         scale, fmt = (1e-3, '{:.3f}') if self.mass_unit == 'kg' else (1.0, '{:.1f}')
         cols = (
             ('ITEM', 12.0, 'middle'), ('PART NAME', 46.0, 'start'), ('MATERIAL', 34.0, 'start'),
@@ -280,7 +283,8 @@ class BOMTable:
             for r in self.rows
         ]
         return _render_svg_table(
-            css_class='kenforma-bom-table', title=self.title, columns=cols, rows=body, x_mm=x_mm, y_mm=y_mm
+            css_class='kenforma-bom-table', title=self.title, columns=cols,
+            rows=body, x_mm=x_mm, y_mm=y_mm, y_up=y_up,
         )
 
 
@@ -402,13 +406,11 @@ class HoleTable:
             if isinstance(h, HoleTableEntry):
                 parsed.append(h)
             elif isinstance(h, dict):
-                parsed.append(
-                    HoleTableEntry.create(
-                        tag=h['tag'], x=h['x'], y=h['y'], diameter=h['diameter'],
-                        depth=h.get('depth'), through=h.get('through', h.get('depth') is None),
-                        callout=h.get('callout', ''),
-                    )
-                )
+                parsed.append(HoleTableEntry.create(
+                    tag=h['tag'], x=h['x'], y=h['y'], diameter=h['diameter'],
+                    depth=h.get('depth'), through=h.get('through', h.get('depth') is None),
+                    callout=h.get('callout', ''),
+                ))
             else:
                 raise TypeError(f'Expected HoleTableEntry or dict, got {type(h).__name__}.')
         return cls(entries=tuple(parsed), datum_label=datum_label, title=title)
@@ -420,6 +422,4 @@ class HoleTable:
         cols = (('TAG', 14.0, 'middle'), ('X LOC (mm)', 26.0, 'end'), ('Y LOC (mm)', 26.0, 'end'), ('SIZE / CALLOUT', 54.0, 'start'))
         body = [(e.tag, f'{e.x_mm:.2f}', f'{e.y_mm:.2f}', e.callout) for e in self.entries]
         full_title = f'{self.title} ({self.datum_label})' if self.datum_label else self.title
-        return _render_svg_table(
-            css_class='kenforma-hole-table', title=full_title, columns=cols, rows=body, x_mm=x_mm, y_mm=y_mm
-        )
+        return _render_svg_table(css_class='kenforma-hole-table', title=full_title, columns=cols, rows=body, x_mm=x_mm, y_mm=y_mm)
