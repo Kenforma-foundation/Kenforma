@@ -231,7 +231,7 @@ def lookup_sketch(part, name):
             cached = getattr(part, '_cached_sketch_map', None)
             if cached is not None and cached[0] == token:
                 return cached[1].get(name)
-            smap: dict[Any, Any] = {}
+            smap: dict = {}
             for feat in features:
                 if getattr(feat, 'kind', None) in ('sketch', 'derived_sketch'):
                     fname = getattr(feat, 'name', None)
