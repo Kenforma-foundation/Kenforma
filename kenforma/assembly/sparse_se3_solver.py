@@ -16,6 +16,8 @@ import math
 from typing import List, Optional, Sequence, Tuple
 import numpy as np
 
+from kenforma.assembly._sparse_se3_saddle import collect_hinge_axes, saddle_rotation_axis, seed_angle_saddles
+
 try:
     from scipy import sparse as _sp
     from scipy.sparse.linalg import spsolve as _spsolve
@@ -108,7 +110,7 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / max(float(np.linalg.norm(v)), 1e-12)
 
 
-def _assemble_se3_system(poses: Sequence[SE3Pose], mates: Sequence[MateConstraintSE3]) -> Tuple[np.ndarray, List[int], List[int], List[float], int, int]:
+def _assemble_se3_system(poses: Sequence[SE3Pose], mates: Sequence[MateConstraintSE3], hinges: Optional[dict] = None) -> Tuple[np.ndarray, List[int], List[int], List[float], int, int]:
     rows, cols, vals, res_chunks = [], [], [], []
     r_idx, active_limits = 0, 0
 
@@ -216,26 +218,23 @@ def _assemble_se3_system(poses: Sequence[SE3Pose], mates: Sequence[MateConstrain
             r_idx += 1
 
         elif k == "angle":
-            b2 = m.body2
-            p2_pose = poses[b2]
-            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
-            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
-            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
-            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
-            err = float(np.dot(a1, a2)) - math.cos(float(m.value))
+            b2, p2_pose = m.body2, poses[m.body2]
+            a1 = _unit(p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64))
+            a2 = _unit(p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64))
+            dot_val = max(-1.0, min(1.0, float(np.dot(a1, a2))))
+            err = math.acos(dot_val) - abs(float(m.value))
             cross = np.cross(a1, a2)
+            cnorm = float(np.linalg.norm(cross))
+            u = (cross / cnorm) if cnorm >= 1e-7 else saddle_rotation_axis(a1, b1, b2, poses, hinges or {})
             res_chunks.append(np.array([w * err], dtype=np.float64))
-            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * cross).reshape(1, 3))
-            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * cross).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (-w * u).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (w * u).reshape(1, 3))
             r_idx += 1
 
         elif k == "limit_angle":
-            b2 = m.body2
-            p2_pose = poses[b2]
-            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
-            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
-            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
-            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
+            b2, p2_pose = m.body2, poses[m.body2]
+            a1 = _unit(p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64))
+            a2 = _unit(p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64))
             dot_val = max(-1.0, min(1.0, float(np.dot(a1, a2))))
             theta = math.acos(dot_val)
             lo_eff = 0.0 if m.min_limit < 0.0 else float(m.min_limit)
@@ -247,19 +246,19 @@ def _assemble_se3_system(poses: Sequence[SE3Pose], mates: Sequence[MateConstrain
             else:
                 continue
             active_limits += 1
+            err = theta - bound
             cross = np.cross(a1, a2)
-            res_chunks.append(np.array([w * (dot_val - math.cos(bound))], dtype=np.float64))
-            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * cross).reshape(1, 3))
-            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * cross).reshape(1, 3))
+            cnorm = float(np.linalg.norm(cross))
+            u = (cross / cnorm) if cnorm >= 1e-7 else saddle_rotation_axis(a1, b1, b2, poses, hinges or {})
+            res_chunks.append(np.array([w * err], dtype=np.float64))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (-w * u).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (w * u).reshape(1, 3))
             r_idx += 1
 
         elif k == "gear":
-            b2 = m.body2
-            p2_pose = poses[b2]
-            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
-            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
-            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
-            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
+            b2, p2_pose = m.body2, poses[m.body2]
+            a1 = _unit(p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64))
+            a2 = _unit(p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64))
             phi1 = float(np.dot(so3_log(p1_pose.rotation), a1))
             phi2 = float(np.dot(so3_log(p2_pose.rotation), a2))
             ratio = float(m.value)
@@ -388,7 +387,9 @@ def solve_sparse_se3_mates(
     used_scipy = False
     iters = 0
 
-    res, rows, cols, vals, m, active_lim = _assemble_se3_system(poses, mates)
+    hinges = collect_hinge_axes(mates)
+    poses = seed_angle_saddles(poses, mates, hinges, tol, so3_exp, SE3Pose)
+    res, rows, cols, vals, m, active_lim = _assemble_se3_system(poses, mates, hinges)
     cost = 0.5 * float(np.dot(res, res))
 
     for it in range(1, max_iterations + 1):
@@ -402,7 +403,7 @@ def solve_sparse_se3_mates(
             continue
 
         trial_poses = _retract_poses(poses, dxi)
-        res_t, rows_t, cols_t, vals_t, m_t, act_t = _assemble_se3_system(trial_poses, mates)
+        res_t, rows_t, cols_t, vals_t, m_t, act_t = _assemble_se3_system(trial_poses, mates, hinges)
         cost_t = 0.5 * float(np.dot(res_t, res_t))
         iters = it
 
