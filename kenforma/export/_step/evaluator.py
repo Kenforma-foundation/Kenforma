@@ -905,15 +905,15 @@ class FeatureEvaluator(
             and cancel_cb is None
         )
         if batch_cuts_ok:
-            from kenforma.export._step._eval_cold_fastpath import (
-                execute_batch_feature_group,
-                plan_cold_feature_batches,
+            from kenforma.export._step._batch_boolean import (
+                execute_phase3_batch_group,
+                plan_phase3_cold_batches,
             )
             active_eval_nodes = [
                 n for n in active_feature_nodes(self._part)
                 if n.kind not in _SKIP_EVAL_KINDS
             ]
-            node_groups = plan_cold_feature_batches(
+            node_groups = plan_phase3_cold_batches(
                 active_eval_nodes,
                 self._sketches_by_name,
                 stop_after=stop_after,
@@ -935,14 +935,15 @@ class FeatureEvaluator(
                     for n in group
                 )
             ):
-                batched_solid, used_batch = execute_batch_feature_group(
+                batched_solid, used_batch = execute_phase3_batch_group(
                     self, current_solid, group,
                 )
                 if used_batch:
                     current_solid = batched_solid
                     self._last_batched_feature_count += len(group)
-                    if getattr(group[0], 'kind', None) == 'cut_extrude':
-                        self._last_batched_cut_count += len(group)
+                    self._last_batched_cut_count += sum(
+                        1 for n in group if getattr(n, 'kind', None) == 'cut_extrude'
+                    )
                     _prefix_features_rebuilt += len(group)
                     for n in group:
                         self._note_applied_feature(n)

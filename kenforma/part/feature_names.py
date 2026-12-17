@@ -226,6 +226,22 @@ def lookup_sketch(part, name):
     index = getattr(part, '_feature_index', None)
     features = getattr(part, '_features', None)
     if isinstance(index, OccurrenceFeatureIndex) and features is not None:
+        token = getattr(part, '_pinned_tree_token', None)
+        if token is not None:
+            cached = getattr(part, '_cached_sketch_map', None)
+            if cached is not None and cached[0] == token:
+                return cached[1].get(name)
+            smap: dict = {}
+            for feat in features:
+                if getattr(feat, 'kind', None) in ('sketch', 'derived_sketch'):
+                    fname = getattr(feat, 'name', None)
+                    if fname not in smap:
+                        smap[fname] = feat
+            try:
+                part._cached_sketch_map = (token, smap)
+            except AttributeError:
+                pass
+            return smap.get(name)
         for feat in features:
             if (getattr(feat, 'kind', None) in ('sketch', 'derived_sketch')
                     and getattr(feat, 'name', None) == name):
@@ -253,7 +269,20 @@ def lookup_face_source(part, stem):
     index = getattr(part, '_feature_index', None)
     features = getattr(part, '_features', None)
     if isinstance(index, OccurrenceFeatureIndex) and features is not None:
-        found = feature_for_stem(features, stem)
+        token = getattr(part, '_pinned_tree_token', None)
+        if token is not None:
+            cached = getattr(part, '_cached_stem_map', None)
+            if cached is not None and cached[0] == token:
+                found = cached[1].get(stem)
+            else:
+                fmap = {ranked: feat for feat, ranked in ranked_face_stems(features)}
+                try:
+                    part._cached_stem_map = (token, fmap)
+                except AttributeError:
+                    pass
+                found = fmap.get(stem)
+        else:
+            found = feature_for_stem(features, stem)
         if found is not None:
             return found
         overrides = getattr(index, '_overrides', None) or {}
