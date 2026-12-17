@@ -51,7 +51,7 @@ def _n_faces(shape):
 
 def _evaluate(part):
     evaluator = FeatureEvaluator(part, posed=False)
-    _compound, shapes = evaluator.evaluate()
+    _compound, shapes = evaluator.evaluate(use_cache=False)
     assert shapes, 'evaluate produced no solid'
     return evaluator, shapes[0]
 

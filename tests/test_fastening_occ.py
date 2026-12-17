@@ -657,7 +657,7 @@ class TestLineageLookup:
 
         part = _two_bodies(lid_offset_mm=50.0)
         ev = FeatureEvaluator(part)
-        ev.evaluate()
+        ev.evaluate(use_cache=False)
         boss = ev._lookup_seed('Boss')[0]
         lid = ev._lookup_seed('Lid')[0]
         trsf = gp_Trsf()
@@ -668,6 +668,11 @@ class TestLineageLookup:
         with pytest.raises(FeatureBuildError) as exc:
             identify_separate_bodies(ev, current, 'Boss', 'Lid')
         assert str(exc.value) == _AMBIGUOUS_BOSS
+
+    def test_a_patterned_body_is_ambiguous_survives_warm_cache(self):
+        """Pre-warming the B-Rep/prefix cache must not make _lookup_seed return None."""
+        FeatureEvaluator(_two_bodies(lid_offset_mm=50.0)).evaluate(use_cache=True)
+        self.test_a_patterned_body_is_ambiguous()
 
     def test_a_third_body_is_never_attached_to_a(self):
         part = _three_bodies()

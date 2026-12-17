@@ -891,7 +891,7 @@ class TestRefusedLoftDrawsAsOccMesh:
         assert reason == 'guides are present'
 
         evaluator = FeatureEvaluator(part, posed=False)
-        evaluator.evaluate()
+        evaluator.evaluate(use_cache=False)
         seed = evaluator._lookup_seed('Reducer')
         assert seed is not None
         from kenforma.geometry.step_tessellate import tessellate_shape
@@ -1064,7 +1064,7 @@ class TestRefusedLoftDrawsAsOccMesh:
         cut_meshes = collect_loft_fallback_meshes(cut, compiler.last_undrawn)
         assert cut_meshes.n_triangles > 0
         ev = FeatureEvaluator(cut, posed=False)
-        _c, shapes = ev.evaluate()
+        _c, shapes = ev.evaluate(use_cache=False)
         final = tessellate_shape(copy_solid(shapes[0]))
         assert _bbox_span_mm(
             cut_meshes.meshes[0].bbox_si[0], final.bbox_si[0]) < 0.2
@@ -1086,7 +1086,7 @@ class TestRefusedLoftDrawsAsOccMesh:
         diff_meshes = collect_loft_fallback_meshes(diff, compiler.last_undrawn)
         assert diff_meshes.n_triangles > 0
         ev = FeatureEvaluator(diff, posed=False)
-        ev.evaluate()
+        ev.evaluate(use_cache=False)
         pocket = tessellate_shape(copy_solid(ev._lookup_seed('Pocket')[0]))
         reducer = tessellate_shape(copy_solid(ev._lookup_seed('Reducer')[0]))
         block = tessellate_shape(copy_solid(ev._lookup_seed('Block')[0]))
@@ -1112,7 +1112,7 @@ class TestRefusedLoftDrawsAsOccMesh:
             inter, compiler.last_undrawn)
         assert inter_meshes.n_triangles > 0
         ev = FeatureEvaluator(inter, posed=False)
-        ev.evaluate()
+        ev.evaluate(use_cache=False)
         keep = tessellate_shape(copy_solid(ev._lookup_seed('Keep')[0]))
         block = tessellate_shape(copy_solid(ev._lookup_seed('Block')[0]))
         assert _bbox_span_mm(
