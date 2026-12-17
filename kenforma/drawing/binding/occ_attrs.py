@@ -784,7 +784,13 @@ def _occ_face_attrs_uncached(occ_face) -> dict:
     # OtherSurface or Revolution with an empty Axe. Prefer
     # BRep_Tool.Surface → peel → Geom_SurfaceOfRevolution.
     stored = _face_geom_surface(occ_face)
-    if stored is not None:
+    if stored is not None and _geom_dynamic_name(stored) not in (
+        'Geom_Plane',
+        'Geom_CylindricalSurface',
+        'Geom_ConicalSurface',
+        'Geom_SphericalSurface',
+        'Geom_ToroidalSurface',
+    ):
         extracted = _geom_revolution_handle_as_analytic(stored, bbox)
         if extracted is not None:
             return _apply_plane_face_orientation(occ_face, extracted)

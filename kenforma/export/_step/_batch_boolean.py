@@ -285,11 +285,62 @@ def execute_phase3_batch_group(
     return current_solid, False
 
 
+def prefilter_faces_for_expected(
+    faces: Sequence[Any],
+    expected: dict[str, Any] | None,
+    *,
+    min_faces: int = 32,
+    plane_tol_mm: float = 5.0,
+) -> list[Any]:
+    """Fast-path plane pre-filter for single-face binding on large solids.
+
+    When binding a single planar ``NamedFace`` (e.g. ``InletChamfer`` on
+    ``Tower.top`` in a 700+ face solid), rejects non-planar faces and planes
+    whose normal or signed offset cannot match ``expected`` before computing
+    full ``occ_face_attrs`` (which calls ``BRepGProp.SurfaceProperties`` and
+    ``Bnd_Box`` on every face). Always falls back to the full ``faces`` list
+    when the pre-filter is inapplicable or returns empty.
+    """
+    if len(faces) <= min_faces or not isinstance(expected, dict):
+        return list(faces)
+    if expected.get('kind') != 'plane':
+        return list(faces)
+    en = expected.get('normal')
+    ep = expected.get('point')
+    if en is None or ep is None or len(en) != 3 or len(ep) != 3:
+        return list(faces)
+
+    try:
+        from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
+        from OCC.Core.GeomAbs import GeomAbs_Plane
+
+        enx, eny, enz = float(en[0]), float(en[1]), float(en[2])
+        epx, epy, epz = float(ep[0]), float(ep[1]), float(ep[2])
+        filtered: list[Any] = []
+        for f in faces:
+            surf = BRepAdaptor_Surface(f)
+            if surf.GetType() != GeomAbs_Plane:
+                continue
+            pln = surf.Plane()
+            ax = pln.Axis().Direction()
+            dot = ax.X() * enx + ax.Y() * eny + ax.Z() * enz
+            if abs(dot) < 0.85:
+                continue
+            loc = pln.Location()
+            dist = abs((loc.X() - epx) * enx + (loc.Y() - epy) * eny + (loc.Z() - epz) * enz)
+            if dist <= plane_tol_mm:
+                filtered.append(f)
+        return filtered if filtered else list(faces)
+    except Exception:
+        return list(faces)
+
+
 __all__ = [
     'DEFAULT_PHASE3_CHUNK_SIZE',
     'execute_fast_multi_tool_cut',
     'execute_fast_multi_tool_fuse',
     'execute_phase3_batch_group',
     'plan_phase3_cold_batches',
+    'prefilter_faces_for_expected',
     'validate_solid_fast',
 ]

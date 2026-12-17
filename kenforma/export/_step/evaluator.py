@@ -2492,11 +2492,19 @@ class FeatureEvaluator(
             )
 
         expected = expected_attrs(named, self._part)
+        from kenforma.export._step._batch_boolean import prefilter_faces_for_expected
+        match_faces = prefilter_faces_for_expected(faces, expected)
         matched = assign_matches_multi(
             [(named, expected)],
-            [(f, occ_face_attrs(f)) for f in faces],
-            groups=seam_split_groups(faces),
+            [(f, occ_face_attrs(f)) for f in match_faces],
+            groups=seam_split_groups(match_faces),
         )
+        if not matched.get(named) and len(match_faces) < len(faces):
+            matched = assign_matches_multi(
+                [(named, expected)],
+                [(f, occ_face_attrs(f)) for f in faces],
+                groups=seam_split_groups(faces),
+            )
 
         found = matched.get(named)
         if not found:
