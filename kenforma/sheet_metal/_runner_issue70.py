@@ -179,7 +179,7 @@ def run_render_subcommand(args: argparse.Namespace) -> int:
             views=views,
             overlay_out=args.out,
             metrics_json=args.metrics_json,
-            use_occ=False,
+            use_occ=True,
             mode=mode,
             include_interior_edges=include_interior,
             tight_crop_reference=tight_crop,
@@ -201,7 +201,7 @@ def run_render_subcommand(args: argparse.Namespace) -> int:
             "metrics_json_path": report.metrics_json_path,
         }
     else:
-        rendered = render_part_views(res.part, views=views, use_occ=False)
+        rendered = render_part_views(res.part, views=views, use_occ=True)
         out_path_str: str | None = None
         if args.out and views:
             first_rgb = rendered[views[0]].rgb

@@ -141,30 +141,13 @@ def _qty_mm(val: Any) -> float:
 
 def _try_occ_tessellate_mm(part: Any) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     try:
-        from OCC.Core.BRep import BRep_Tool  # type: ignore
-        from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh  # type: ignore
-        from OCC.Core.TopAbs import TopAbs_FACE  # type: ignore
-        from OCC.Core.TopExp import TopExp_Explorer  # type: ignore
-        from OCC.Core.TopLoc import TopLoc_Location  # type: ignore
-        from OCC.Core.TopoDS import topods  # type: ignore
-        from kenforma.export._step.evaluator import FeatureEvaluator
-        eval_res = FeatureEvaluator(part).evaluate()
-        shape = eval_res[0] if isinstance(eval_res, tuple) else eval_res
-        if shape is None:
+        from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
+
+        mesh = tessellate_part_occ_mm(part, linear_deflection_mm=0.5)
+        if mesh is None:
             return None
-        BRepMesh_IncrementalMesh(shape, 0.5, False, 0.5, True).Perform()
-        verts_all, faces_all, offset = [], [], 0
-        exp = TopExp_Explorer(shape, TopAbs_FACE)
-        while exp.More():
-            loc = TopLoc_Location()
-            tri = BRep_Tool.Triangulation(topods.Face(exp.Current()), loc)
-            if tri is not None and tri.NbNodes() > 0 and tri.NbTriangles() > 0:
-                trsf, nv, nt = loc.Transformation(), tri.NbNodes(), tri.NbTriangles()
-                verts_all.append(np.array([(p.X(), p.Y(), p.Z()) for p in (tri.Node(i).Transformed(trsf) for i in range(1, nv + 1))], dtype=np.float32))
-                faces_all.append(np.array([tuple(offset + k - 1 for k in tri.Triangle(i).Get()) for i in range(1, nt + 1)], dtype=np.int32))
-                offset += nv
-            exp.Next()
-        return (np.vstack(verts_all), np.vstack(faces_all)) if verts_all else None
+        verts, tris = mesh
+        return np.asarray(verts, dtype=np.float32), np.asarray(tris, dtype=np.int32)
     except Exception:
         return None
 
