@@ -42,9 +42,11 @@ Hit `F5` and the GPU sphere-traces it directly. No mesh tessellation, no STL exp
 
 ---
 
-## `v0.5.2` Highlights & AI Agent Skills
+## `v0.5.4` Highlights & AI Agent Skills
 
-See **[docs/releases/v0.5.2.md](docs/releases/v0.5.2.md)** (plus [v0.5.1.md](docs/releases/v0.5.1.md), [v0.5.0.md](docs/releases/v0.5.0.md), [v0.4.0.md](docs/releases/v0.4.0.md), and [v0.3.0.md](docs/releases/v0.3.0.md)) for release notes and **[docs/performance-benchmarks.md](docs/performance-benchmarks.md)** for real measured end-to-end benchmarks.
+See **[docs/releases/v0.5.4.md](docs/releases/v0.5.4.md)** (plus [v0.5.3.md](docs/releases/v0.5.3.md), [v0.5.2.md](docs/releases/v0.5.2.md), [v0.5.1.md](docs/releases/v0.5.1.md), [v0.5.0.md](docs/releases/v0.5.0.md), [v0.4.0.md](docs/releases/v0.4.0.md), and [v0.3.0.md](docs/releases/v0.3.0.md)) for release notes and **[docs/performance-benchmarks.md](docs/performance-benchmarks.md)** for real measured end-to-end benchmarks.
+
+- **Live GPU-Native Compute & Sub-2s Cold-Path B-Rep (`v0.5.4`):** Steady-state `@jax.jit` CUDA kernels deliver **`16×–336×`** live speedups on `NVIDIA RTX PRO 2000 Blackwell` (`cuda:0`) across viewport culling/quantization, `177.1×` 1,024-body AABB clearance (`0.354 ms`), `199.8×` `128³` SDF isosurface extraction (`0.235 ms`), and `0.837 ms` sparse PCG FEM solves — paired with Cold-Path B-Rep Phase 4 cutting the 352-feature `castle_dice_tower.kenforma` build from **`35.7 s → 1.30 s` uncached (`27.5×`) / `1.95 s` full cold cached (`18.3×`) / `3.42 ms` warm**.
 
 - **96.9% SolidWorks / NX feature parity** (`253/261` shipped, `102/102` must-have rows) backed by a **100% plugin-driven `Part` kernel** (`90/90` feature methods) and **100/100** passing tasks on the deterministic Autonomous Engineering Benchmark (`kenforma.ai.bench_v20`).
 - **Deep CAD & Surfacing:** Sheet metal (`swept_flange`, `cross_break`, `insert_bends_rip`, `sm_vents`, `multibody_sheet_metal`, `band_parameters`, `unfold_fold_roundtrip`), 3D routing (`library_wizard`, `connection_points`, `route_assembly`, `harness_3d_router`, `pid_autorouter`), multi-body combine & intersect cavity, Class-A NURBS & unified surface controls, mold core/cavity splitting, 3D structural weldments, display states, freeze-bar ghosting, and 3D sketching.
