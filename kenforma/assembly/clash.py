@@ -537,8 +537,10 @@ def find_clashes(assembly: 'Assembly', *,
     never the system temp dir; a controlled document with no
     cache root stays serial.
     """
+    from kenforma.assembly.subassembly import iter_world_leaves
+
     instances = [
-        inst for inst in assembly.instances
+        inst for inst in iter_world_leaves(assembly, include_suppressed=False)
         if inst.part is not None
         and not bool(getattr(inst, 'suppressed', False))
     ]

@@ -1781,8 +1781,23 @@ def _analyze_assembly_bom(assembly: Any, file_path: str) -> dict[str, Any]:
     from kenforma.export.erp_bom_exporter import BOMNode, rollup_erp_bom
 
     asm_name = str(getattr(assembly, 'name', Path(file_path).stem))
-    raw_instances = getattr(assembly, 'instances', ())
-    inst_list = list(raw_instances.values()) if isinstance(raw_instances, dict) else list(raw_instances)
+
+    def _collect_leaf_instances(asm: Any) -> list[Any]:
+        out: list[Any] = []
+        raw_insts = getattr(asm, 'instances', ()) or ()
+        direct = list(raw_insts.values()) if isinstance(raw_insts, dict) else list(raw_insts)
+        for inst in direct:
+            if not bool(getattr(inst, 'suppressed', False)):
+                out.append(inst)
+        for nested in getattr(asm, 'subassemblies', ()) or ():
+            if bool(getattr(nested, 'suppressed', False)):
+                continue
+            child = getattr(nested, 'assembly', None)
+            if child is not None:
+                out.extend(_collect_leaf_instances(child))
+        return out
+
+    inst_list = _collect_leaf_instances(assembly)
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
     for inst in inst_list:
         part = getattr(inst, 'part', None)
