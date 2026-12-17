@@ -246,3 +246,112 @@ def export_occ_shape_with_ap242_pmi(
     enriched, written = inject_pmi_into_step_text(raw_step, pmi_set)
     path.write_text(enriched, encoding='utf-8')
     return verify_pmi_roundtrip(pmi_set, path.read_text(encoding='utf-8'), entities_written=written)
+
+
+def _qty_or_float_mm(val: Any) -> float:
+    if val is None:
+        return 0.0
+    if hasattr(val, 'to'):
+        try:
+            return float(val.to('mm').magnitude)
+        except Exception:
+            pass
+    return float(val)
+
+
+def build_mbd_annotation_set_from_part(part: Any, *, revision: str = 'A') -> MBDAnnotationSet:
+    """Collect declared datums, GD&T tolerances, and dimensions from ``part`` into an MBD set."""
+    anns: list[PMIAnnotation3D] = []
+    part_name = str(getattr(part, 'name', 'Part'))
+
+    for letter, datum in sorted((getattr(part, 'datums', {}) or {}).items()):
+        face_id = str(getattr(datum, 'face_id', '') or letter)
+        anns.append(
+            PMIAnnotation3D(
+                pmi_id=f'DATUM-{letter}',
+                kind='datum',
+                face_name=face_id,
+                characteristic='datum',
+                value=0.0,
+                datum_refs=(str(letter),),
+            )
+        )
+
+    for idx, tol in enumerate(getattr(part, 'tolerances', ()) or (), start=1):
+        raw_char = str(getattr(getattr(tol, 'characteristic', None), 'name', getattr(tol, 'characteristic', 'flatness'))).lower()
+        char_name = raw_char if raw_char in VALID_GDT_CHARACTERISTICS else 'profile_surface'
+        face_id = str(getattr(tol, 'face_id', '') or f'face_{idx}')
+        zone = getattr(tol, 'zone', None)
+        val_raw = getattr(zone, 'value', getattr(tol, 'tolerance', getattr(tol, 'value', 0.0)))
+        val_mm = max(_qty_or_float_mm(val_raw), 0.0)
+        d_refs = tuple(
+            str(getattr(d, 'letter', d)) for d in (getattr(tol, 'datums', ()) or ()) if d
+        )
+        mod = str(getattr(getattr(tol, 'modifier', None), 'name', getattr(tol, 'modifier', 'RFS')) or 'RFS')
+        anns.append(
+            PMIAnnotation3D(
+                pmi_id=f'GDT-{idx:03d}',
+                kind='gdt',
+                face_name=face_id,
+                characteristic=char_name,
+                value=val_mm,
+                datum_refs=d_refs,
+                modifier=mod,
+                note=raw_char if raw_char != char_name else '',
+            )
+        )
+
+    for idx, dim in enumerate(getattr(part, 'dimensions', ()) or (), start=1):
+        face_ids = getattr(dim, 'face_ids', ()) or ()
+        face_id = str(face_ids[0]) if face_ids else f'dim_face_{idx}'
+        kind_name = str(getattr(getattr(dim, 'kind', None), 'name', 'size')).lower()
+        val_raw = getattr(dim, 'nominal', getattr(dim, 'value', 0.0))
+        anns.append(
+            PMIAnnotation3D(
+                pmi_id=f'DIM-{idx:03d}',
+                kind='dimension',
+                face_name=face_id,
+                characteristic=kind_name,
+                value=max(_qty_or_float_mm(val_raw), 0.0),
+            )
+        )
+
+    return MBDAnnotationSet(part_name=part_name, revision=revision, annotations=tuple(anns))
+
+
+def export_part_step_with_pmi_fallback(part: Any, out_path: str | Path, **kwargs: Any) -> Any:
+    """Export ``part`` to STEP; if ``pmi=True`` hits ``PMIUnavailable``, use AP242 PMI round-trip."""
+    from kenforma.export import export_step
+    from kenforma.export._step.config import StepExportResult
+    from kenforma.export._step.errors import ITARViolationError, PMIUnavailable
+
+    try:
+        return export_step(part, str(out_path), **kwargs)
+    except PMIUnavailable:
+        if not kwargs.get('pmi'):
+            raise
+        if bool(getattr(part, 'is_controlled', False)) and not bool(kwargs.get('allow_itar', False)):
+            raise ITARViolationError('Refusing to export ITAR-controlled part without allow_itar=True.')
+        from OCC.Core.TopAbs import TopAbs_FACE
+        from OCC.Core.TopExp import TopExp_Explorer
+        from kenforma.export._step.evaluator import FeatureEvaluator
+
+        comp, shapes = FeatureEvaluator(part).evaluate()
+        target = comp if comp is not None else (shapes[0] if shapes else None)
+        if target is None:
+            return StepExportResult(success=False, path=None, errors=['Part produced no OCC solid.'])
+        pmi_set = build_mbd_annotation_set_from_part(part)
+        rt = export_occ_shape_with_ap242_pmi(target, pmi_set, out_path)
+        n_faces = 0
+        exp = TopExp_Explorer(target, TopAbs_FACE)
+        while exp.More():
+            n_faces += 1
+            exp.Next()
+        return StepExportResult(
+            success=rt.passed,
+            path=Path(out_path),
+            n_shapes=max(len(shapes), 1),
+            n_faces=n_faces,
+            warnings=[],
+            errors=[] if rt.passed else ['AP242 semantic PMI round-trip verification failed.'],
+        )

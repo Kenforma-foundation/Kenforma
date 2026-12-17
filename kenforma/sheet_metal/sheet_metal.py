@@ -340,6 +340,15 @@ class SheetMetalPart:
         w, l, origin = self._base
         return unfold_sheet_metal(origin, w, l, self.thickness, self._flanges, self._reliefs)
 
+    def export_dxf(
+        self,
+        path: Any = None,
+        *,
+        etch_notes: tuple[Any, ...] | list[Any] = (),
+    ):
+        """Unfold this sheet-metal part and export a production DXF R2013 (AC1027) CAM file."""
+        return self.unfold().export_dxf(path, etch_notes=etch_notes)
+
     @property
     def shape(self):
         """Return the cached or newly built 3D OCC TopoDS_Shape solid."""

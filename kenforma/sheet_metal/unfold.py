@@ -146,6 +146,46 @@ class FlatPattern:
             wb.Add(BRepBuilderAPI_MakeEdge(seg).Edge())
         return BRepBuilderAPI_MakeFace(wb.Wire()).Face()
 
+    def export_dxf(
+        self,
+        path: Any = None,
+        *,
+        etch_notes: tuple[Any, ...] | list[Any] = (),
+    ):
+        """Export this flat pattern as a production DXF R2013 (AC1027) CAM file."""
+        from pathlib import Path
+        from kenforma.export.dxf_cam_layers import (
+            CamBendLine,
+            CamEtchNote,
+            CamPolylineLoop,
+            export_dxf_cam_flat_pattern,
+        )
+
+        outer = CamPolylineLoop(
+            tuple((float(pt[0]), float(pt[1])) for pt in self.outer_contour),
+            closed=True,
+        )
+        bends = tuple(
+            CamBendLine(
+                start_xy_mm=(float(bl.start[0]), float(bl.start[1])),
+                end_xy_mm=(float(bl.end[0]), float(bl.end[1])),
+                direction="DOWN" if str(getattr(bl, "direction", "up")).lower() == "down" else "UP",
+            )
+            for bl in self.bend_lines
+        )
+        notes = tuple(etch_notes)
+        if not notes and self.outer_contour:
+            cx = sum(float(p[0]) for p in self.outer_contour) / len(self.outer_contour)
+            cy = sum(float(p[1]) for p in self.outer_contour) / len(self.outer_contour)
+            notes = (CamEtchNote(f"T={self.thickness:.2f}mm", (cx, cy)),)
+
+        res = export_dxf_cam_flat_pattern(outer, bend_lines=bends, etch_notes=notes)
+        if path is not None:
+            out = Path(path)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(res.dxf_text, encoding="utf-8")
+        return res
+
 
 def _poly_area(pts: list[tuple[float, float]]) -> float:
     n = len(pts)

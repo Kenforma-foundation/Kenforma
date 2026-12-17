@@ -91,9 +91,9 @@ class PartConvenienceMixin:
         **kwargs: Any,
     ):
         """Export this part as an ISO 10303-21 STEP file (AP214 / AP242)."""
-        from kenforma.export import export_step
+        from kenforma.export.mbd_pmi_roundtrip import export_part_step_with_pmi_fallback
 
-        return export_step(self, str(path), **kwargs)
+        return export_part_step_with_pmi_fallback(self, str(path), **kwargs)
 
     def export_3mf(
         self,
