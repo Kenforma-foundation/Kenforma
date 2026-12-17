@@ -5078,8 +5078,14 @@ class Assembly(ConfigurationMixin):
                 )
             elif kind == MateType.GEAR:
                 mech = getattr(mate, 'mech', None)
-                ratio = float(getattr(mech, 'ratio', 1.0)) if mech is not None else 1.0
-                rev = -1.0 if bool(getattr(mech, 'reverse', False)) else 1.0
+                if mech is not None and getattr(mech, 'teeth_a', 0) > 0 and getattr(mech, 'teeth_b', 0) > 0:
+                    ratio = float(mech.teeth_b) / float(mech.teeth_a)
+                    sign = float(getattr(mech, 'sign', 1.0))
+                    gear_val = -sign * ratio
+                else:
+                    ratio = float(getattr(mech, 'ratio', 1.0)) if mech is not None else 1.0
+                    rev = -1.0 if bool(getattr(mech, 'reverse', False)) else 1.0
+                    gear_val = ratio * rev
                 se3_mates.append(
                     MateConstraintSE3(
                         kind='gear',
@@ -5087,7 +5093,7 @@ class Assembly(ConfigurationMixin):
                         body2=b2,
                         axis1=a1,
                         axis2=a2,
-                        value=ratio * rev,
+                        value=gear_val,
                     )
                 )
             elif kind == MateType.SCREW:
