@@ -1856,14 +1856,33 @@ def _analyze_assembly_bom(assembly: Any, file_path: str) -> dict[str, Any]:
 
 
 def _diff_assemblies(asm_a: Any, asm_b: Any) -> dict[str, Any]:
-    """Compute deterministic instance/pose/mate diff between two assemblies."""
+    """Compute deterministic instance/pose/source/mate diff between two assemblies."""
+    import hashlib
     import numpy as np
+    from kenforma.part.part_ir_serializer import serialize_part_to_ir
 
     def _inst_map(asm: Any) -> dict[str, Any]:
         raw = getattr(asm, 'instances', ())
         if isinstance(raw, dict):
             return dict(raw)
         return {str(getattr(i, 'name', idx)): i for idx, i in enumerate(raw)}
+
+    def _inst_source_sig(inst: Any) -> tuple[Any, ...]:
+        src = getattr(inst, 'source_path', None)
+        src_name = Path(src).name if src is not None and str(src) else ''
+        file_sha = ''
+        if src is not None and str(src):
+            try:
+                p = Path(src)
+                if p.is_file():
+                    file_sha = hashlib.sha256(p.read_bytes()).hexdigest()
+            except OSError:
+                file_sha = ''
+        part_obj = getattr(inst, 'part', None)
+        part_sha = serialize_part_to_ir(part_obj).sha256 if part_obj is not None else ''
+        suppressed = bool(getattr(inst, 'suppressed', False))
+        flexible = bool(getattr(inst, 'flexible', False))
+        return (src_name, part_sha, file_sha, suppressed, flexible)
 
     def _mate_sigs(asm: Any) -> set[str]:
         raw = getattr(asm, 'mates', ())
@@ -1880,18 +1899,33 @@ def _diff_assemblies(asm_a: Any, asm_b: Any) -> dict[str, Any]:
     added_instances = sorted(names_b - names_a)
     removed_instances = sorted(names_a - names_b)
     moved_instances: list[str] = []
+    modified_instances: list[str] = []
     for name in sorted(names_a & names_b):
-        ta = np.asarray(getattr(map_a[name], 'transform', np.eye(4)), dtype=np.float64)
-        tb = np.asarray(getattr(map_b[name], 'transform', np.eye(4)), dtype=np.float64)
+        ia, ib = map_a[name], map_b[name]
+        ta = np.asarray(getattr(ia, 'transform', np.eye(4)), dtype=np.float64)
+        tb = np.asarray(getattr(ib, 'transform', np.eye(4)), dtype=np.float64)
         if ta.shape != tb.shape or float(np.max(np.abs(ta - tb))) > 1e-6:
             moved_instances.append(name)
+        sub_a = getattr(ia, 'assembly', None)
+        sub_b = getattr(ib, 'assembly', None)
+        sub_changed = (
+            (sub_a is None) != (sub_b is None)
+            or (sub_a is not None and not _diff_assemblies(sub_a, sub_b)['identical'])
+        )
+        if _inst_source_sig(ia) != _inst_source_sig(ib) or sub_changed:
+            modified_instances.append(name)
 
     mates_a = _mate_sigs(asm_a)
     mates_b = _mate_sigs(asm_b)
     added_mates = sorted(mates_b - mates_a)
     removed_mates = sorted(mates_a - mates_b)
     identical = not (
-        added_instances or removed_instances or moved_instances or added_mates or removed_mates
+        added_instances
+        or removed_instances
+        or moved_instances
+        or modified_instances
+        or added_mates
+        or removed_mates
     )
     return {
         'kind': 'assembly',
@@ -1899,6 +1933,7 @@ def _diff_assemblies(asm_a: Any, asm_b: Any) -> dict[str, Any]:
         'added_instances': added_instances,
         'removed_instances': removed_instances,
         'moved_instances': moved_instances,
+        'modified_instances': modified_instances,
         'added_mates': added_mates,
         'removed_mates': removed_mates,
     }
@@ -2113,7 +2148,8 @@ def run_diff_subcommand(args: argparse.Namespace) -> int:
             print(
                 f"Diff {args.rev_a} -> {args.rev_b}: identical={delta['identical']} "
                 f"(+{len(delta['added_instances'])} -{len(delta['removed_instances'])} "
-                f"~{len(delta['moved_instances'])} instances, "
+                f"~{len(delta['moved_instances'])} moved "
+                f"~{len(delta['modified_instances'])} modified instances, "
                 f"+{len(delta['added_mates'])} -{len(delta['removed_mates'])} mates)"
             )
         return 0
