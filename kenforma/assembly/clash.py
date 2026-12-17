@@ -300,10 +300,18 @@ _SPATIAL_HASH_THRESHOLD = 16
 #: Name of the broadphase backend used by the most recent ``find_clashes`` call.
 _LAST_BROADPHASE_METHOD: str = 'sap'
 
+#: Deduplicated Part evaluation cache telemetry from the most recent ``find_clashes`` call.
+_LAST_EVAL_CACHE_STATS = None
+
 
 def last_broadphase_method() -> str:
     """Return the broadphase backend used by the most recent ``find_clashes`` call."""
     return _LAST_BROADPHASE_METHOD
+
+
+def last_eval_cache_stats():
+    """Return ``EvalCacheStats`` from the most recent ``find_clashes`` call, or ``None``."""
+    return _LAST_EVAL_CACHE_STATS
 
 
 def last_clash_work() -> dict[str, int | float]:
@@ -553,7 +561,8 @@ def find_clashes(assembly: 'Assembly', *,
         )
 
     precheck = _precheck_requested(precheck)
-    local_solids: dict[int, object] = {}
+    from kenforma.assembly._part_eval_cache import PartEvalCache
+    local_solids = PartEvalCache()
     # One query cache. ``main_clash_path`` still owns the exact-path
     # constructor / point order, not the pair walk.
     cache = _PrecheckCache()
@@ -604,6 +613,8 @@ def find_clashes(assembly: 'Assembly', *,
                 )
                 if hit is not None:
                     found.append(hit)
+    global _LAST_EVAL_CACHE_STATS
+    _LAST_EVAL_CACHE_STATS = local_solids.stats()
     found.sort(key=lambda c: (c.a, c.b))
     return found
 
@@ -1466,12 +1477,17 @@ def _result(inst_a: 'PartInstance', inst_b: 'PartInstance',
     return _named_clash(inst_a.name, inst_b.name, distance_mm)
 
 
-def _local_solid(inst: 'PartInstance', local_solids: dict):
+def _local_solid(inst: 'PartInstance', local_solids):
     """The instance's evaluated solid in the part-local frame, or None.
 
     Same reuse key as :func:`_placed_solid`. The transform is not
     applied; callers that need a world solid copy it themselves.
     """
+    from kenforma.assembly._part_eval_cache import PartEvalCache
+
+    if isinstance(local_solids, PartEvalCache):
+        return local_solids.get_local_solid(inst)
+
     from kenforma.export.step import FeatureEvaluator
     from kenforma.geometry.brep_cache import brep_reuse_key, install, memo_enabled
     from kenforma.part.active import has_active_solid
@@ -1646,14 +1662,21 @@ def _broadphase_candidate_pairs(
     """
     global _LAST_BROADPHASE_METHOD
     mode = str(method).strip().lower()
-    if mode not in ('auto', 'spatial_hash', 'sap'):
+    if mode not in ('auto', 'spatial_hash', 'sap', 'gpu_aabb'):
         raise ValueError(
-            f"Unknown broadphase method {method!r}; expected 'auto', 'spatial_hash', or 'sap'"
+            f"Unknown broadphase method {method!r}; expected 'auto', 'spatial_hash', 'sap', or 'gpu_aabb'"
         )
     valid_items = [(i, box) for i, box in enumerate(boxes) if box is not None]
     if len(valid_items) < 2:
-        _LAST_BROADPHASE_METHOD = 'sap'
+        _LAST_BROADPHASE_METHOD = 'gpu_aabb' if mode == 'gpu_aabb' else 'sap'
         return []
+
+    if mode == 'gpu_aabb':
+        from kenforma.assembly._part_eval_cache import gpu_aabb_overlap_pairs
+
+        pairs, _backend = gpu_aabb_overlap_pairs(boxes, tolerance_mm=0.0, use_gpu=True)
+        _LAST_BROADPHASE_METHOD = 'gpu_aabb'
+        return pairs
 
     use_spatial = (mode == 'spatial_hash') or (
         mode == 'auto' and len(valid_items) >= _SPATIAL_HASH_THRESHOLD
@@ -1684,6 +1707,12 @@ def _broadphase_candidate_pairs(
     has_giant = bool(np.any(np.prod(spans, axis=1) > 64))
 
     if has_giant:
+        if len(valid_items) <= 2048:
+            from kenforma.assembly._part_eval_cache import gpu_aabb_overlap_pairs
+
+            pairs, _backend = gpu_aabb_overlap_pairs(boxes, tolerance_mm=0.0, use_gpu=True)
+            _LAST_BROADPHASE_METHOD = 'gpu_aabb'
+            return pairs
         bp_res = sweep_and_prune_broadphase(aabb_min, aabb_max, tolerance_mm=0.0)
         _LAST_BROADPHASE_METHOD = 'sweep_and_prune'
     else:
