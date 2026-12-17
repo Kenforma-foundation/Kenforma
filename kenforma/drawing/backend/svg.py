@@ -83,12 +83,14 @@ class SVGBackend(Backend):
     def __init__(self):
         self._lines: list = []
         self._sheet_height_mm: float = 0.0
+        self._detail_clip_seq: int = 0
 
     # ── begin_drawing ────────────────────────────────────────────────────────
 
     def begin_drawing(self, drawing: 'Drawing', out_path: Path) -> None:
         """Open the SVG document and the outer Y-flip group."""
         self._lines = []
+        self._detail_clip_seq = 0
         sheet = drawing.sheet
         self._sheet = sheet
         self._sheet_height_mm = sheet.height_mm
@@ -159,6 +161,25 @@ class SVGBackend(Backend):
         px, py = view.pos
         scale = view.effective_scale
 
+        from kenforma.drawing.view.detail import DetailView
+        is_detail = isinstance(view, DetailView)
+        clip_id = ''
+        r_sheet = 0.0
+        if is_detail:
+            self._detail_clip_seq += 1
+            clip_id = f'detail-clip-{self._detail_clip_seq}'
+            r_sheet = float(view.radius_3d) * scale
+            self._lines.append('    <defs>')
+            self._lines.append(f'      <clipPath id="{clip_id}">')
+            self._lines.append(
+                f'        <circle cx="{fmt(px)}" cy="{fmt(py)}" r="{fmt(r_sheet)}"/>'
+            )
+            self._lines.append('      </clipPath>')
+            self._lines.append('    </defs>')
+            self._lines.append(
+                f'    <g class="detail-view" clip-path="url(#{clip_id})">'
+            )
+
         # Open a group at the view's sheet position, then a nested
         # group that scales and centers the view-local geometry.
         # transform applies right-to-left:
@@ -214,13 +235,18 @@ class SVGBackend(Backend):
             self._render_section_hatching(view, scale)
 
         self._lines.append('    </g>')
+        if is_detail:
+            self._lines.append('    </g>')
+            self._lines.append(
+                f'    <circle class="detail-boundary" cx="{fmt(px)}" cy="{fmt(py)}" '
+                f'r="{fmt(r_sheet)}" fill="none" stroke="#000000" stroke-width="0.35"/>'
+            )
 
         # Caption sits in sheet mm, outside the view's scale() group,
         # so a half-scale view still gets a 4 mm SECTION A-A / DETAIL A.
-        from kenforma.drawing.view.detail import DetailView
         if isinstance(view, SectionView):
             self._render_section_label(view)
-        if isinstance(view, DetailView):
+        if is_detail:
             self._render_detail_label(view)
 
     def _render_section_hatching(self, view, scale: float) -> None:
