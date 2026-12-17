@@ -1737,29 +1737,9 @@ def run_export_subcommand(args: argparse.Namespace) -> int:
             print('\n'.join(written.errors) or 'export_step failed', file=sys.stderr)
             return 1
     elif fmt == 'glb':
-        from kenforma.export.gltf_pbr_assembly import (
-            AssemblyNodeSpec,
-            MeshPrimitiveSpec,
-            PBRMaterialSpec,
-            export_gltf_pbr_assembly,
-        )
-        verts, tris = _box_mesh_verts_tris(lx, ly, lz)
-        flat_idx = tuple(i for t in tris for i in t)
-        mat = PBRMaterialSpec(name='DefaultMaterial')
-        mesh = MeshPrimitiveSpec(part_name, verts, flat_idx, 'DefaultMaterial')
-        node = AssemblyNodeSpec(part_name, mesh_id=part_name)
-        res = export_gltf_pbr_assembly([node], [mesh], [mat], scene_name=part_name)
-        out_path.write_bytes(res.glb_bytes)
+        part.export_glb(out_path)
     elif fmt == '3mf':
-        from kenforma.export.threemf_am_export import (
-            ThreeMFBuildItem,
-            ThreeMFMeshObject,
-            export_3mf_archive,
-        )
-        verts, tris = _box_mesh_verts_tris(lx, ly, lz)
-        obj = ThreeMFMeshObject(object_id=1, name=part_name, vertices=verts, triangles=tris)
-        res = export_3mf_archive([obj], [ThreeMFBuildItem(1, part_name)])
-        out_path.write_bytes(res.archive_bytes)
+        part.export_3mf(out_path)
     elif fmt == 'usda':
         from kenforma.export.usd_scene_export import (
             UsdMeshPrototype,
