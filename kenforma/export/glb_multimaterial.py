@@ -254,6 +254,53 @@ def export_occ_brep_multimaterial_glb(
     return res
 
 
+def tessellate_part_occ_mm(
+    part: Any,
+    *,
+    linear_deflection_mm: float = 0.25,
+) -> tuple[tuple[tuple[float, float, float], ...], tuple[tuple[int, int, int], ...]] | None:
+    """Tessellate ``part`` via live OCC B-Rep into ``(verts_mm, tris)``, or ``None`` if unavailable."""
+    features = list(getattr(part, '_features', ()) or getattr(part, 'features', ()) or ())
+    if not features:
+        return None
+    try:
+        from OCC.Core.BRep import BRep_Tool
+        from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh
+        from OCC.Core.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+        from OCC.Core.TopExp import TopExp_Explorer
+        from OCC.Core.TopLoc import TopLoc_Location
+        from OCC.Core.TopoDS import topods
+        from kenforma.export._step.evaluator import FeatureEvaluator
+
+        comp, shapes = FeatureEvaluator(part).evaluate()
+        target = comp if comp is not None else (shapes[0] if shapes else None)
+        if target is None:
+            return None
+        BRepMesh_IncrementalMesh(target, float(linear_deflection_mm), False, 0.5, True).Perform()
+        verts: list[tuple[float, float, float]] = []
+        tris: list[tuple[int, int, int]] = []
+        exp = TopExp_Explorer(target, TopAbs_FACE)
+        while exp.More():
+            face = topods.Face(exp.Current())
+            loc = TopLoc_Location()
+            tri = BRep_Tool.Triangulation(face, loc)
+            if tri is not None and tri.NbNodes() >= 3 and tri.NbTriangles() >= 1:
+                trsf = loc.Transformation()
+                base = len(verts)
+                for i in range(1, tri.NbNodes() + 1):
+                    p = tri.Node(i).Transformed(trsf)
+                    verts.append((float(p.X()), float(p.Y()), float(p.Z())))
+                rev = face.Orientation() == TopAbs_REVERSED
+                for t_i in range(1, tri.NbTriangles() + 1):
+                    n1, n2, n3 = tri.Triangle(t_i).Get()
+                    a, b, c = base + n1 - 1, base + n2 - 1, base + n3 - 1
+                    tris.append((a, c, b) if rev else (a, b, c))
+            exp.Next()
+        return (tuple(verts), tuple(tris)) if verts and tris else None
+    except Exception:
+        return None
+
+
 def export_part_glb(
     part: Any,
     path: str | Path | None = None,

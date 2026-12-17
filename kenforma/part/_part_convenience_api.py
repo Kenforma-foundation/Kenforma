@@ -100,8 +100,11 @@ class PartConvenienceMixin:
         path: str | Path | None = None,
         *,
         unit: str = 'millimeter',
+        linear_deflection_mm: float = 0.25,
+        use_occ: bool = True,
     ):
         """Export this part as a deterministic 3MF Core + Production ZIP archive."""
+        from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
         from kenforma.export.threemf_am_export import (
             ThreeMFBuildItem,
             ThreeMFMaterial,
@@ -109,8 +112,12 @@ class PartConvenienceMixin:
             export_3mf_archive,
         )
 
-        lx, ly, lz = _part_envelope_mm(self)
-        verts, tris = _box_mesh_mm(lx, ly, lz)
+        occ_mesh = tessellate_part_occ_mm(self, linear_deflection_mm=linear_deflection_mm) if use_occ else None
+        if occ_mesh is not None:
+            verts, tris = occ_mesh
+        else:
+            lx, ly, lz = _part_envelope_mm(self)
+            verts, tris = _box_mesh_mm(lx, ly, lz)
         part_name = str(getattr(self, 'name', 'Part'))
         mat_name = str(getattr(getattr(self, 'material', None), 'name', 'Al-6061-T6'))
 
