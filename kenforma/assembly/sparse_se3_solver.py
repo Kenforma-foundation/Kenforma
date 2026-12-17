@@ -50,6 +50,9 @@ class MateConstraintSE3:
     max_limit: float = 1e9
     weight: float = 1.0
     target_rotation: Optional[np.ndarray] = None
+    ref_axis1: Tuple[float, float, float] = (1.0, 0.0, 0.0)
+    ref_axis2: Tuple[float, float, float] = (1.0, 0.0, 0.0)
+    offset: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -90,14 +93,7 @@ def so3_log(rot: np.ndarray) -> np.ndarray:
     return (theta / math.sin(theta)) * w_vec
 
 
-def _add_block(
-    rows: List[int],
-    cols: List[int],
-    vals: List[float],
-    r0: int,
-    c0: int,
-    mat: np.ndarray,
-) -> None:
+def _add_block(rows: List[int], cols: List[int], vals: List[float], r0: int, c0: int, mat: np.ndarray) -> None:
     mr, mc = mat.shape
     for dr in range(mr):
         for dc in range(mc):
@@ -108,44 +104,35 @@ def _add_block(
                 vals.append(v)
 
 
-def _assemble_se3_system(
-    poses: Sequence[SE3Pose],
-    mates: Sequence[MateConstraintSE3],
-) -> Tuple[np.ndarray, List[int], List[int], List[float], int, int]:
-    rows: List[int] = []
-    cols: List[int] = []
-    vals: List[float] = []
-    res_chunks: List[np.ndarray] = []
-    r_idx = 0
-    active_limits = 0
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / max(float(np.linalg.norm(v)), 1e-12)
+
+
+def _assemble_se3_system(poses: Sequence[SE3Pose], mates: Sequence[MateConstraintSE3]) -> Tuple[np.ndarray, List[int], List[int], List[float], int, int]:
+    rows, cols, vals, res_chunks = [], [], [], []
+    r_idx, active_limits = 0, 0
 
     for m in mates:
-        w = float(m.weight)
-        k = m.kind
-        b1 = m.body1
+        w, k, b1 = float(m.weight), m.kind, m.body1
         p1_pose = poses[b1]
 
         if k == "ground":
             target_t = np.asarray(m.p1, dtype=np.float64)
             err_t = w * (p1_pose.translation - target_t)
-            if m.target_rotation is not None:
-                err_r = w * so3_log(p1_pose.rotation @ np.asarray(m.target_rotation, dtype=np.float64).T)
-            else:
-                err_r = w * so3_log(p1_pose.rotation)
-            res_chunks.append(err_t)
+            err_r = w * so3_log(
+                p1_pose.rotation @ np.asarray(m.target_rotation, dtype=np.float64).T
+                if m.target_rotation is not None else p1_pose.rotation
+            )
+            res_chunks.extend((err_t, err_r))
             _add_block(rows, cols, vals, r_idx, 6 * b1, w * np.eye(3))
-            r_idx += 3
-            res_chunks.append(err_r)
-            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, w * np.eye(3))
-            r_idx += 3
+            _add_block(rows, cols, vals, r_idx + 3, 6 * b1 + 3, w * np.eye(3))
+            r_idx += 6
 
         elif k == "coincident_point":
-            b2 = m.body2
-            p2_pose = poses[b2]
+            b2, p2_pose = m.body2, poses[m.body2]
             q1 = p1_pose.rotation @ np.asarray(m.p1, dtype=np.float64)
             q2 = p2_pose.rotation @ np.asarray(m.p2, dtype=np.float64)
-            err = w * ((p1_pose.translation + q1) - (p2_pose.translation + q2))
-            res_chunks.append(err)
+            res_chunks.append(w * ((p1_pose.translation + q1) - (p2_pose.translation + q2)))
             _add_block(rows, cols, vals, r_idx, 6 * b1, w * np.eye(3))
             _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, -w * skew3(q1))
             _add_block(rows, cols, vals, r_idx, 6 * b2, -w * np.eye(3))
@@ -153,15 +140,10 @@ def _assemble_se3_system(
             r_idx += 3
 
         elif k == "parallel_axis":
-            b2 = m.body2
-            p2_pose = poses[b2]
-            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
-            a2 = p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64)
-            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
-            a2 = a2 / max(float(np.linalg.norm(a2)), 1e-12)
-            err = w * np.cross(a1, a2)
-            res_chunks.append(err)
-            # d(a1 x a2)/dw1 = -[a2]_x (-[a1]_x) = [a2]_x [a1]_x; d/dw2 = -[a1]_x [a2]_x
+            b2, p2_pose = m.body2, poses[m.body2]
+            a1 = _unit(p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64))
+            a2 = _unit(p2_pose.rotation @ np.asarray(m.axis2, dtype=np.float64))
+            res_chunks.append(w * np.cross(a1, a2))
             _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, w * (skew3(a2) @ skew3(a1)))
             _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, -w * (skew3(a1) @ skew3(a2)))
             r_idx += 3
@@ -284,6 +266,33 @@ def _assemble_se3_system(
             res_chunks.append(np.array([w * (phi1 - ratio * phi2)], dtype=np.float64))
             _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * a1).reshape(1, 3))
             _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * ratio * a2).reshape(1, 3))
+            r_idx += 1
+
+        elif k == "screw":
+            b2, p2_pose, lead = m.body2, poses[m.body2], float(m.value)
+            if abs(lead) < 1e-12:
+                continue
+            q1 = p1_pose.rotation @ np.asarray(m.p1, dtype=np.float64)
+            q2 = p2_pose.rotation @ np.asarray(m.p2, dtype=np.float64)
+            a1 = p1_pose.rotation @ np.asarray(m.axis1, dtype=np.float64)
+            a1 = a1 / max(float(np.linalg.norm(a1)), 1e-12)
+            diff = (p2_pose.translation + q2) - (p1_pose.translation + q1)
+            s = float(np.dot(diff, a1)) - float(m.offset)
+            u1 = p1_pose.rotation @ np.asarray(m.ref_axis1, dtype=np.float64)
+            u2 = p2_pose.rotation @ np.asarray(m.ref_axis2, dtype=np.float64)
+            u1 = u1 - float(np.dot(u1, a1)) * a1
+            u2 = u2 - float(np.dot(u2, a1)) * a1
+            th = (
+                0.0
+                if float(np.linalg.norm(u1)) < 1e-12 or float(np.linalg.norm(u2)) < 1e-12
+                else math.atan2(float(np.dot(a1, np.cross(u1, u2))), float(np.dot(u1, u2)))
+            )
+            ang = s / lead - th
+            res_chunks.append(np.array([w * lead * math.atan2(math.sin(ang), math.cos(ang))], dtype=np.float64))
+            _add_block(rows, cols, vals, r_idx, 6 * b1, (-w * a1).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b1 + 3, (w * (a1 @ skew3(q1) - diff @ skew3(a1) + lead * a1)).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2, (w * a1).reshape(1, 3))
+            _add_block(rows, cols, vals, r_idx, 6 * b2 + 3, (-w * (a1 @ skew3(q2) + lead * a1)).reshape(1, 3))
             r_idx += 1
         else:
             raise ValueError(f"Unsupported SE(3) mate kind {k!r}")

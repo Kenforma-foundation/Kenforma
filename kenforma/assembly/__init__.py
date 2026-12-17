@@ -4896,13 +4896,19 @@ class Assembly(ConfigurationMixin):
     def _build_sparse_se3_problem(self):
         """Translate active instances and supported mates into SE(3) solver inputs.
 
+        Supports top-level ``PartInstance``s as well as rigid and flexible
+        ``SubassemblyInstance``s via :func:`collect_solve_graph`.
         Returns ``(instances, initial_poses, se3_mates)`` or ``None`` if any
-        active mate uses a kind not supported by ``sparse_se3_solver``.
+        active mate uses a kind not supported by ``sparse_se3_solver`` (storing
+        exact diagnostic reasons in ``self._last_sparse_se3_unsupported``).
         """
         from kenforma.assembly.sparse_se3_solver import MateConstraintSE3, SE3Pose
+        from kenforma.assembly.subassembly import collect_solve_graph
 
+        self._last_sparse_se3_unsupported = []
+        raw_insts, active_mates, _sub_conflicts = collect_solve_graph(self)
         active_insts = [
-            inst for inst in self._instances
+            inst for inst in raw_insts
             if not bool(getattr(inst, 'suppressed', False))
         ]
         inst_index = {id(inst): idx for idx, inst in enumerate(active_insts)}
@@ -4940,10 +4946,12 @@ class Assembly(ConfigurationMixin):
             )
             return p_tup, a_tup
 
-        for mate in self._mates:
+        unsupported: list[str] = []
+        for mate in active_mates:
             if bool(getattr(mate, 'suppressed', False)):
                 continue
             kind = getattr(mate, 'kind', None)
+            kind_label = getattr(kind, 'name', str(kind))
             if kind == MateType.FIXED:
                 ent_a = getattr(mate, 'entity_a', None)
                 inst_a = getattr(ent_a, 'instance', ent_a)
@@ -4966,7 +4974,8 @@ class Assembly(ConfigurationMixin):
             inst_a = getattr(ent_a, 'instance', None)
             inst_b = getattr(ent_b, 'instance', None)
             if id(inst_a) not in inst_index or id(inst_b) not in inst_index:
-                return None
+                unsupported.append(f'{kind_label}(unresolved_instance)')
+                continue
             b1 = inst_index[id(inst_a)]
             b2 = inst_index[id(inst_b)]
             p1, a1 = _entity_pt_axis(ent_a)
@@ -5081,8 +5090,40 @@ class Assembly(ConfigurationMixin):
                         value=ratio * rev,
                     )
                 )
+            elif kind == MateType.SCREW:
+                mech = getattr(mate, 'mech', None)
+                pitch_si = float(getattr(mech, 'pitch_si', 0.0)) if mech is not None else 0.0
+                sign = float(getattr(mech, 'sign', 1.0)) if mech is not None else 1.0
+                s0 = float(getattr(mech, 's0', 0.0)) if mech is not None else 0.0
+                _, ref1 = _entity_pt_axis(getattr(mate, 'entity_a2', None))
+                _, ref2 = _entity_pt_axis(getattr(mate, 'entity_b2', None))
+                se3_mates.append(
+                    MateConstraintSE3(kind='coaxial', body1=b1, body2=b2, p1=p1, p2=p2, axis1=a1)
+                )
+                se3_mates.append(
+                    MateConstraintSE3(kind='parallel_axis', body1=b1, body2=b2, axis1=a1, axis2=a2)
+                )
+                se3_mates.append(
+                    MateConstraintSE3(
+                        kind='screw',
+                        body1=b1,
+                        body2=b2,
+                        p1=p1,
+                        p2=p2,
+                        axis1=a1,
+                        axis2=a2,
+                        value=sign * pitch_si / (2.0 * math.pi),
+                        ref_axis1=ref1,
+                        ref_axis2=ref2,
+                        offset=s0,
+                    )
+                )
             else:
-                return None
+                unsupported.append(kind_label)
+
+        if unsupported:
+            self._last_sparse_se3_unsupported = sorted(set(unsupported))
+            return None
 
         has_ground = any(m.kind == 'ground' for m in se3_mates)
         if not has_ground and active_insts:
@@ -5107,15 +5148,22 @@ class Assembly(ConfigurationMixin):
         import time as _time
         from kenforma.assembly.solver import MateSolveResult
         from kenforma.assembly.sparse_se3_solver import solve_sparse_se3_mates
+        from kenforma.assembly.subassembly import apply_rigid_child_poses
 
         t0 = _time.perf_counter()
         built = self._build_sparse_se3_problem()
         if built is None:
+            reasons = getattr(self, '_last_sparse_se3_unsupported', None) or []
+            detail = f": {', '.join(reasons)}" if reasons else ""
             raise ValueError(
-                "Assembly contains mates not supported by the 'sparse_se3' backend"
+                f"Assembly contains mates not supported by the 'sparse_se3' backend{detail}"
             )
         active_insts, init_poses, se3_mates = built
-        n_free = sum(1 for inst in active_insts if not bool(getattr(inst, 'is_fixed', False)))
+        grounded_indices = {m.body1 for m in se3_mates if m.kind == 'ground'}
+        n_free = sum(
+            1 for idx, inst in enumerate(active_insts)
+            if not bool(getattr(inst, 'is_fixed', False)) and idx not in grounded_indices
+        )
         if not active_insts or not se3_mates:
             return MateSolveResult(
                 converged=True,
@@ -5133,12 +5181,13 @@ class Assembly(ConfigurationMixin):
             max_iterations=max(1, int(max_iter)),
             tol=float(tol),
         )
-        for inst, pose in zip(active_insts, se3_res.poses):
-            if not bool(getattr(inst, 'is_fixed', False)):
+        for idx, (inst, pose) in enumerate(zip(active_insts, se3_res.poses)):
+            if not bool(getattr(inst, 'is_fixed', False)) and idx not in grounded_indices:
                 mat = np.eye(4, dtype=np.float64)
                 mat[:3, :3] = pose.rotation
                 mat[:3, 3] = pose.translation
                 inst.transform = mat
+        apply_rigid_child_poses(self)
 
         elapsed_ms = (_time.perf_counter() - t0) * 1000.0
         return MateSolveResult(
