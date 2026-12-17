@@ -65,6 +65,45 @@ See **[docs/releases/v0.5.4.md](docs/releases/v0.5.4.md)** (plus [v0.5.3.md](doc
   - **B-Rep Evaluator & STEP Export (`kenforma/export/_step/evaluator.py`, `4,683 LOC`):** prefix-checkpoint partial rebuild (`PrefixCheckpointStore`), parallel STEP export, boolean healing (`boolean_healing_engine`), on-disk `PersistentBRepDiskCache`, per-face `IncrementalTessCache`, and content-addressed STEP output caching.
   - **Drawings (`kenforma/drawing/document.py` & `kenforma/drawing/binding/occ_attrs.py`, `4,329 LOC`):** multi-view `parallel_hlr` + `hlr_visibility_cache`, `tnp_binding_v2`, `dim_associativity_engine`, and `view_clip_engine`.
   - **Constraint & Assembly Solvers (`kenforma/solver/solver.py`, `kenforma/solver/aidl.py` `4,221 LOC`, `kenforma/assembly/__init__.py`):** `sparse_lm_solver` + `cluster_memo_cache`, typed `aidl_ir` bridge, `sparse_se3_solver` in `Assembly.solve_mates()`, and `spatial_hash_broadphase` in `Assembly.find_clashes()`.
+
+---
+
+## Hero Showcase & 5-Minute Quickstart
+
+Go from clone to validated parametric CAD, live 3D export, engineering analysis, and AI-agent MCP tooling in under 5 minutes:
+
+```bash
+git clone https://github.com/Kenforma-foundation/kenforma.git && cd kenforma
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -e .
+
+# 1. Check, run, and tour the starter part
+kenforma check examples/first_hour.kenforma
+kenforma run examples/first_hour.kenforma
+kenforma tour
+
+# 2. Export 3D mesh, run engineering release-gate, diff revisions, and render views
+kenforma export examples/filleted_block.kenforma --format glb --out out/block.glb
+kenforma analyze examples/filleted_block.kenforma --mode release-gate --json
+kenforma diff examples/filleted_block.kenforma examples/open_box.kenforma --json
+kenforma render examples/filleted_block.kenforma --views front_34 --out out/block.png
+
+# 3. Inspect or launch the 209-tool headless MCP server
+kenforma mcp --list-tools
+```
+
+### Shipped Hero Engineering Models
+
+| Model | Path | What it demonstrates |
+|---|---|---|
+| First-Hour Guided Part + Sheet | `examples/first_hour.kenforma`, `docs/first-hour/first_hour.kendraw` | Sketch-on-face, boolean union, shop-sheet drawing |
+| 352-Feature Castle Dice Tower | `examples/castle_dice_tower.kenforma` | Dense B-Rep benchmark (`1.30 s` uncached / `1.95 s` cached / `3.42 ms` warm) |
+| Centrifugal Turbopump Impeller | `examples/turbopump_impeller.kenforma` | Parametric bladed rotor & hub geometry |
+| Cryogenic LOX/RP-1 Turbopump | `kenforma/features/occ_hero_cryo_turbopump.py` | Live-OCC multi-feature turbopump impeller + volute |
+| Shrouded ROV Marine Thruster | `kenforma/features/occ_hero_rov_thruster.py` | Live-OCC Kort nozzle, stator vanes & hub assembly |
+| Regenerative Rocket Chamber | `kenforma/features/occ_hero_rocket_engine.py` | Live-OCC contoured bell nozzle & cooling manifold |
+| 6U CubeSat Structural Bus | `kenforma/assembly/hero_cubesat_6u.py` | Multi-part aerospace bus assembly & mates |
+| End-to-End Pipeline Showcase | `examples/showcase_pipeline.py` | Part → GLB/3MF/USDA → DFM, CNC cycle & release-gate |
   - **GPU Compute & Part Kernel (`kenforma/gpu/first_paint_lod.py` `4,343 LOC`, `kenforma/part/__init__.py` `4,139 LOC`):** GPU/CUDA compute kernels (`_cuda_compute_kernels.py`), `hiz_mdi_culler`, `incremental_bvh_refit`, and `quantized_mesh_pack` wired into `FirstPaintGpuPipeline`.
 
 ### 60-Second Docker/OCC Quickstart & Hero Showcase

@@ -29,8 +29,8 @@ Bash): `py -3.12 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`,
 (`kenforma check`, `run`, `tour`) no longer needs `PYTHONUTF8=1`; it
 replaces unencodable status glyphs when the console is cp1252. The
 test suite still needs `$env:PYTHONUTF8=1` (598 failures at the
-default encoding). Pin a release with `git checkout v0.1.0` (latest
-tag; v0.1.1 is not tagged yet).
+default encoding). Pin the latest release with `git checkout v0.5.4`
+(or the original first-hour baseline `git checkout v0.1.0`).
 
 Hour path after install — sketch, a U/D/I boolean, a shop-sheet □ —
 is [docs/first-hour.md](docs/first-hour.md). In the app: **Help → Hour
@@ -91,8 +91,8 @@ git clone https://github.com/Kenforma-foundation/kenforma.git
 cd kenforma
 ```
 
-Downstream users: pin a release with `git checkout v0.1.0` (latest
-tag; `v0.1.1` is not tagged yet). Cloning `main` tracks development.
+Downstream users: pin the latest release with `git checkout v0.5.4`
+(or the original first-hour baseline `git checkout v0.1.0`). Cloning `main` tracks development.
 
 ### Step 2 — Create a venv, then install (choose one)
 
@@ -166,6 +166,30 @@ python -m kenforma.ui
 That file is two sketches, two extrudes, and `part.union`. The sibling
 sheet `docs/first-hour/first_hour.kendraw` consumes a shop-sheet □.
 Drawing preview needs `pythonocc-core`; the part does not.
+
+### Step 5 — Headless CLI, MCP & Docker quickstart
+
+Run Kenforma headlessly in CI, scripts, or AI-agent workflows without launching Qt:
+
+```bash
+# Validate, inspect, export, analyze, diff, and render
+kenforma check examples/first_hour.kenforma
+kenforma export examples/filleted_block.kenforma --format glb --out out/block.glb
+kenforma analyze examples/filleted_block.kenforma --mode dfm --json
+kenforma diff examples/filleted_block.kenforma examples/open_box.kenforma --json
+kenforma render examples/filleted_block.kenforma --views front_34 --out out/block.png
+
+# Headless MCP server (209 CAD/CAE/CAM tools over stdio JSON-RPC 2.0)
+kenforma mcp --list-tools
+kenforma mcp --workspace . --allow-occ
+```
+
+Or run the turnkey OpenCASCADE 8.0.1.2 container (`Dockerfile` + `docker/environment-occ.yml`):
+
+```bash
+docker build -t kenforma .
+docker run --rm kenforma check examples/first_hour.kenforma
+```
 
 ---
 
