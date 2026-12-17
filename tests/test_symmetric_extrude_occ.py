@@ -70,7 +70,7 @@ def _circle(part, plane, name, radius_mm=4.0, at=(0.0, 0.0)):
 
 def _evaluate(part):
     evaluator = FeatureEvaluator(part)
-    _compound, shapes = evaluator.evaluate()
+    _compound, shapes = evaluator.evaluate(use_cache=False)
     assert shapes, f'{part.name} built no solid'
     return evaluator, shapes[0]
 

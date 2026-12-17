@@ -723,7 +723,7 @@ class TestCutLoftViewportMesh:
         assert getattr(meshes, 'replace_sdf', False) is True
 
         ev = FeatureEvaluator(part, posed=False)
-        _compound, shapes = ev.evaluate()
+        _compound, shapes = ev.evaluate(use_cache=False)
         final = tessellate_shape(copy_solid(shapes[0]))
         tool = tessellate_shape(copy_solid(ev._lookup_seed('Bore')[0]))
         mesh = meshes.meshes[0]
