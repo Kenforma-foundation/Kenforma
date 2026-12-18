@@ -5,7 +5,7 @@ Ken (剣) · Forma (Latin) — The blade that shapes
 GPU-native, text-driven, git-native parametric CAD.
 """
 
-__version__ = '0.5.4'
+__version__ = '0.5.5'
 __author__  = 'Andrew Duggleby'
 
 
