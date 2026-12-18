@@ -7629,7 +7629,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 all_x += [bbox.min[0], bbox.max[0]]
                 all_y += [bbox.min[1], bbox.max[1]]
                 all_z += [bbox.min[2], bbox.max[2]]
-            for mesh in (getattr(self, '_imported_meshes', None) or ()):
+            for mesh in (self.__dict__.get('_imported_meshes') or ()):
                 mbb = getattr(mesh, 'bbox_si', None)
                 if mbb is not None:
                     all_x += [float(mbb[0][0]), float(mbb[1][0])]

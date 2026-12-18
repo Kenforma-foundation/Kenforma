@@ -1595,31 +1595,34 @@ def assembly_viewport_leaves(assembly):
         return getattr(assembly, 'instances', ()) or ()
     from kenforma.assembly.subassembly import iter_world_leaves
 
-    return [
-        inst for inst in iter_world_leaves(assembly, include_suppressed=False)
-        if not bool(getattr(inst, 'suppressed', False))
-    ]
+    direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
+    leaves = []
+    for inst in iter_world_leaves(assembly, include_suppressed=False):
+        if bool(getattr(inst, 'suppressed', False)):
+            continue
+        if id(inst) not in direct_ids and getattr(inst, 'transform', None) is not None:
+            try:
+                inst._world_leaf_transform = np.array(inst.transform, dtype=float, copy=True)
+            except Exception:
+                pass
+        leaves.append(inst)
+    return leaves
 
 
 def instance_world_transform(inst) -> np.ndarray:
-    """``effective_transform @ part.pose``.
+    """``(_initial_transform or transform) @ part.pose``.
 
-    Prefers the live world ``transform`` (updated by ``solve()`` and
-    ``SubassemblyInstance.set_pose()``), falling back to ``_initial_transform``
-    only when ``transform`` is absent or still identity.
+    Flat assembly instances keep ``_initial_transform`` priority (so mate solves
+    do not walk the camera). Nested subassembly leaves carry their composed
+    world matrix in ``_world_leaf_transform``.
     """
     from kenforma.assembly.explode import apply_explode_translation
-    raw_T = getattr(inst, 'transform', None)
-    initial = getattr(inst, '_initial_transform', None)
-    if raw_T is None:
-        T = initial
+    world_leaf = getattr(inst, '_world_leaf_transform', None)
+    if world_leaf is not None:
+        T = world_leaf
     else:
-        T = np.asarray(raw_T, dtype=float)
-        if initial is not None:
-            init_arr = np.asarray(initial, dtype=float)
-            if np.allclose(T, np.eye(4), atol=1e-6) and not np.allclose(
-                    init_arr, np.eye(4), atol=1e-6):
-                T = init_arr
+        initial = getattr(inst, '_initial_transform', None)
+        T = initial if initial is not None else getattr(inst, 'transform', None)
     return apply_explode_translation(
         inst, compose_part_pose(T, getattr(inst, 'part', None)))
 

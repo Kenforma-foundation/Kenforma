@@ -250,6 +250,7 @@ def filter_resolved_part_undrawn(
         item for item in undrawn_list
         if item[1] not in _OCC_RESOLVABLE_KINDS
         or 'lines mixed with circles or arcs' in str(item[2])
+        or 'angled datum plane' in str(item[2])
     ]
 
 
