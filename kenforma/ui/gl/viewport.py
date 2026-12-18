@@ -49,6 +49,7 @@ from kenforma.ui.gl           import _GL_AVAILABLE, gl_surface_format
 from kenforma.ui.gl.camera    import OrbitCamera, screen_up
 from kenforma.ui.gl.compiler  import (
     BVH_THRESHOLD, GlslSdfCompiler,
+    assembly_viewport_leaves,
     compose_part_pose as _compose_part_pose,
     instance_world_transform,
     part_fit_aabb,
@@ -1284,7 +1285,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         # the clock identity matches so a 1M first load does not
         # pay N extra Python calls (#3113 R2).
         clock = getattr(assembly, '_visibility_clock', None)
-        insts = assembly.instances
+        insts = assembly_viewport_leaves(assembly)
         n = len(insts)
         materials = [None] * n
         transparencies = [1.0] * n
@@ -3632,13 +3633,14 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if meshes is None or meshes.is_empty():
             return
         pick = getattr(self, '_pick_mode', False)
-        kwargs = {}
         if pick:
             kwargs = {
                 'albedo': KenformaGLViewport._imported_pick_albedo(self),
                 'depth_test': False,
                 'flat_color': True,
             }
+        else:
+            kwargs = {'depth_test': True}
         injected = getattr(self, '_imported_gl', None)
         try:
             from kenforma.ui.gl.imported_mesh import ImportedMeshDrawer
@@ -7619,7 +7621,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
 
         try:
             all_x, all_y, all_z = [], [], []
-            for inst in assembly.instances:
+            for inst in assembly_viewport_leaves(assembly):
                 if inst.part is None or part_is_featureless(inst.part):
                     continue
                 bbox = compiler._part_world_bbox(
@@ -7627,6 +7629,12 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 all_x += [bbox.min[0], bbox.max[0]]
                 all_y += [bbox.min[1], bbox.max[1]]
                 all_z += [bbox.min[2], bbox.max[2]]
+            for mesh in (getattr(self, '_imported_meshes', None) or ()):
+                mbb = getattr(mesh, 'bbox_si', None)
+                if mbb is not None:
+                    all_x += [float(mbb[0][0]), float(mbb[1][0])]
+                    all_y += [float(mbb[0][1]), float(mbb[1][1])]
+                    all_z += [float(mbb[0][2]), float(mbb[1][2])]
 
             if all_x and all_y and all_z:
                 self._camera.fit(
