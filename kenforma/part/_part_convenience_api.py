@@ -17,6 +17,9 @@ def _part_envelope_mm(part: Any) -> tuple[float, float, float]:
     ys: list[float] = []
     zs: list[float] = []
     for feat in getattr(part, 'features', ()) or ():
+        fkind = str(getattr(feat, 'kind', '') or '')
+        if fkind.startswith('cut_') or fkind in ('hole', 'thread_hole', 'difference'):
+            continue
         try:
             bb = part.feature_bbox_si(feat)
         except Exception:

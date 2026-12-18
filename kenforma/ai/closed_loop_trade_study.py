@@ -137,11 +137,22 @@ def render_pareto_svg(
         f'text-anchor="middle" fill="#111111">{_xml_escape(title)}</text>',
         f'  <rect x="{pad_l:.1f}" y="{pad_t:.1f}" width="{plot_w:.1f}" height="{plot_h:.1f}" '
         'fill="#f8fafc" stroke="#64748b" stroke-width="1"/>',
-        f'  <text x="{pad_l + 0.5 * plot_w:.1f}" y="{h - 14.0:.1f}" font-size="11" '
+        f'  <text x="{pad_l + 0.5 * plot_w:.1f}" y="{h - 10.0:.1f}" font-size="11" '
         'text-anchor="middle" fill="#334155">Mass (kg) — lower is better</text>',
-        f'  <text x="18.0" y="{pad_t + 0.5 * plot_h:.1f}" font-size="11" text-anchor="middle" '
-        f'fill="#334155" transform="rotate(-90 18.0 {pad_t + 0.5 * plot_h:.1f})">Unit Cost ($) — lower is better</text>',
+        f'  <text x="16.0" y="{pad_t + 0.5 * plot_h:.1f}" font-size="11" text-anchor="middle" '
+        f'fill="#334155" transform="rotate(-90 16.0 {pad_t + 0.5 * plot_h:.1f})">Unit Cost ($) — lower is better</text>',
     ]
+
+    # Numeric tick marks & labels (min / mid / max) on X (Mass kg) and Y (Unit Cost $) axes
+    for frac in (0.0, 0.5, 1.0):
+        m_val = m_lo + frac * (m_hi - m_lo)
+        tx = _sx(m_val)
+        lines.append(f'  <line x1="{tx:.2f}" y1="{pad_t + plot_h:.1f}" x2="{tx:.2f}" y2="{pad_t + plot_h + 4.0:.1f}" stroke="#64748b" stroke-width="1"/>')
+        lines.append(f'  <text x="{tx:.2f}" y="{pad_t + plot_h + 15.0:.1f}" font-size="9" text-anchor="middle" fill="#475569">{m_val:.2f}</text>')
+        c_val = c_lo + frac * (c_hi - c_lo)
+        ty = _sy(c_val)
+        lines.append(f'  <line x1="{pad_l - 4.0:.1f}" y1="{ty:.2f}" x2="{pad_l:.1f}" y2="{ty:.2f}" stroke="#64748b" stroke-width="1"/>')
+        lines.append(f'  <text x="{pad_l - 7.0:.1f}" y="{ty + 3.0:.2f}" font-size="9" text-anchor="end" fill="#475569">${c_val:.0f}</text>')
 
     # Pareto rank-1 polyline sorted by ascending mass
     front = sorted(
@@ -205,6 +216,56 @@ def _pareto_ranks_feasible_first(rows: list[dict[str, float]], feasible_flags: l
     return ranks
 
 
+def _part_structural_section(part: Any, *, use_occ: bool) -> tuple[float, float, float, float]:
+    """Return ``(thick_mm, width_mm, length_mm, fill_fraction)`` without inflating cuts into bbox."""
+    from kenforma.part._part_convenience_api import _part_envelope_mm
+
+    if use_occ:
+        try:
+            from OCC.Core.Bnd import Bnd_Box
+            from OCC.Core.BRepBndLib import brepbndlib
+            from OCC.Core.BRepGProp import brepgprop
+            from OCC.Core.GProp import GProp_GProps
+            from kenforma.export._step.evaluator import FeatureEvaluator
+
+            comp, shapes = FeatureEvaluator(part).evaluate()
+            target = comp if comp is not None else (shapes[0] if shapes else None)
+            if target is not None:
+                box = Bnd_Box()
+                brepbndlib.AddOptimal(target, box, True, False)
+                xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+                dx = max(float(xmax - xmin), 1.0)
+                dy = max(float(ymax - ymin), 1.0)
+                dz = max(float(zmax - zmin), 1.0)
+                vp = GProp_GProps()
+                brepgprop.VolumeProperties(target, vp)
+                vol_solid = max(float(vp.Mass()), 1e-6)
+                fill = max(0.05, min(1.0, vol_solid / max(dx * dy * dz, 1e-6)))
+                dims = sorted((dx, dy, dz))
+                return dims[0], dims[1], dims[2], fill
+        except Exception:
+            pass
+
+    lx, ly, lz = _part_envelope_mm(part)
+    dims = sorted((max(float(lx), 1.0), max(float(ly), 1.0), max(float(lz), 1.0)))
+    vol_bbox = dims[0] * dims[1] * dims[2]
+    vol_cut = 0.0
+    for feat in getattr(part, "features", ()) or ():
+        fkind = str(getattr(feat, "kind", "") or "")
+        if fkind.startswith("cut_") or fkind in ("hole", "thread_hole"):
+            try:
+                bb = part.feature_bbox_si(feat)
+            except Exception:
+                bb = None
+            if bb is not None and len(bb) == 2:
+                lo, hi = bb
+                vol_cut += max(0.0, (float(hi[0]) - float(lo[0])) * 1000.0) * max(
+                    0.0, (float(hi[1]) - float(lo[1])) * 1000.0
+                ) * max(0.0, (float(hi[2]) - float(lo[2])) * 1000.0)
+    fill = max(0.05, min(1.0, (vol_bbox - vol_cut) / max(vol_bbox, 1e-6)))
+    return dims[0], dims[1], dims[2], fill
+
+
 def run_closed_loop_part_trade_study(
     study_name: str,
     part_factory: Callable[..., Any],
@@ -219,7 +280,6 @@ def run_closed_loop_part_trade_study(
     if not param_grid:
         raise ValueError("param_grid must be non-empty")
     cfg = constraints or ParametricTradeConstraints()
-    from kenforma.part._part_convenience_api import _part_envelope_mm
 
     raw_metrics: list[dict[str, float]] = []
     staged: list[tuple[str, dict[str, Any], str, bool, bool, str, tuple[str, ...], bool, tuple[str, ...]]] = []
@@ -228,9 +288,7 @@ def run_closed_loop_part_trade_study(
         params = dict(pmap)
         part = part_factory(**params)
         part_name = str(getattr(part, "name", cid))
-        lx, ly, lz = _part_envelope_mm(part)
-        dims = sorted((max(float(lx), 1.0), max(float(ly), 1.0), max(float(lz), 1.0)))
-        thick_mm, width_mm, length_mm = dims[0], dims[1], dims[2]
+        thick_mm, width_mm, length_mm, fill_frac = _part_structural_section(part, use_occ=use_occ)
         eff_span = float(span_mm) if span_mm is not None else length_mm
 
         dfm = part.analyze_dfm(use_occ=use_occ)
@@ -243,10 +301,12 @@ def run_closed_loop_part_trade_study(
         gate_verdict = str(getattr(gate, "verdict", "NO-GO"))
         gate_ok = gate_verdict in ("GO", "PASS")
         failed_gates = tuple(c.gate_id for c in getattr(gate, "checks", ()) if not c.passed)
-        mass_kg = float(getattr(gate, "mass_kg", 0.0))
+        raw_mass_kg = float(getattr(gate, "mass_kg", 0.0))
+        mass_kg = raw_mass_kg if use_occ else raw_mass_kg * fill_frac
 
-        # Cantilever bending safety factor from part envelope & material yield strength
-        sigma_mpa = (6.0 * max(float(applied_load_n), 1e-6) * eff_span) / (width_mm * thick_mm * thick_mm)
+        # Effective cantilever section modulus scaled by solid fill fraction so pockets reduce SF
+        z_eff_mm3 = (width_mm * thick_mm * thick_mm / 6.0) * fill_frac
+        sigma_mpa = (max(float(applied_load_n), 1e-6) * eff_span) / max(z_eff_mm3, 1e-9)
         sf = _yield_strength_mpa(getattr(part, "material", None)) / max(sigma_mpa, 1e-9)
 
         reasons: list[str] = []
