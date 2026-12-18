@@ -156,6 +156,7 @@ TARGETED_SUBSET: tuple[str, ...] = (
     'tests/test_vent_release_notes.py',
     'tests/test_visit_exodus_smoke.py',
     'tests/test_w18_onboarding_docs_smoke.py',
+    'tests/test_w20_public_dist_audit.py',
 )
 
 #: Node ids that ``ci.yml`` deselects from files on ``TARGETED_SUBSET``.
