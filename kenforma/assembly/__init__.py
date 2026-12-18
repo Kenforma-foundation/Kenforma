@@ -5240,6 +5240,30 @@ class Assembly(ConfigurationMixin):
                     return res
         return self.solve(tol=tol, max_iter=max_iter, verbose=verbose, backend=backend)
 
+    def export_glb(
+        self,
+        path: str | Path,
+        *,
+        linear_deflection_mm: float = 0.25,
+        use_occ: bool = True,
+    ):
+        """Export this assembly (including nested subassemblies) to instanced GLB 2.0."""
+        from kenforma.assembly._instanced_export import export_assembly_glb_instanced
+
+        return export_assembly_glb_instanced(
+            self,
+            path,
+            linear_deflection_mm=linear_deflection_mm,
+            use_occ=use_occ,
+        )
+
+    def export_step(self, path: str | Path):
+        """Export this assembly to STEP with deduplicated ``PartEvalCache`` evaluation."""
+        from kenforma.assembly._instanced_export import export_assembly_step_dedup
+
+        dest, _n_inst, _n_unique = export_assembly_step_dedup(self, path)
+        return dest
+
     def __setstate__(self, state) -> None:
         self.__dict__.update(state)
         self.__dict__.setdefault('_external_references', [])
