@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -63,4 +64,7 @@ def test_setup_py_packaging_and_entry_point_consistency() -> None:
 
     assert re.match(r"^\d+\.\d+\.\d+", kenforma.__version__), f"Invalid __version__: {kenforma.__version__!r}"
     assert callable(cli_main)
-    assert "OCC" not in sys.modules
+    subprocess.run(
+        [sys.executable, "-c", "import sys, kenforma, kenforma.runner; assert 'OCC' not in sys.modules"],
+        check=True,
+    )
