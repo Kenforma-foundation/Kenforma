@@ -152,28 +152,27 @@ def _overlay_failure(exc: BaseException) -> str:
 
 
 def look_at_mvp(camera, width: int, height: int) -> np.ndarray:
-    """Column-major 4×4 matching the ray-marcher's camera basis.
+    """Row-major 4×4 MVP matching the SDF ray-marcher's Z-up basis and fov scale.
 
-    ``fwd = normalize(target - pos)``, world Y up, then
-    ``right = normalize(cross(fwd, Y))``, ``up = cross(right, fwd)``.
+    Uses :func:`kenforma.gpu.view_basis.pole_safe_basis` with
+    :func:`kenforma.ui.gl.camera.screen_up` (world +Z default) and
+    ``f = 2.0 / tan(fov / 2)`` so every 3D point projects to the exact
+    same NDC ``(x, y)`` as ``shaders.py``'s ``uv = (frag - res*0.5)/res.y``.
     """
+    from kenforma.gpu.view_basis import pole_safe_basis
+    from kenforma.ui.gl.camera import screen_up
+
     eye = np.asarray(camera.position(), dtype=np.float64)
     target = np.asarray(camera.target, dtype=np.float64)
-    fwd = target - eye
-    norm = float(np.linalg.norm(fwd))
-    if norm < 1e-12:
-        fwd = np.array([0.0, 0.0, -1.0])
-    else:
-        fwd = fwd / norm
-    world_up = np.array([0.0, 1.0, 0.0], dtype=np.float64)
-    right = np.cross(fwd, world_up)
-    rnorm = float(np.linalg.norm(right))
-    if rnorm < 1e-12:
-        world_up = np.array([0.0, 0.0, 1.0], dtype=np.float64)
-        right = np.cross(fwd, world_up)
-        rnorm = float(np.linalg.norm(right)) or 1.0
-    right = right / rnorm
-    up = np.cross(right, fwd)
+    ref_up = screen_up(camera)
+    if ref_up is None:
+        ref_up = (0.0, 0.0, 1.0)
+    try:
+        fwd, right, up = pole_safe_basis(eye, target, ref_up)
+    except ValueError:
+        fwd = np.array([0.0, 0.0, -1.0], dtype=np.float64)
+        right = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+        up = np.array([0.0, 1.0, 0.0], dtype=np.float64)
 
     view = np.eye(4, dtype=np.float64)
     view[0, 0:3] = right
@@ -185,15 +184,17 @@ def look_at_mvp(camera, width: int, height: int) -> np.ndarray:
 
     aspect = float(width) / float(height) if height else 1.0
     fov = float(getattr(camera, 'fov', 45.0))
-    near = max(0.001, float(getattr(camera, 'distance', 0.35)) * 0.05)
-    far = max(near + 1.0, float(getattr(camera, 'distance', 0.35)) * 20.0)
+    dist = float(getattr(camera, 'distance', 0.35))
+    near = max(0.001, dist * 0.05)
+    far = max(near + 10.0, dist * 50.0)
     proj = _perspective(fov, aspect, near, far)
-    return (proj @ view).astype(np.float32)
+    return np.ascontiguousarray(proj @ view, dtype=np.float32)
 
 
 def _perspective(fov_deg: float, aspect: float, near: float, far: float
                  ) -> np.ndarray:
-    f = 1.0 / math.tan(math.radians(fov_deg) * 0.5)
+    """Perspective matrix matching the SDF ray-marcher's ``uv ± 0.5`` (``f = 2/tan``)."""
+    f = 2.0 / math.tan(math.radians(fov_deg) * 0.5)
     m = np.zeros((4, 4), dtype=np.float64)
     m[0, 0] = f / (aspect if aspect else 1.0)
     m[1, 1] = f
@@ -299,7 +300,8 @@ class ImportedMeshDrawer:
         eye = camera.position()
         gl.glUseProgram(self._program)
         loc = gl.glGetUniformLocation(self._program, 'uMVP')
-        gl.glUniformMatrix4fv(loc, 1, gl.GL_TRUE, mvp)
+        gl.glUniformMatrix4fv(
+            loc, 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
         gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uCamPos'),
                        float(eye[0]), float(eye[1]), float(eye[2]))
         gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uAlbedo'),
