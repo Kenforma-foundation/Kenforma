@@ -219,3 +219,182 @@ def resolve_part_occ_fallback(
         if item[1] not in _OCC_RESOLVABLE_KINDS
     ]
     return mesh, remaining
+
+
+def filter_resolved_part_undrawn(
+    part: Any,
+    undrawn: Sequence[tuple[str, str, str]],
+    meshes: Any,
+) -> list[tuple[str, str, str]]:
+    """Drop OCC-resolvable undrawn notices once ``meshes`` carries a fallback tessellation."""
+    undrawn_list = list(undrawn or ())
+    if not undrawn_list or meshes is None or meshes.is_empty():
+        return undrawn_list
+    if not has_occ_resolvable_undrawn(part, undrawn_list):
+        return undrawn_list
+    return [
+        item for item in undrawn_list
+        if item[1] not in _OCC_RESOLVABLE_KINDS
+        or 'lines mixed with circles or arcs' in str(item[2])
+    ]
+
+
+def transform_occ_mesh(
+    mesh: ViewportOccMesh,
+    transform_si: Any,
+    *,
+    feature_name: str | None = None,
+):
+    """Place ``mesh`` into world space via a 4x4 SI transform and return a ``TessellationMesh``."""
+    from kenforma.geometry.step_tessellate import TessellationMesh
+
+    mat = np.asarray(transform_si, dtype=np.float64)
+    if mat.shape != (4, 4):
+        mat = np.eye(4, dtype=np.float64)
+    rot = mat[:3, :3]
+    trans = mat[:3, 3]
+
+    verts_w = (mesh.vertices_m.astype(np.float64) @ rot.T + trans).astype(np.float32)
+    try:
+        nrm_mat = np.linalg.inv(rot).T
+    except np.linalg.LinAlgError:
+        nrm_mat = rot
+    nrm_w = mesh.normals.astype(np.float64) @ nrm_mat.T
+    norms = np.linalg.norm(nrm_w, axis=1, keepdims=True)
+    safe = np.where(norms > 1e-12, norms, 1.0)
+    nrm_w = np.where(
+        norms > 1e-12, nrm_w / safe, np.array([[0.0, 0.0, 1.0]], dtype=np.float64),
+    ).astype(np.float32)
+
+    bmin = tuple(float(x) for x in np.min(verts_w, axis=0))
+    bmax = tuple(float(x) for x in np.max(verts_w, axis=0))
+    return TessellationMesh(
+        feature_name=feature_name or mesh.part_name,
+        positions=verts_w.tolist(),
+        indices=mesh.indices.tolist(),
+        normals=nrm_w.tolist(),
+        bbox_si=(bmin, bmax),
+    )
+
+
+def _instance_world_xform(inst: Any) -> np.ndarray:
+    try:
+        from kenforma.ui.gl.compiler import instance_world_transform
+
+        return np.asarray(instance_world_transform(inst), dtype=np.float64)
+    except Exception:
+        raw = getattr(inst, 'transform', None)
+        if raw is not None:
+            arr = np.asarray(raw, dtype=np.float64)
+            if arr.shape == (4, 4):
+                return arr
+        return np.eye(4, dtype=np.float64)
+
+
+def _iter_visible_assembly_leaves(assembly: Any):
+    try:
+        from kenforma.assembly.subassembly import iter_world_leaves
+
+        leaves = iter_world_leaves(assembly, include_suppressed=False)
+    except Exception:
+        leaves = getattr(assembly, 'instances', ()) or ()
+    for inst in leaves:
+        if inst is None or getattr(inst, 'part', None) is None:
+            continue
+        if bool(getattr(inst, 'suppressed', False)):
+            continue
+        if bool(getattr(inst, 'hidden', False)) or getattr(inst, 'visible', True) is False:
+            continue
+        yield inst
+
+
+def collect_assembly_occ_fallback(
+    assembly: Any,
+    undrawn: Sequence[tuple[str, str, str]] = (),
+    *,
+    linear_deflection_mm: float = 0.25,
+):
+    """Tessellate assembly leaves needing OCC/Sub-D fallback and clear resolved undrawn rows.
+
+    Walks direct and nested subassembly leaves via ``iter_world_leaves``, deduplicates
+    unique ``Part`` tessellations through :func:`tessellate_part_for_viewport`, transforms
+    each leaf mesh into world space (SI metres), and returns ``(ImportedMeshSet, remaining_undrawn)``.
+    """
+    from kenforma.geometry.step_tessellate import ImportedMeshSet
+
+    undrawn_list = list(undrawn or ())
+    by_prefix: dict[str, list[tuple[str, str, str]]] = {}
+    unqualified: list[tuple[str, str, str]] = []
+    for row in undrawn_list:
+        name = str(row[0])
+        if '.' in name:
+            prefix = name.split('.', 1)[0]
+            by_prefix.setdefault(prefix, []).append(row)
+        else:
+            unqualified.append(row)
+
+    meshes = []
+    resolved_prefixes: set[str] = set()
+    resolved_unqualified: set[str] = set()
+    direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
+    nested_probe_cache: dict[str, list[tuple[str, str, str]]] = {}
+
+    for idx, inst in enumerate(_iter_visible_assembly_leaves(assembly)):
+        part = inst.part
+        inst_name = str(getattr(inst, 'name', None) or f'instance{idx}')
+        inst_rows = by_prefix.get(inst_name, ())
+        feat_names = {
+            str(getattr(f, 'name', ''))
+            for f in (getattr(part, 'features', ()) or ())
+            if getattr(f, 'name', None)
+        }
+        matching_unqual = [r for r in unqualified if str(r[0]) in feat_names]
+        candidate_rows = list(inst_rows) + matching_unqual
+        if not candidate_rows and id(inst) not in direct_ids:
+            ck = _content_key_for_part(part)
+            if ck not in nested_probe_cache:
+                try:
+                    from kenforma.ui.gl.compiler import GlslSdfCompiler
+
+                    probe = GlslSdfCompiler(occ_fallback=False)
+                    probe.compile(part)
+                    nested_probe_cache[ck] = list(probe.last_undrawn)
+                except Exception:
+                    nested_probe_cache[ck] = []
+            candidate_rows = nested_probe_cache[ck]
+        if not has_occ_resolvable_undrawn(part, candidate_rows):
+            continue
+
+        occ_mesh = tessellate_part_for_viewport(
+            part, linear_deflection_mm=linear_deflection_mm,
+        )
+        if occ_mesh is None or occ_mesh.n_triangles == 0:
+            continue
+
+        xform = _instance_world_xform(inst)
+        meshes.append(
+            transform_occ_mesh(
+                occ_mesh,
+                xform,
+                feature_name=f'{inst_name}.{occ_mesh.part_name}',
+            )
+        )
+        resolved_prefixes.add(inst_name)
+        for r in matching_unqual:
+            if r[1] in _OCC_RESOLVABLE_KINDS:
+                resolved_unqualified.add(str(r[0]))
+
+    if not meshes:
+        return ImportedMeshSet(), undrawn_list
+
+    remaining: list[tuple[str, str, str]] = []
+    for row in undrawn_list:
+        name, kind = str(row[0]), row[1]
+        if kind in _OCC_RESOLVABLE_KINDS:
+            if '.' in name and name.split('.', 1)[0] in resolved_prefixes:
+                continue
+            if name in resolved_unqualified:
+                continue
+        remaining.append(row)
+
+    return ImportedMeshSet(meshes=meshes), remaining

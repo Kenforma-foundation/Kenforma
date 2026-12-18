@@ -83,7 +83,7 @@ def reset_pack_calls() -> None:
     _pack_calls = 0
 
 
-def collect_imported_meshes(part) -> ImportedMeshSet:
+def collect_imported_meshes(part, *, undrawn=None) -> ImportedMeshSet:
     """Tessellate active imported bodies (and OCC fallback meshes for skipped SDF features).
 
     A pairing mismatch (``zip(..., strict=True)``) or any other
@@ -99,21 +99,52 @@ def collect_imported_meshes(part) -> ImportedMeshSet:
 
     if result.is_empty():
         try:
-            from kenforma.ui.gl.compiler import GlslSdfCompiler
             from kenforma.ui.gl._occ_mesh_fallback import (
                 has_occ_resolvable_undrawn,
                 tessellate_part_for_viewport,
             )
 
-            probe = GlslSdfCompiler(occ_fallback=False)
-            probe.compile(part)
-            if has_occ_resolvable_undrawn(part, probe.last_undrawn):
+            if undrawn is None:
+                from kenforma.ui.gl.compiler import GlslSdfCompiler
+
+                probe = GlslSdfCompiler(occ_fallback=False)
+                probe.compile(part)
+                undrawn_rows = probe.last_undrawn
+            else:
+                undrawn_rows = undrawn
+            if has_occ_resolvable_undrawn(part, undrawn_rows):
                 fb = tessellate_part_for_viewport(part)
                 if fb is not None and not fb.n_triangles == 0:
                     result.meshes.append(fb.to_tessellation_mesh())
         except Exception:
             pass
     return result
+
+
+def collect_assembly_imported_meshes(
+    assembly,
+    undrawn=(),
+    *,
+    linear_deflection_mm: float = 0.25,
+) -> tuple[ImportedMeshSet, list]:
+    """Collect world-transformed OCC/Sub-D fallback meshes for assembly leaves."""
+    try:
+        from kenforma.ui.gl._occ_mesh_fallback import collect_assembly_occ_fallback
+
+        return collect_assembly_occ_fallback(
+            assembly, undrawn, linear_deflection_mm=linear_deflection_mm,
+        )
+    except Exception:
+        return ImportedMeshSet(), list(undrawn or ())
+
+
+def filter_resolved_part_undrawn(part, undrawn, meshes: ImportedMeshSet) -> list:
+    """Drop OCC-resolvable undrawn notices once ``meshes`` carries a fallback mesh."""
+    from kenforma.ui.gl._occ_mesh_fallback import (
+        filter_resolved_part_undrawn as _filter_resolved_part_undrawn,
+    )
+
+    return _filter_resolved_part_undrawn(part, undrawn, meshes)
 
 
 def _overlay_failure(exc: BaseException) -> str:

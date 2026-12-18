@@ -1121,8 +1121,13 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             else:
                 self._camera.frame_empty_document()
 
-        from kenforma.ui.gl.imported_mesh import collect_imported_meshes
-        self._imported_meshes = collect_imported_meshes(part)
+        from kenforma.ui.gl.imported_mesh import (
+            collect_imported_meshes, filter_resolved_part_undrawn,
+        )
+        self._imported_meshes = collect_imported_meshes(part, undrawn=undrawn)
+        if not self._imported_meshes.is_empty() and undrawn:
+            self._show_undrawn_notice(filter_resolved_part_undrawn(
+                part, notice_after_fallback(undrawn, collected) if collected else undrawn, self._imported_meshes))
         # Class method so a camera-only host (no picture attrs, no
         # bound _release_sketch_pictures) still runs the real path.
         # The method itself is a no-op when the drawer is absent.
@@ -1222,7 +1227,10 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         self._loft_fallback_meshes = None
         self._sdf_glsl  = compiler.update_assembly(assembly)
         self._dense_paint_cost = None
-        self._show_undrawn_notice(getattr(compiler, 'last_undrawn', []))
+        from kenforma.ui.gl.imported_mesh import collect_assembly_imported_meshes
+        self._imported_meshes, asm_undrawn = collect_assembly_imported_meshes(
+            assembly, getattr(compiler, 'last_undrawn', []))
+        self._show_undrawn_notice(asm_undrawn)
         stats = compiler.last_compile_stats
         plan = plan_for_kind(REBUILD if stats is None else stats.update)
         self._last_upload_plan = plan
