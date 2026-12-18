@@ -1,0 +1,221 @@
+"""Live-OCC B-Rep tessellation fallback for desktop 3D viewport compilation.
+
+When ``GlslSdfCompiler`` skips features that the pure-Python SDF emitter cannot
+express (e.g. ``import_step``, ``subd_hull``, YZ/XZ circle/ellipse extrudes,
+multi-loop sketches with bolt-hole patterns), this module tessellates the live
+OCC B-Rep via ``tessellate_part_occ_mm`` (with content-key LRU caching so
+repeated assembly instances only tessellate once) and converts the mesh to SI
+metres with per-triangle normals and AABB bounds.
+
+Zero eager OCC, PyQt6, or OpenGL imports at module load.
+"""
+from __future__ import annotations
+
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import Any, Sequence
+
+import numpy as np
+
+_MM_TO_M: float = 1e-3
+_CACHE_MAX_ENTRIES: int = 128
+
+# Feature kinds that live-OCC B-Rep tessellation resolves cleanly.
+# Intentionally excludes 'loft' so loft_fallback.py keeps its dedicated contract.
+_OCC_RESOLVABLE_KINDS = frozenset((
+    'extrude',
+    'cut_extrude',
+    'import_step',
+    'subd_hull',
+    'revolve',
+    'cut_revolve',
+    'sweep',
+    'cut_sweep',
+    'pattern_linear',
+    'pattern_circular',
+    'mirror',
+))
+
+
+@dataclass(frozen=True)
+class ViewportOccMesh:
+    """Tessellated B-Rep / Sub-D mesh ready for the desktop 3D viewport (SI metres)."""
+
+    part_name: str
+    content_key: str
+    vertices_m: np.ndarray   # (N, 3) float32 in SI metres
+    indices: np.ndarray      # (M, 3) int32
+    normals: np.ndarray      # (M, 3) float32 per-triangle unit normals
+    bbox_si: tuple[tuple[float, float, float], tuple[float, float, float]]
+    source: str              # 'occ' | 'subd'
+
+    @property
+    def n_vertices(self) -> int:
+        return int(self.vertices_m.shape[0])
+
+    @property
+    def n_triangles(self) -> int:
+        return int(self.indices.shape[0])
+
+    def to_tessellation_mesh(self):
+        """Convert to ``kenforma.geometry.step_tessellate.TessellationMesh`` for GL overlay."""
+        from kenforma.geometry.step_tessellate import TessellationMesh
+
+        return TessellationMesh(
+            feature_name=self.part_name,
+            positions=self.vertices_m.tolist(),
+            indices=self.indices.tolist(),
+            normals=self.normals.tolist(),
+            bbox_si=self.bbox_si,
+        )
+
+
+_VIEWPORT_MESH_CACHE: OrderedDict[tuple[str, float], ViewportOccMesh] = OrderedDict()
+
+
+def clear_viewport_occ_cache() -> None:
+    """Clear the process-level viewport OCC tessellation cache."""
+    _VIEWPORT_MESH_CACHE.clear()
+
+
+def viewport_occ_cache_size() -> int:
+    """Return number of cached unique part meshes."""
+    return len(_VIEWPORT_MESH_CACHE)
+
+
+def _content_key_for_part(part: Any) -> str:
+    try:
+        from kenforma.assembly._part_eval_cache import part_content_key
+
+        return str(part_content_key(part))
+    except Exception:
+        return f'{getattr(part, "name", "part")}:{id(part)}'
+
+
+def _compute_tri_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    v0 = verts[tris[:, 0]]
+    v1 = verts[tris[:, 1]]
+    v2 = verts[tris[:, 2]]
+    cross = np.cross(v1 - v0, v2 - v0)
+    norms = np.linalg.norm(cross, axis=1, keepdims=True)
+    safe = np.where(norms > 1e-12, norms, 1.0)
+    return np.where(norms > 1e-12, cross / safe, np.array([[0.0, 0.0, 1.0]], dtype=np.float32)).astype(np.float32)
+
+
+def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
+    """Pure-Python Sub-D mesh fallback when OCC is absent."""
+    features = list(getattr(part, 'features', ()) or ())
+    for feat in reversed(features):
+        if getattr(feat, 'kind', None) != 'subd_hull':
+            continue
+        sr = (getattr(feat, 'params', None) or {}).get('subd_result')
+        if sr is None:
+            continue
+        try:
+            from kenforma.gpu._silhouette_interior_edges import subd_result_to_triangles_mm
+
+            tri = subd_result_to_triangles_mm(sr)
+        except Exception:
+            tri = None
+        if tri is None:
+            continue
+        v_mm, f_idx = tri
+        if v_mm.size == 0 or f_idx.size == 0:
+            continue
+        verts_m = (np.asarray(v_mm, dtype=np.float32) * _MM_TO_M).reshape(-1, 3)
+        tris = np.asarray(f_idx, dtype=np.int32).reshape(-1, 3)
+        normals = _compute_tri_normals(verts_m, tris)
+        bmin = tuple(float(x) for x in np.min(verts_m, axis=0))
+        bmax = tuple(float(x) for x in np.max(verts_m, axis=0))
+        return ViewportOccMesh(
+            part_name=str(getattr(part, 'name', 'Part')),
+            content_key=key,
+            vertices_m=verts_m,
+            indices=tris,
+            normals=normals,
+            bbox_si=(bmin, bmax),
+            source='subd',
+        )
+    return None
+
+
+def tessellate_part_for_viewport(
+    part: Any,
+    *,
+    linear_deflection_mm: float = 0.25,
+) -> ViewportOccMesh | None:
+    """Tessellate ``part`` via live OCC (cached by content key) or pure-Python Sub-D fallback."""
+    key = _content_key_for_part(part)
+    cache_key = (key, round(float(linear_deflection_mm), 4))
+    cached = _VIEWPORT_MESH_CACHE.get(cache_key)
+    if cached is not None:
+        _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
+        return cached
+
+    mesh: ViewportOccMesh | None = None
+    try:
+        from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
+
+        occ_res = tessellate_part_occ_mm(part, linear_deflection_mm=linear_deflection_mm)
+    except Exception:
+        occ_res = None
+
+    if occ_res is not None:
+        raw_v, raw_t = occ_res
+        verts_m = (np.asarray(raw_v, dtype=np.float32) * _MM_TO_M).reshape(-1, 3)
+        tris = np.asarray(raw_t, dtype=np.int32).reshape(-1, 3)
+        if verts_m.shape[0] > 0 and tris.shape[0] > 0:
+            normals = _compute_tri_normals(verts_m, tris)
+            bmin = tuple(float(x) for x in np.min(verts_m, axis=0))
+            bmax = tuple(float(x) for x in np.max(verts_m, axis=0))
+            mesh = ViewportOccMesh(
+                part_name=str(getattr(part, 'name', 'Part')),
+                content_key=key,
+                vertices_m=verts_m,
+                indices=tris,
+                normals=normals,
+                bbox_si=(bmin, bmax),
+                source='occ',
+            )
+
+    if mesh is None:
+        mesh = _subd_fallback_mesh(part, key)
+
+    if mesh is not None:
+        _VIEWPORT_MESH_CACHE[cache_key] = mesh
+        while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
+            _VIEWPORT_MESH_CACHE.popitem(last=False)
+    return mesh
+
+
+def has_occ_resolvable_undrawn(
+    part: Any,
+    undrawn: Sequence[tuple[str, str, str]],
+) -> bool:
+    """True when ``undrawn`` or ``part`` contains features resolvable by OCC tessellation."""
+    if any(kind in _OCC_RESOLVABLE_KINDS for _name, kind, _reason in (undrawn or ())):
+        return True
+    for feat in getattr(part, 'features', ()) or ():
+        if getattr(feat, 'kind', None) in ('import_step', 'subd_hull'):
+            return True
+    return False
+
+
+def resolve_part_occ_fallback(
+    part: Any,
+    undrawn: Sequence[tuple[str, str, str]],
+    *,
+    linear_deflection_mm: float = 0.25,
+) -> tuple[ViewportOccMesh | None, list[tuple[str, str, str]]]:
+    """Tessellate ``part`` via OCC when resolvable features were skipped and clear their notices."""
+    undrawn_list = list(undrawn or ())
+    if not has_occ_resolvable_undrawn(part, undrawn_list):
+        return None, undrawn_list
+    mesh = tessellate_part_for_viewport(part, linear_deflection_mm=linear_deflection_mm)
+    if mesh is None:
+        return None, undrawn_list
+    remaining = [
+        item for item in undrawn_list
+        if item[1] not in _OCC_RESOLVABLE_KINDS
+    ]
+    return mesh, remaining
