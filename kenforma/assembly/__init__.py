@@ -5242,7 +5242,7 @@ class Assembly(ConfigurationMixin):
 
     def export_glb(
         self,
-        path: Union[str, Path],
+        path: str | Path,
         *,
         linear_deflection_mm: float = 0.25,
         use_occ: bool = True,
@@ -5257,7 +5257,7 @@ class Assembly(ConfigurationMixin):
             use_occ=use_occ,
         )
 
-    def export_step(self, path: Union[str, Path]):
+    def export_step(self, path: str | Path):
         """Export this assembly to STEP with deduplicated ``PartEvalCache`` evaluation."""
         from kenforma.assembly._instanced_export import export_assembly_step_dedup
 
