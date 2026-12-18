@@ -1637,12 +1637,14 @@ class GlslSdfCompiler:
     FeatureNode objects, then resolves references during compilation.
     """
 
-    def __init__(self, bool_cull=None) -> None:
+    def __init__(self, bool_cull=None, *, occ_fallback: bool = False) -> None:
         # ``_roundings_by_host`` is also a probe, called before
         # ``compile`` has run. A named lateral cap edge does
         # ``_named_face_is_lateral.add``, so both sets exist here.
         self._named_face_is_lateral = set()
         self._rounding_side_radii = {}
+        self._occ_fallback = bool(occ_fallback)
+        self.last_occ_fallback_mesh = None
         # None reads :func:`bool_cull` (default ``'auto'``). True /
         # ``'on'`` force guards; False / ``'off'`` force the main
         # emit. ``_paint_boxes`` is filled per ``compile``.
@@ -5985,6 +5987,16 @@ float sdf_scene(vec3 p) {{
     return {current_var};
 }}
 """
+        self.last_occ_fallback_mesh = None
+        if getattr(self, '_occ_fallback', False):
+            from kenforma.ui.gl._occ_mesh_fallback import resolve_part_occ_fallback
+
+            occ_mesh, remaining_undrawn = resolve_part_occ_fallback(
+                part, self.last_undrawn)
+            if occ_mesh is not None:
+                self.last_occ_fallback_mesh = occ_mesh
+                self.last_undrawn = remaining_undrawn
+
         return self._with_curvature_overlay(
             self._with_draft_overlay(glsl, part), part)
 

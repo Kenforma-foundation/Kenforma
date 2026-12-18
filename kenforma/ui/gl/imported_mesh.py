@@ -84,18 +84,36 @@ def reset_pack_calls() -> None:
 
 
 def collect_imported_meshes(part) -> ImportedMeshSet:
-    """Tessellate active imported bodies. Empty if OCC is absent.
+    """Tessellate active imported bodies (and OCC fallback meshes for skipped SDF features).
 
     A pairing mismatch (``zip(..., strict=True)``) or any other
     tessellate failure is recorded on ``ImportedMeshSet.errors`` so
     the overlay can show a message instead of going blank.
     """
     try:
-        return tessellate_imported_bodies(part)
+        result = tessellate_imported_bodies(part)
     except ValueError as exc:
         return ImportedMeshSet(errors=[_overlay_failure(exc)])
     except Exception as exc:
         return ImportedMeshSet(errors=[_overlay_failure(exc)])
+
+    if result.is_empty():
+        try:
+            from kenforma.ui.gl.compiler import GlslSdfCompiler
+            from kenforma.ui.gl._occ_mesh_fallback import (
+                has_occ_resolvable_undrawn,
+                tessellate_part_for_viewport,
+            )
+
+            probe = GlslSdfCompiler(occ_fallback=False)
+            probe.compile(part)
+            if has_occ_resolvable_undrawn(part, probe.last_undrawn):
+                fb = tessellate_part_for_viewport(part)
+                if fb is not None and not fb.n_triangles == 0:
+                    result.meshes.append(fb.to_tessellation_mesh())
+        except Exception:
+            pass
+    return result
 
 
 def _overlay_failure(exc: BaseException) -> str:
