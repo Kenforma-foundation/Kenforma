@@ -2599,8 +2599,8 @@ def solve_assembly(
 
     # Per-mate residuals (post-solve)
     mate_residuals = {}
-    for mc in mates:
-        name = mc.name or f'mate_{mates.index(mc)}'
+    for idx, mc in enumerate(mates):
+        name = mc.name or f'mate_{idx}'
         mate_residuals[name] = mc.residual()
 
     iterate_s = time.perf_counter() - t_iterate
