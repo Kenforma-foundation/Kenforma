@@ -1715,15 +1715,40 @@ def run_export_subcommand(args: argparse.Namespace) -> int:
     """Execute ``kenforma export <file> --format ... --out <path>``."""
     runner = KenformaRunner()
     result = runner.run(args.file)
-    if not result.success or result.part is None:
+    if not result.success:
+        print(f"kenforma export: failed to build {args.file}", file=sys.stderr)
+        return 1
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fmt = str(args.format).lower()
+
+    if result.part is None and result.assembly is not None:
+        asm = result.assembly
+        if fmt == 'glb':
+            asm.export_glb(out_path)
+            print(f"Exported {out_path} ({fmt})")
+            return 0
+        if fmt == 'step':
+            try:
+                asm.export_step(out_path)
+            except Exception as exc:
+                print(f"kenforma export: assembly STEP export failed: {exc}", file=sys.stderr)
+                return 1
+            print(f"Exported {out_path} ({fmt})")
+            return 0
+        print(
+            f"kenforma export: format {fmt!r} is not supported for Assembly files (use 'glb' or 'step')",
+            file=sys.stderr,
+        )
+        return 1
+
+    if result.part is None:
         print(f"kenforma export: failed to build {args.file}", file=sys.stderr)
         return 1
 
     part = result.part
     part_name = str(getattr(part, 'name', Path(args.file).stem))
-    out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fmt = str(args.format).lower()
     lx, ly, lz = _part_bbox_mm(part)
 
     if fmt == 'step':
