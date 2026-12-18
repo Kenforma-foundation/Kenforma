@@ -204,6 +204,25 @@ def _perspective(fov_deg: float, aspect: float, near: float, far: float
     return m
 
 
+def _mesh_draw_ranges(meshes: ImportedMeshSet, default_albedo: tuple) -> list:
+    """Group consecutive meshes by albedo into ``(vertex_offset, vertex_count, rgb)``."""
+    ranges = []
+    offset = 0
+    for mesh in meshes:
+        vcount = int(len(mesh.indices)) * 3
+        if vcount <= 0:
+            continue
+        rgb = getattr(mesh, 'albedo', None) or default_albedo
+        rgb_t = (float(rgb[0]), float(rgb[1]), float(rgb[2]))
+        if ranges and ranges[-1][2] == rgb_t:
+            prev_off, prev_cnt, _ = ranges[-1]
+            ranges[-1] = (prev_off, prev_cnt + vcount, rgb_t)
+        else:
+            ranges.append((offset, vcount, rgb_t))
+        offset += vcount
+    return ranges
+
+
 def packed_arrays(meshes: ImportedMeshSet):
     """Concatenate meshes into GL-uploadable arrays, or ``None``."""
     if meshes is None or meshes.is_empty():
@@ -280,6 +299,7 @@ class ImportedMeshDrawer:
         ``depth_test`` is off for the import overlay and on for a
         refused-loft fallback that must occlude against the SDF hit.
         """
+        explicit_albedo = albedo is not None
         if albedo is None:
             albedo = default_face_albedo()
         packed = self.ensure_packed(meshes)
@@ -304,8 +324,8 @@ class ImportedMeshDrawer:
             loc, 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
         gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uCamPos'),
                        float(eye[0]), float(eye[1]), float(eye[2]))
-        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uAlbedo'),
-                       float(albedo[0]), float(albedo[1]), float(albedo[2]))
+        albedo_loc = gl.glGetUniformLocation(self._program, 'uAlbedo')
+        gl.glUniform3f(albedo_loc, float(albedo[0]), float(albedo[1]), float(albedo[2]))
         flat_loc = gl.glGetUniformLocation(self._program, 'uFlatColor')
         if flat_loc != -1:
             gl.glUniform1i(flat_loc, 1 if flat_color else 0)
@@ -327,7 +347,12 @@ class ImportedMeshDrawer:
                     depth_fn(func)
                 gl.glDepthMask(gl.GL_TRUE)
             gl.glBindVertexArray(self._vao)
-            gl.glDrawArrays(gl.GL_TRIANGLES, 0, self._n_vertices)
+            if flat_color or explicit_albedo:
+                gl.glDrawArrays(gl.GL_TRIANGLES, 0, self._n_vertices)
+            else:
+                for start, count, rgb in _mesh_draw_ranges(meshes, albedo):
+                    gl.glUniform3f(albedo_loc, rgb[0], rgb[1], rgb[2])
+                    gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
             gl.glBindVertexArray(0)
             return self._n_vertices // 3
         finally:

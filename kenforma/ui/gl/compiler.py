@@ -1583,16 +1583,46 @@ def compose_part_pose(transform, part) -> np.ndarray:
     return T @ P
 
 
+def assembly_viewport_leaves(assembly):
+    """Return all active leaf instances for viewport compilation and framing.
+
+    Fast path: when ``assembly`` has no nested ``subassemblies``, returns
+    ``assembly.instances`` directly (zero overhead on flat 10k/1M scenes).
+    When nested subassemblies exist, collects visible non-suppressed leaf
+    instances across the full hierarchy via ``iter_world_leaves``.
+    """
+    if not getattr(assembly, 'subassemblies', None):
+        return getattr(assembly, 'instances', ()) or ()
+    from kenforma.assembly.subassembly import iter_world_leaves
+
+    direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
+    leaves = []
+    for inst in iter_world_leaves(assembly, include_suppressed=False):
+        if bool(getattr(inst, 'suppressed', False)):
+            continue
+        if id(inst) not in direct_ids and getattr(inst, 'transform', None) is not None:
+            try:
+                inst._world_leaf_transform = np.array(inst.transform, dtype=float, copy=True)
+            except Exception:
+                pass
+        leaves.append(inst)
+    return leaves
+
+
 def instance_world_transform(inst) -> np.ndarray:
     """``(_initial_transform or transform) @ part.pose``.
 
-    Assembly bounds, fit, and box framing use this so a posed part
-    is culled and framed where the shader draws it. An applied explode
-    view adds its world translation after that pose.
+    Flat assembly instances keep ``_initial_transform`` priority (so mate solves
+    do not walk the camera). Nested subassembly leaves carry their composed
+    world matrix in ``_world_leaf_transform``.
     """
     from kenforma.assembly.explode import apply_explode_translation
-    initial = getattr(inst, '_initial_transform', None)
-    T = initial if initial is not None else getattr(inst, 'transform', None)
+    world_leaf = getattr(inst, '_world_leaf_transform', None)
+    if world_leaf is not None:
+        T = world_leaf
+    else:
+        initial = getattr(inst, '_initial_transform', None)
+        T = initial if initial is not None else getattr(inst, 'transform', None)
     return apply_explode_translation(
         inst, compose_part_pose(T, getattr(inst, 'part', None)))
 
@@ -6319,7 +6349,7 @@ float sdf_scene(vec3 p) {{
         new_rows = []
         leaf_bboxes = {}
         n_inst = 0
-        for i, inst in enumerate(assembly.instances):
+        for i, inst in enumerate(assembly_viewport_leaves(assembly)):
             T = xforms[i] if i < len(xforms) else None
             if inst.part is None or T is None:
                 new_rows.append(None)
@@ -6439,7 +6469,7 @@ float sdf_scene(vec3 p) {{
 
         compiled: dict[str, str] = {}
         rebuilt = 0
-        for i, inst in enumerate(assembly.instances):
+        for i, inst in enumerate(assembly_viewport_leaves(assembly)):
             if inst.part is None:
                 continue
             key = keys[i]
@@ -6600,7 +6630,7 @@ float sdf_scene(vec3 p) {{
         if cache is None:
             cache = {}
             self._undrawn_by_key = cache
-        instances = list(getattr(assembly, 'instances', ()) or ())
+        instances = list(assembly_viewport_leaves(assembly))
         if keys is None:
             from kenforma.gpu.hybrid_bvh import _live_shape_key
             resolved = []
@@ -6756,7 +6786,7 @@ float sdf_scene(vec3 p) {{
         new_rows = []
         leaf_bboxes = {}
         n_inst = 0
-        for i, inst in enumerate(assembly.instances):
+        for i, inst in enumerate(assembly_viewport_leaves(assembly)):
             T = xforms[i] if i < len(xforms) else None
             if inst.part is None or T is None:
                 new_rows.append(None)
@@ -6852,7 +6882,7 @@ float sdf_scene(vec3 p) {{
         # objects; cache by identity. Clones of one solid share the
         # live key (not a stuffed ``geometry_hash``).
         key_cache: dict[int, str] = {}
-        for inst in assembly.instances:
+        for inst in assembly_viewport_leaves(assembly):
             if inst.part is None:
                 keys.append('empty')
                 xforms.append(None)
@@ -6945,7 +6975,7 @@ float sdf_scene(vec3 p) {{
         defs_by_text: dict = {}
 
         with _live_key_batch():
-            for i, inst in enumerate(assembly.instances):
+            for i, inst in enumerate(assembly_viewport_leaves(assembly)):
                 if inst.part is None:
                     slot_keys.append('empty')
                     slot_xforms.append(None)
@@ -7015,7 +7045,7 @@ float sdf_scene(vec3 p) {{
             # march (MAX_DIST is 20 m) so the shader never takes the
             # normal, which would be NaN on a flat field.
             src = EMPTY_SCENE_GLSL
-            if getattr(assembly, 'instances', None):
+            if assembly_viewport_leaves(assembly):
                 src += EMPTY_INSTANCE_ID_GLSL
             self.last_sdf_glsl = src
             self._remember_snapshot(tuple(slot_keys), slot_xforms)
@@ -7181,7 +7211,7 @@ float sdf_scene(vec3 p) {{
         key_to_k: dict[str, int] = {}
         slot_shapes = []
         rows = self.last_instance_transforms or []
-        for i, inst in enumerate(assembly.instances):
+        for i, inst in enumerate(assembly_viewport_leaves(assembly)):
             if inst.part is None:
                 slot_shapes.append(None)
                 continue

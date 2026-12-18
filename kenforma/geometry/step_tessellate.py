@@ -54,6 +54,7 @@ class TessellationMesh:
     normals: list
     bbox_si: Optional[tuple] = None
     n_roots: int = 1
+    albedo: Optional[tuple] = None
 
     @property
     def n_triangles(self) -> int:

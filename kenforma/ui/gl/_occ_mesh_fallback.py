@@ -48,6 +48,7 @@ class ViewportOccMesh:
     normals: np.ndarray      # (M, 3) float32 per-triangle unit normals
     bbox_si: tuple[tuple[float, float, float], tuple[float, float, float]]
     source: str              # 'occ' | 'subd'
+    albedo: tuple[float, float, float] | None = None
 
     @property
     def n_vertices(self) -> int:
@@ -67,6 +68,7 @@ class ViewportOccMesh:
             indices=self.indices.tolist(),
             normals=self.normals.tolist(),
             bbox_si=self.bbox_si,
+            albedo=self.albedo,
         )
 
 
@@ -102,6 +104,16 @@ def _compute_tri_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
     return np.where(norms > 1e-12, cross / safe, np.array([[0.0, 0.0, 1.0]], dtype=np.float32)).astype(np.float32)
 
 
+def _part_albedo_rgb(part: Any) -> tuple[float, float, float] | None:
+    try:
+        from kenforma.ui.gl.shaders import _part_material
+
+        rgb = _part_material(part)[0]
+        return (float(rgb[0]), float(rgb[1]), float(rgb[2]))
+    except Exception:
+        return None
+
+
 def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
     """Pure-Python Sub-D mesh fallback when OCC is absent."""
     features = list(getattr(part, 'features', ()) or ())
@@ -135,6 +147,7 @@ def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
             normals=normals,
             bbox_si=(bmin, bmax),
             source='subd',
+            albedo=_part_albedo_rgb(part),
         )
     return None
 
@@ -176,6 +189,7 @@ def tessellate_part_for_viewport(
                 normals=normals,
                 bbox_si=(bmin, bmax),
                 source='occ',
+                albedo=_part_albedo_rgb(part),
             )
 
     if mesh is None:
@@ -236,6 +250,7 @@ def filter_resolved_part_undrawn(
         item for item in undrawn_list
         if item[1] not in _OCC_RESOLVABLE_KINDS
         or 'lines mixed with circles or arcs' in str(item[2])
+        or 'angled datum plane' in str(item[2])
     ]
 
 
@@ -274,6 +289,7 @@ def transform_occ_mesh(
         indices=mesh.indices.tolist(),
         normals=nrm_w.tolist(),
         bbox_si=(bmin, bmax),
+        albedo=mesh.albedo,
     )
 
 
@@ -328,7 +344,7 @@ def collect_assembly_occ_fallback(
     for row in undrawn_list:
         name = str(row[0])
         if '.' in name:
-            prefix = name.split('.', 1)[0]
+            prefix = name.rsplit('.', 1)[0]
             by_prefix.setdefault(prefix, []).append(row)
         else:
             unqualified.append(row)
@@ -391,7 +407,7 @@ def collect_assembly_occ_fallback(
     for row in undrawn_list:
         name, kind = str(row[0]), row[1]
         if kind in _OCC_RESOLVABLE_KINDS:
-            if '.' in name and name.split('.', 1)[0] in resolved_prefixes:
+            if '.' in name and name.rsplit('.', 1)[0] in resolved_prefixes:
                 continue
             if name in resolved_unqualified:
                 continue
