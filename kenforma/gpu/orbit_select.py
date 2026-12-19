@@ -1015,19 +1015,38 @@ def cut_is_root_impostor(nodes: Sequence[BVHNode],
     return nodes[i].part_idx < 0
 
 
+def cut_has_internal_impostor(nodes: Sequence[BVHNode],
+                              cut: Optional[Sequence[bool]]) -> bool:
+    """True when ``cut`` marks any internal BVH node as a box impostor.
+
+    Zooming in slightly on a small/medium assembly causes #509's
+    desired cut to split the root into 2+ internal BVH nodes
+    (``part_idx < 0``). Passing those through ``uLodCut`` turns the
+    whole assembly into 2+ giant overlapping bounding boxes.
+    """
+    if cut is None or not nodes:
+        return False
+    limit = min(len(nodes), len(cut))
+    for i in range(limit):
+        if cut[i] and nodes[i].part_idx < 0:
+            return True
+    return False
+
+
 def display_cut_for_orbit(nodes: Sequence[BVHNode],
                           cut: Optional[Sequence[bool]]
                           ) -> Optional[List[bool]]:
-    """The cut orbit uploads. A root impostor becomes all-leaves.
+    """The cut orbit uploads. Internal-node impostors become all-leaves.
 
     PVS / 4 px skip is unchanged. Far leaves still use the
     shipping ``_bvh_leaf_or_box`` rule (each instance's own
-    AABB). What must not ship is one assembly box that never
-    re-expands. ``None`` stays ``None`` (compact live pack).
+    AABB). What must not ship is one or more giant internal BVH
+    boxes replacing the assembly during orbit or zoom. ``None``
+    stays ``None`` (compact live pack).
     """
     if cut is None:
         return None
-    if cut_is_root_impostor(nodes, cut):
+    if cut_is_root_impostor(nodes, cut) or cut_has_internal_impostor(nodes, cut):
         return all_leaves_selected(nodes)
     return list(cut)
 
