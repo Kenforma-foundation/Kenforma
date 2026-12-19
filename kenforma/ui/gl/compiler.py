@@ -6787,7 +6787,9 @@ float sdf_scene(vec3 p) {{
         """
         import re as _re
         unnamed = _re.sub(r'\b_poly(\d+)\b', r'_polyPLACEHOLDER_\1', raw)
+        unnamed = _re.sub(r'\b_op(\d+)\b', r'_opPLACEHOLDER_\1', unnamed)
         body = unnamed.replace('_polyPLACEHOLDER_', f'_poly_d{k}_')
+        body = body.replace('_opPLACEHOLDER_', f'_op_d{k}_')
         body = body.replace(
             'float sdf_scene(vec3 p)', f'float sdf_partdef_{k}(vec3 p)')
         body, helpers = GlslSdfCompiler._strip_loft_helpers(body)
