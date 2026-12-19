@@ -135,6 +135,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+from collections import OrderedDict
 import math
 import numbers
 import re as _re
@@ -3160,6 +3161,23 @@ def _record_part_diagnostics(assembly, path: Path, errors, warnings) -> None:
         assembly._warnings.extend(f"{path.name}: {w}" for w in warnings)
 
 
+_CROSS_SUBASM_PART_MEMO: OrderedDict = OrderedDict()
+_CROSS_SUBASM_PART_MEMO_MAX: int = 256
+
+
+def clear_cross_subasm_part_memo() -> None:
+    """Clear the process-level cross-subassembly part-parse cache."""
+    _CROSS_SUBASM_PART_MEMO.clear()
+
+
+def _cross_subasm_cache_key(path: Path, key: tuple):
+    try:
+        st = path.stat()
+        return (str(path.resolve()), int(st.st_mtime_ns), int(st.st_size), key)
+    except OSError:
+        return None
+
+
 def _copy_cached_part(part):
     """An independent copy of a memoised part, or None if there was none."""
     if part is None:
@@ -3914,6 +3932,13 @@ class Assembly(ConfigurationMixin):
                     host_chain,
                 )
                 cached = self._part_memo.get(key)
+                if cached is None and not context and not host_uncacheable:
+                    cross_key = _cross_subasm_cache_key(path, key)
+                    if cross_key is not None:
+                        cached = _CROSS_SUBASM_PART_MEMO.get(cross_key)
+                        if cached is not None:
+                            _CROSS_SUBASM_PART_MEMO.move_to_end(cross_key)
+                            self._part_memo[key] = cached
                 if cached is not None:
                     part = _copy_cached_part(cached[0])
                     if part is not _COPY_FAILED:
@@ -3984,6 +4009,13 @@ class Assembly(ConfigurationMixin):
             # the runner just built.
             return part
         self._part_memo[key] = (prototype, errors, warnings)
+        if not context and not host_uncacheable and not errors:
+            ck = _cross_subasm_cache_key(path, key)
+            if ck is not None:
+                _CROSS_SUBASM_PART_MEMO[ck] = (prototype, errors, warnings)
+                _CROSS_SUBASM_PART_MEMO.move_to_end(ck)
+                while len(_CROSS_SUBASM_PART_MEMO) > _CROSS_SUBASM_PART_MEMO_MAX:
+                    _CROSS_SUBASM_PART_MEMO.popitem(last=False)
         return returned
 
     # ── Mate declarations ─────────────────────────────────────────────────────

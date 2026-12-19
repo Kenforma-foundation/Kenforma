@@ -6280,7 +6280,8 @@ float sdf_scene(vec3 p) {{
         self._asm_loft_helpers = None
         self._undrawn_by_key = {}
 
-    def update_assembly(self, assembly: 'Assembly') -> str:
+    def update_assembly(self, assembly: 'Assembly', *,
+                        skip_sdf_instances=None) -> str:
         """Live-path compile: reuse / refit / rebuild.
 
         :meth:`compile_assembly` always rebuilds — the scale suite
@@ -6318,9 +6319,11 @@ float sdf_scene(vec3 p) {{
         """
         from kenforma.gpu.hybrid_bvh import _live_key_batch
         with _live_key_batch():
-            return self._update_assembly_live(assembly)
+            return self._update_assembly_live(
+                assembly, skip_sdf_instances=skip_sdf_instances)
 
-    def _update_assembly_live(self, assembly: 'Assembly') -> str:
+    def _update_assembly_live(self, assembly: 'Assembly', *,
+                              skip_sdf_instances=None) -> str:
         """Body of :meth:`update_assembly` inside a live-key batch."""
         from kenforma.gpu.shape_match import (
             REFIT, REBUILD, REUSE,
@@ -6328,7 +6331,8 @@ float sdf_scene(vec3 p) {{
         )
 
         t0 = time.perf_counter()
-        keys, xforms = self._slot_fingerprints(assembly)
+        keys, xforms = self._slot_fingerprints(
+            assembly, skip_sdf_instances=skip_sdf_instances)
 
         def _live(src):
             # Reuse, refit, and a one-part splice do not rebuild the
@@ -6340,18 +6344,22 @@ float sdf_scene(vec3 p) {{
             return src
 
         if not self._can_try_incremental(keys):
-            return self.compile_assembly(assembly)
+            return self.compile_assembly(
+                assembly, skip_sdf_instances=skip_sdf_instances)
 
         n_after = sum(1 for k in keys if k != 'empty')
         n_before = sum(1 for k in self._last_keys if k != 'empty')
         if n_after == 0:
-            return self.compile_assembly(assembly)
+            return self.compile_assembly(
+                assembly, skip_sdf_instances=skip_sdf_instances)
         flat_after = n_after <= BVH_THRESHOLD
         flat_before = n_before <= BVH_THRESHOLD
         if flat_after != flat_before:
-            return self.compile_assembly(assembly)
+            return self.compile_assembly(
+                assembly, skip_sdf_instances=skip_sdf_instances)
         if flat_after and len(keys) != len(self._last_keys):
-            return self.compile_assembly(assembly)
+            return self.compile_assembly(
+                assembly, skip_sdf_instances=skip_sdf_instances)
 
         moved = self._moved_slots(xforms)
         kind = list_update_kind(self._last_keys, keys, moved)
@@ -6359,7 +6367,8 @@ float sdf_scene(vec3 p) {{
         # A move or a list edit there is a GLSL change, not a
         # texture write.
         if dispatch() == 'instance' and kind != REUSE:
-            return self.compile_assembly(assembly)
+            return self.compile_assembly(
+                assembly, skip_sdf_instances=skip_sdf_instances)
         if kind == REUSE:
             return _live(self._finish_reuse(t0))
         if kind == REFIT:
@@ -6985,9 +6994,10 @@ float sdf_scene(vec3 p) {{
         return not np.allclose(before, after, atol=1e-6)
 
     @classmethod
-    def _slot_fingerprints(cls, assembly):
+    def _slot_fingerprints(cls, assembly, *, skip_sdf_instances=None):
         """Per-slot shape keys and effective world transforms."""
         from kenforma.gpu.hybrid_bvh import _live_shape_key
+        skip_set = frozenset(skip_sdf_instances) if skip_sdf_instances else frozenset()
         keys = []
         xforms = []
         # A thousand instances of one Part would otherwise hash the
@@ -6996,7 +7006,7 @@ float sdf_scene(vec3 p) {{
         # live key (not a stuffed ``geometry_hash``).
         key_cache: dict[int, str] = {}
         for inst in assembly_viewport_leaves(assembly):
-            if inst.part is None:
+            if inst.part is None or (skip_set and str(getattr(inst, 'name', '')) in skip_set):
                 keys.append('empty')
                 xforms.append(None)
             else:
@@ -7026,7 +7036,8 @@ float sdf_scene(vec3 p) {{
         self._last_lod_cut = self._lod_cut_for_keys(keys)
         self._last_bool_cull = self._bool_cull_token()
 
-    def compile_assembly(self, assembly: 'Assembly') -> str:
+    def compile_assembly(self, assembly: 'Assembly', *,
+                         skip_sdf_instances=None) -> str:
         """
         Compile an assembly using BVH-accelerated SDF evaluation.
 
@@ -7087,9 +7098,10 @@ float sdf_scene(vec3 p) {{
         defs_by_live: dict = {}
         defs_by_text: dict = {}
 
+        skip_set = frozenset(skip_sdf_instances) if skip_sdf_instances else frozenset()
         with _live_key_batch():
             for i, inst in enumerate(assembly_viewport_leaves(assembly)):
-                if inst.part is None:
+                if inst.part is None or (skip_set and str(getattr(inst, 'name', '')) in skip_set):
                     slot_keys.append('empty')
                     slot_xforms.append(None)
                     continue
