@@ -117,13 +117,17 @@ def _sketch_has_multi_closed_loops(sketch) -> bool:
     """True when every non-construction curve component in ``sketch`` is a closed loop."""
     if sketch is None:
         return False
+    for pl in (getattr(sketch, '_polylines', None) or {}).values():
+        if not getattr(pl, 'construction', False) and not getattr(pl, 'closed', True):
+            return False
     try:
         from kenforma.export.sketch_loops import _collect_loops
 
         loops, open_groups, branching, zeros, duplicates = _collect_loops(sketch)
     except Exception:
         return False
-    return bool(loops) and not open_groups and not branching and not zeros and not duplicates
+    geom_loops = [lp for lp in loops if getattr(lp, 'kind', '') != 'text']
+    return bool(geom_loops) and not open_groups and not branching and not zeros and not duplicates
 
 
 def _sketch_has_closed_text_cut_profiles(sketch) -> bool:
