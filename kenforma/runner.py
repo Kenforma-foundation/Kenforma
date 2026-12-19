@@ -774,7 +774,8 @@ class KenformaRunner:
         the handles through.
         """
         from kenforma.assembly.insert_memo import run_memo_scope
-        with run_memo_scope():
+        from kenforma.solver._sketch_solve_cache import sketch_disk_cache_scope
+        with run_memo_scope(), sketch_disk_cache_scope():
             result = self._run_body(
                 file_path, source=source, parameters=parameters,
                 context=context, configuration=configuration,

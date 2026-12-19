@@ -1600,6 +1600,7 @@ class ConstraintSolver:
         publish: bool = True,
         use_cache: bool = True,
         write_cache: bool = True,
+        use_disk_cache: Optional[bool] = None,
     ):
         """
         Solve all constraints in a sketch.
@@ -1701,20 +1702,26 @@ class ConstraintSolver:
                     v.value = saved_memo[v.name]
 
         # ── 2a-disk. Content-addressed solved-sketch disk cache ──────────────
-        # Keyed by initial var seeds + canonical topology + constraints.
-        # Skipped when this live sketch already owns a warm-start entry so
-        # repeat solves of the same object preserve warm_start=True semantics.
+        # Active inside KenformaRunner.run() (via sketch_disk_cache_scope) or
+        # when explicitly enabled via use_disk_cache=True. Skipped when this
+        # live sketch already owns a warm-start entry so repeat solves of the
+        # same object preserve warm_start=True semantics.
+        from kenforma.solver._sketch_solve_cache import (
+            lookup_sketch_solve,
+            sketch_disk_cache_active,
+            sketch_solve_cache_key,
+            store_sketch_solve,
+        )
+        disk_active = (
+            sketch_disk_cache_active()
+            if use_disk_cache is None else bool(use_disk_cache)
+        )
         disk_cache_key = None
-        if use_cache or write_cache:
-            from kenforma.solver._sketch_solve_cache import (
-                lookup_sketch_solve,
-                sketch_solve_cache_key,
-                store_sketch_solve,
-            )
+        if disk_active and (use_cache or write_cache):
             disk_cache_key = sketch_solve_cache_key(
                 sketch, var_reg, self._config,
             )
-        if (use_cache and disk_cache_key is not None
+        if (disk_active and use_cache and disk_cache_key is not None
                 and not _SKETCH_CACHE.has_sketch(sketch)):
             var_names = [v.name for v in var_reg.all_vars]
             cached = lookup_sketch_solve(disk_cache_key, var_names)
@@ -1770,6 +1777,7 @@ class ConstraintSolver:
                             jacobian_rank = int(cached['jacobian_rank']),
                             hierarchical  = bool(self._config.hierarchical),
                             n_groups      = int(cached.get('n_groups', 0)),
+                            layers_solved = tuple(cached.get('layers_solved', ())),
                         ), var_reg, publish)
                 for v in var_reg.all_vars:
                     v.value = saved_disk[v.name]
@@ -2058,7 +2066,16 @@ class ConstraintSolver:
                 dof_after=dof_after_final,
                 residual=polish.residual,
             )
-            if (disk_cache_key is not None
+            solved_layers = tuple(
+                getattr(hier_report, 'layers_solved', ()) or ()
+            )
+            moved = any(
+                abs(float(v.value) - initial_var_snapshot[v.name][0]) > 1e-12
+                for v in var_reg.all_vars
+                if v.name in initial_var_snapshot
+            )
+            if (disk_active and disk_cache_key is not None
+                    and moved
                     and polish.status == SolveStatus.CONVERGED
                     and not errors
                     and not warnings):
@@ -2072,6 +2089,7 @@ class ConstraintSolver:
                     residual=float(polish.residual),
                     hinge_lock=_hinge_lock_for(sketch),
                     n_groups=int(getattr(hier_report, 'n_groups', 0)),
+                    layers_solved=solved_layers,
                 )
         if (
             status == ConstraintSystemStatus.OVERCONSTRAINED

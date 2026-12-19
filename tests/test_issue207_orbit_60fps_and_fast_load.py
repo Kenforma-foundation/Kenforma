@@ -27,7 +27,10 @@ from kenforma.gpu.culling import (
 )
 from kenforma.sketch import Sketch, SketchPlane
 from kenforma.solver import ConstraintSolver, SolverConfig
-from kenforma.solver._sketch_solve_cache import clear_memory_cache
+from kenforma.solver._sketch_solve_cache import (
+    clear_memory_cache,
+    sketch_disk_cache_scope,
+)
 from kenforma.solver.pcg import PCGSolver
 from kenforma.solver.reduction import SympyReducer
 from kenforma.ui.gl.viewport import KenformaGLViewport
@@ -90,17 +93,18 @@ class TestVectorizedSelectTiersParity:
 
 
 class TestMaterialTextureUploadCache:
-    def test_steady_state_orbit_uploads_once_and_invalidates_on_change(
-        self, monkeypatch,
-    ):
-        vp = KenformaGLViewport.__new__(KenformaGLViewport)
-        vp._material_uploaded = None
-        vp._material_tex = None
-        vp._hide_cache = None
-
+    def test_steady_state_orbit_uploads_once_and_invalidates_on_change(self):
         uploads = []
         row_calls = []
-        orig_material_rows = KenformaGLViewport._material_rows
+
+        vp = SimpleNamespace(
+            _material_uploaded=None,
+            _material_tex=None,
+            _hide_cache=None,
+            _assembly_instances=[],
+            _pick_mode=False,
+            MATERIAL_TEXTURE_UNIT=KenformaGLViewport.MATERIAL_TEXTURE_UNIT,
+        )
 
         def fake_upload(rows, tex_attr, target_attr, unit):
             uploads.append(rows.copy())
@@ -108,7 +112,9 @@ class TestMaterialTextureUploadCache:
 
         def spy_rows(parts, alphas, tiers=(), grid_rows=()):
             row_calls.append(len(parts))
-            return orig_material_rows(vp, parts, alphas, tiers, grid_rows)
+            return KenformaGLViewport._material_rows(
+                vp, parts, alphas, tiers, grid_rows,
+            )
 
         vp._upload_rgba32_table = fake_upload
         vp._material_rows = spy_rows
@@ -121,29 +127,34 @@ class TestMaterialTextureUploadCache:
 
         # 10 consecutive steady-state orbit frames -> exactly 1 upload & 1 pack.
         for _ in range(10):
-            vp._upload_material_texture(parts, alphas, tiers, [])
+            KenformaGLViewport._upload_material_texture(vp, parts, alphas, tiers, [])
         assert len(uploads) == 1
         assert len(row_calls) == 1
 
         # Transparency change -> immediate re-upload.
         alphas[1] = 0.5
-        vp._upload_material_texture(parts, alphas, tiers, [])
+        KenformaGLViewport._upload_material_texture(vp, parts, alphas, tiers, [])
         assert len(uploads) == 2
 
         # Cull tier change -> immediate re-upload.
         tiers[0] = TIER_SKIP
-        vp._upload_material_texture(parts, alphas, tiers, [])
+        KenformaGLViewport._upload_material_texture(vp, parts, alphas, tiers, [])
         assert len(uploads) == 3
 
         # In-place material hue change -> immediate re-upload.
         mat_a.color_hue = 30.0
-        vp._upload_material_texture(parts, alphas, tiers, [])
+        KenformaGLViewport._upload_material_texture(vp, parts, alphas, tiers, [])
         assert len(uploads) == 4
 
         # Eye-button product hide change -> immediate re-upload.
         vp._hide_cache = (None, None, np.asarray([True, False], dtype=bool))
-        vp._upload_material_texture(parts, alphas, tiers, [])
+        KenformaGLViewport._upload_material_texture(vp, parts, alphas, tiers, [])
         assert len(uploads) == 5
+
+        # Pick mode must bypass cache and upload fresh every time.
+        vp._pick_mode = True
+        KenformaGLViewport._upload_material_texture(vp, parts, alphas, tiers, [])
+        assert len(uploads) == 6
 
 
 class TestSolvedSketchDiskCache:
@@ -182,7 +193,8 @@ class TestSolvedSketchDiskCache:
         clear_memory_cache()
 
         solver = ConstraintSolver(SolverConfig(tol=1e-8))
-        r1 = solver.solve(self._build_rect_sketch(6.0, 4.0))
+        with sketch_disk_cache_scope():
+            r1 = solver.solve(self._build_rect_sketch(6.0, 4.0))
         assert r1.converged
         assert not r1.warm_start
         cache_files = list(tmp_path.glob('*.json'))
@@ -197,7 +209,8 @@ class TestSolvedSketchDiskCache:
         monkeypatch.setattr(SympyReducer, 'reduce', _forbid)
         monkeypatch.setattr(PCGSolver, 'solve', _forbid)
 
-        r2 = solver.solve(self._build_rect_sketch(6.0, 4.0))
+        with sketch_disk_cache_scope():
+            r2 = solver.solve(self._build_rect_sketch(6.0, 4.0))
         assert r2.converged
         assert not r2.warm_start
         assert r2.iterations == 0
@@ -210,7 +223,8 @@ class TestSolvedSketchDiskCache:
         monkeypatch.undo()
         monkeypatch.setenv('KENFORMA_SKETCH_CACHE_DIR', str(tmp_path))
         clear_memory_cache()
-        r3 = solver.solve(self._build_rect_sketch(7.0, 4.0))
+        with sketch_disk_cache_scope():
+            r3 = solver.solve(self._build_rect_sketch(7.0, 4.0))
         assert r3.converged
         bx, _by = r3.positions['B']
         assert bx == pytest.approx(7.0 * 0.0254, abs=1e-6)

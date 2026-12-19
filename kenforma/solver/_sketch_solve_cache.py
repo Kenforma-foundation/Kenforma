@@ -7,6 +7,8 @@ Env overrides: ``KENFORMA_DISABLE_SKETCH_CACHE=1``, ``KENFORMA_SKETCH_CACHE_DIR`
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import json
 import os
@@ -17,10 +19,28 @@ from typing import Any, Optional
 
 from kenforma.solver.constraints import _unwrap_sketch_geom
 
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 3
 _MEM_MAX_ENTRIES = 512
 _MEM_LOCK = threading.Lock()
 _MEM_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_DISK_CACHE_ACTIVE: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    '_kenforma_sketch_disk_cache_active', default=False,
+)
+
+
+def sketch_disk_cache_active() -> bool:
+    """True inside ``sketch_disk_cache_scope()`` (e.g. ``KenformaRunner.run()``)."""
+    return bool(_DISK_CACHE_ACTIVE.get())
+
+
+@contextlib.contextmanager
+def sketch_disk_cache_scope(enabled: bool = True):
+    """Enable (or disable) the solved-sketch disk cache for this call scope."""
+    token = _DISK_CACHE_ACTIVE.set(bool(enabled))
+    try:
+        yield
+    finally:
+        _DISK_CACHE_ACTIVE.reset(token)
 
 
 class _Uncacheable(Exception):
@@ -169,7 +189,8 @@ def lookup_sketch_solve(key: str, var_names: list[str]) -> Optional[dict[str, An
             or raw.get('var_names') != var_names
             or not isinstance(raw.get('values'), list)
             or len(raw['values']) != len(var_names)
-            or not isinstance(raw.get('n_groups'), int)):
+            or not isinstance(raw.get('n_groups'), int)
+            or not isinstance(raw.get('layers_solved'), list)):
         return None
     with _MEM_LOCK:
         _MEM_CACHE[key] = raw
@@ -183,6 +204,7 @@ def store_sketch_solve(
     key: str, var_names: list[str], values: list[float], *,
     system_status_value: str, jacobian_rank: int, dof_after: int,
     residual: float, hinge_lock: str, n_groups: int = 0,
+    layers_solved: tuple[str, ...] = (),
 ) -> None:
     """Persist a cleanly converged solve record atomically to memory + disk."""
     if not key or not cache_enabled():
@@ -192,7 +214,7 @@ def store_sketch_solve(
         'values': [float(x) for x in values], 'system_status': str(system_status_value),
         'jacobian_rank': int(jacobian_rank), 'dof_after': int(dof_after),
         'residual': float(residual), 'hinge_lock': str(hinge_lock),
-        'n_groups': int(n_groups),
+        'n_groups': int(n_groups), 'layers_solved': [str(x) for x in layers_solved],
     }
     with _MEM_LOCK:
         _MEM_CACHE[key] = record
