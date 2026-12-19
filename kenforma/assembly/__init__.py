@@ -5272,6 +5272,7 @@ class Assembly(ConfigurationMixin):
         *,
         linear_deflection_mm: float = 0.25,
         use_occ: bool = True,
+        allow_fallback: bool = False,
     ):
         """Export this assembly (including nested subassemblies) to instanced GLB 2.0."""
         from kenforma.assembly._instanced_export import export_assembly_glb_instanced
@@ -5281,6 +5282,7 @@ class Assembly(ConfigurationMixin):
             path,
             linear_deflection_mm=linear_deflection_mm,
             use_occ=use_occ,
+            allow_fallback=allow_fallback,
         )
 
     def export_step(self, path: str | Path):
