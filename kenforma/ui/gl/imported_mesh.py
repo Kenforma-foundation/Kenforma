@@ -125,7 +125,7 @@ def collect_assembly_imported_meshes(
     assembly,
     undrawn=(),
     *,
-    linear_deflection_mm: float = 0.25,
+    linear_deflection_mm: float | None = None,
 ) -> tuple[ImportedMeshSet, list]:
     """Collect world-transformed OCC/Sub-D fallback meshes for assembly leaves."""
     try:
