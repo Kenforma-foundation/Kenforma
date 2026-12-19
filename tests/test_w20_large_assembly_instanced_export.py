@@ -118,9 +118,10 @@ def test_120_part_instanced_glb_plain_and_cli_export(tmp_path: Path):
     assert len(gltf['bufferViews']) == 18
     assert len(gltf['accessors']) == 18
     assert all(len(n['matrix']) == 16 and 0 <= n['mesh'] < 6 for n in gltf['nodes'])
-    # Verify cell_01.p0 translation column (indices 12,13,14 in column-major matrix) is (0, 50, 0) mm
+    # Verify cell_01.p0 translation column (indices 12,13,14 in column-major matrix):
+    # CAD (0, 50 mm, 0) -> glTF 2.0 metres Y-up (x, z, -y) = (0.0, 0.0, -0.05) m
     node_c1_p0 = next(n for n in gltf['nodes'] if n['name'] == 'cell_01.p0')
-    assert node_c1_p0['matrix'][12:15] == pytest.approx([0.0, 50.0, 0.0], abs=1e-4)
+    assert node_c1_p0['matrix'][12:15] == pytest.approx([0.0, 0.0, -0.05], abs=1e-5)
 
     # CLI kenforma export <asm.kenforma> --format glb
     asm_file = tmp_path / 'cli_asm.kenforma'
