@@ -294,12 +294,23 @@ def transform_occ_mesh(
 
 
 def _instance_world_xform(inst: Any) -> np.ndarray:
-    try:
-        from kenforma.ui.gl.compiler import instance_world_transform
-
-        return np.asarray(instance_world_transform(inst), dtype=np.float64)
-    except Exception:
+    """Return the solved 4x4 SI world transform for an OCC fallback instance."""
+    world_leaf = getattr(inst, '_world_leaf_transform', None)
+    if world_leaf is not None:
+        raw = world_leaf
+    else:
         raw = getattr(inst, 'transform', None)
+        if raw is None:
+            raw = getattr(inst, '_initial_transform', None)
+    try:
+        from kenforma.assembly.explode import apply_explode_translation
+        from kenforma.ui.gl.compiler import compose_part_pose
+
+        return np.asarray(
+            apply_explode_translation(inst, compose_part_pose(raw, getattr(inst, 'part', None))),
+            dtype=np.float64,
+        )
+    except Exception:
         if raw is not None:
             arr = np.asarray(raw, dtype=np.float64)
             if arr.shape == (4, 4):
