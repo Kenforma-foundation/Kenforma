@@ -265,56 +265,22 @@ class PartConvenienceMixin:
         *,
         stage: str = 'CDR',
         revision: str = 'A',
-        unit_cost_usd: float = 125.0,
+        unit_cost_usd: float | None = None,
+        max_mass_kg: float | None = None,
+        max_carbon_kg: float | None = None,
         use_occ: bool = False,
     ):
         """Run the coupled engineering release gate and emit a SHA-256 sealed report."""
-        from kenforma.plm.coupled_release_gate import (
-            ReleaseGatePolicy,
-            evaluate_release_gate_from_features,
-            run_live_brep_release_gate,
-        )
+        from kenforma.plm.coupled_release_gate import run_part_release_gate
 
-        part_name = str(getattr(self, 'name', 'Part'))
-        policy = ReleaseGatePolicy(stage=stage)
-        if use_occ:
-            shape = _try_build_occ_shape(self)
-            return run_live_brep_release_gate(
-                shape,
-                part_name=part_name,
-                revision=revision,
-                unit_cost_usd=unit_cost_usd,
-                policy=policy,
-            )
-
-        from kenforma.analysis.geom_engine_bridge import LiveBRepFeatures
-
-        lx, ly, lz = _part_envelope_mm(self)
-        vol = lx * ly * lz
-        area = 2.0 * (lx * ly + ly * lz + lz * lx)
-        mat_name = str(getattr(getattr(self, 'material', None), 'name', 'aluminum_6061'))
-        density = float(getattr(getattr(self, 'material', None), 'density_kg_m3', 2700.0) or 2700.0)
-        mass_kg = vol * 1e-9 * density
-        feats = LiveBRepFeatures(
-            part_name=part_name,
-            material=mat_name,
-            is_valid=True,
-            volume_mm3=vol,
-            surface_area_mm2=area,
-            mass_kg=mass_kg,
-            bbox_size_mm=(lx, ly, lz),
-            center_of_mass_mm=(0.5 * lx, 0.5 * ly, 0.5 * lz),
-            planar_face_count=6,
-            cylindrical_face_count=0,
-            bolt_holes=(),
-            bolt_circle_diameter_mm=0.0,
-            min_wall_thickness_mm=min(lx, ly, lz),
-        )
-        return evaluate_release_gate_from_features(
-            feats,
+        return run_part_release_gate(
+            self,
+            stage=stage,
             revision=revision,
             unit_cost_usd=unit_cost_usd,
-            policy=policy,
+            max_mass_kg=max_mass_kg,
+            max_carbon_kg=max_carbon_kg,
+            use_occ=use_occ,
         )
 
     def unfold_fold(

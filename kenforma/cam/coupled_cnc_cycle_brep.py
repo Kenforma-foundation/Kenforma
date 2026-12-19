@@ -25,6 +25,69 @@ class MachiningParams:
     stock_allowance_mm: float = 4.0
 
 
+def resolve_machining_params(material: Any) -> MachiningParams:
+    """Resolve material-specific CNC machining parameters from a Part.material or name."""
+    if material is None:
+        return MachiningParams()
+    if isinstance(material, MachiningParams):
+        return material
+    raw = str(getattr(material, "name", material)).strip()
+    low = raw.lower()
+    if "inconel" in low or "718" in low:
+        return MachiningParams(
+            material_name=raw or "Inconel-718",
+            roughing_mrr_cm3_per_min=4.5,
+            finishing_area_cm2_per_min=8.0,
+            drill_cycle_min_per_hole=1.10,
+            taylor_tool_life_min=35.0,
+            tool_cost_usd=78.0,
+        )
+    if "titanium" in low or "ti-6al" in low or "ti6al" in low or "ti64" in low:
+        return MachiningParams(
+            material_name=raw or "Ti-6Al-4V",
+            roughing_mrr_cm3_per_min=8.0,
+            finishing_area_cm2_per_min=14.0,
+            drill_cycle_min_per_hole=0.85,
+            taylor_tool_life_min=60.0,
+            tool_cost_usd=68.0,
+        )
+    if "stainless" in low or "304" in low or "316" in low:
+        return MachiningParams(
+            material_name=raw or "Stainless-304",
+            roughing_mrr_cm3_per_min=10.0,
+            finishing_area_cm2_per_min=18.0,
+            drill_cycle_min_per_hole=0.70,
+            taylor_tool_life_min=75.0,
+            tool_cost_usd=58.0,
+        )
+    if "steel" in low or "4130" in low or "4140" in low or "1018" in low:
+        return MachiningParams(
+            material_name=raw or "Steel-4130",
+            roughing_mrr_cm3_per_min=14.0,
+            finishing_area_cm2_per_min=22.0,
+            drill_cycle_min_per_hole=0.60,
+            taylor_tool_life_min=120.0,
+            tool_cost_usd=52.0,
+        )
+    if "cfrp" in low or "carbon" in low:
+        return MachiningParams(
+            material_name=raw or "CFRP",
+            roughing_mrr_cm3_per_min=24.0,
+            finishing_area_cm2_per_min=32.0,
+            drill_cycle_min_per_hole=0.45,
+            taylor_tool_life_min=180.0,
+            tool_cost_usd=95.0,
+        )
+    if "7075" in low:
+        return MachiningParams(
+            material_name=raw or "Al-7075-T6",
+            roughing_mrr_cm3_per_min=30.0,
+            finishing_area_cm2_per_min=42.0,
+            taylor_tool_life_min=480.0,
+        )
+    return MachiningParams(material_name=raw or "Al-6061-T6")
+
+
 @dataclass(frozen=True)
 class CNCCycleCostResult:
     material_name: str

@@ -30,16 +30,22 @@ from kenforma.plm.lifecycle_lca import BomLcaItem, LifecycleLcaReport, evaluate_
 
 MATERIAL_DENSITY_KG_M3: dict[str, float] = {
     'aluminum_6061': 2700.0,
+    'steel_4130': 7850.0,
+    'steel_4140': 7850.0,
     'steel_304': 8000.0,
     'titanium_ti64': 4430.0,
     'inconel_718': 8190.0,
+    'cfrp': 1600.0,
 }
 
 MATERIAL_TO_LCI_KEY: dict[str, str] = {
     'aluminum_6061': 'aluminum_6061',
+    'steel_4130': 'steel_carbon',
+    'steel_4140': 'steel_carbon',
     'steel_304': 'stainless_304',
     'titanium_ti64': 'titanium_ti6al4v',
     'inconel_718': 'stainless_304',
+    'cfrp': 'cfrp_epoxy',
 }
 
 
@@ -172,6 +178,7 @@ def extract_live_brep_features(
     *,
     part_name: str = 'FlangePlate',
     material: str = 'aluminum_6061',
+    density_kg_m3: float | None = None,
 ) -> LiveBRepFeatures:
     """Extract live mass, bounding box, planar faces, bolt holes & wall thickness from OCC."""
     if material not in MATERIAL_DENSITY_KG_M3:
@@ -284,7 +291,8 @@ def extract_live_brep_features(
         wall_candidates.append(planar_wall)
     min_edge_wall = min(wall_candidates) if wall_candidates else min(dx, dy, dz)
 
-    mass_kg = vol * 1e-9 * MATERIAL_DENSITY_KG_M3[material]
+    rho = float(density_kg_m3) if density_kg_m3 is not None else MATERIAL_DENSITY_KG_M3[material]
+    mass_kg = vol * 1e-9 * rho
     return LiveBRepFeatures(
         part_name=part_name,
         material=material,
