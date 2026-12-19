@@ -20,10 +20,32 @@ import json
 from pathlib import Path
 import struct
 from typing import Any
+import warnings
 
 import numpy as np
 
 from kenforma.assembly._part_eval_cache import PartEvalCache, part_content_key
+
+# glTF 2.0 spec §3.4: right-handed Y-up (+Y up, metres).
+# Maps CAD Z-up (x, y, z) -> glTF Y-up (x, z, -y) with det = +1.
+_R3_Z2Y = np.array(
+    [
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, -1.0, 0.0],
+    ],
+    dtype=np.float64,
+)
+_R4_Z2Y = np.array(
+    [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ],
+    dtype=np.float64,
+)
+_MM_TO_M: float = 0.001
 
 
 @dataclass(frozen=True)
@@ -37,25 +59,35 @@ class InstancedAssemblyExportResult:
     glb_byte_length: int
     used_occ: bool
     sha256: str
+    failed_leaves: tuple[tuple[str, str], ...] = ()
 
 
 def _part_bbox_mesh_mm(part: Any) -> tuple[np.ndarray, np.ndarray]:
-    """Fallback pure-Python 8-vertex / 12-triangle box mesh in mm."""
-    lx, ly, lz = 100.0, 60.0, 20.0
+    """Fallback pure-Python 8-vertex / 12-triangle box mesh in CAD Z-up mm."""
+    x0, y0, z0 = 0.0, 0.0, 0.0
+    x1, y1, z1 = 100.0, 60.0, 20.0
     bbox_fn = getattr(part, 'bbox_si', None)
     if callable(bbox_fn):
         try:
             bb = bbox_fn()
-            if bb is not None and len(bb) == 6:
-                lx = max((float(bb[3]) - float(bb[0])) * 1000.0, 1.0)
-                ly = max((float(bb[4]) - float(bb[1])) * 1000.0, 1.0)
-                lz = max((float(bb[5]) - float(bb[2])) * 1000.0, 1.0)
+            if bb is not None and len(bb) == 2 and len(bb[0]) == 3 and len(bb[1]) == 3:
+                x0, y0, z0 = (float(c) * 1000.0 for c in bb[0])
+                x1, y1, z1 = (float(c) * 1000.0 for c in bb[1])
+            elif bb is not None and len(bb) == 6:
+                x0, y0, z0 = float(bb[0]) * 1000.0, float(bb[1]) * 1000.0, float(bb[2]) * 1000.0
+                x1, y1, z1 = float(bb[3]) * 1000.0, float(bb[4]) * 1000.0, float(bb[5]) * 1000.0
+            if x1 <= x0:
+                x1 = x0 + 1.0
+            if y1 <= y0:
+                y1 = y0 + 1.0
+            if z1 <= z0:
+                z1 = z0 + 1.0
         except Exception:
             pass
     verts = np.array(
         [
-            [0.0, 0.0, 0.0], [lx, 0.0, 0.0], [lx, ly, 0.0], [0.0, ly, 0.0],
-            [0.0, 0.0, lz], [lx, 0.0, lz], [lx, ly, lz], [0.0, ly, lz],
+            [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+            [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1],
         ],
         dtype=np.float32,
     )
@@ -109,14 +141,20 @@ def _material_pbr_dict(part: Any) -> tuple[str, dict[str, Any]]:
     }
 
 
-def _col_major_matrix_mm(transform_si: Any) -> list[float]:
-    """Convert a 4x4 row-major SI (metres) transform to glTF 2.0 column-major mm."""
+def _verts_mm_zup_to_m_yup(verts_mm: np.ndarray) -> np.ndarray:
+    """Convert ``(N, 3)`` CAD Z-up mm vertices to glTF 2.0 right-handed Y-up metres."""
+    pts = np.asarray(verts_mm, dtype=np.float64).reshape(-1, 3) * _MM_TO_M
+    return (pts @ _R3_Z2Y.T).astype(np.float32)
+
+
+def _col_major_matrix_m_yup(transform_si: Any) -> list[float]:
+    """Convert a 4x4 row-major SI (metres) Z-up transform to glTF 2.0 column-major Y-up metres."""
     mat = np.array(transform_si, dtype=np.float64, copy=True)
     if mat.shape != (4, 4):
         mat = np.eye(4, dtype=np.float64)
-    mat[:3, 3] *= 1000.0
+    mat_yup = _R4_Z2Y @ mat @ _R4_Z2Y.T
     # glTF 2.0 node.matrix is column-major (Fortran order)
-    return [float(v) for v in mat.T.ravel()]
+    return [float(v) for v in mat_yup.T.ravel()]
 
 
 def _append_aligned(buf: bytearray, data: bytes) -> tuple[int, int]:
@@ -149,25 +187,42 @@ def _tessellate_unique_part(
     *,
     linear_deflection_mm: float = 0.25,
     use_occ: bool = True,
-) -> tuple[np.ndarray, np.ndarray, bool]:
-    """Return ``(verts_f32_mm, tris_u32, used_occ)`` for a unique ``Part``."""
+    allow_fallback: bool = False,
+    leaf_name: str = '',
+) -> tuple[np.ndarray, np.ndarray, bool, str | None]:
+    """Return ``(verts_f32_m_yup, tris_u32, used_occ, build_error)`` for a unique ``Part``."""
+    build_err: str | None = None
     if use_occ:
-        try:
-            from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
+        from kenforma.export._step.errors import FeatureBuildError
+        from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
 
-            tess = tessellate_part_occ_mm(part, linear_deflection_mm=linear_deflection_mm)
+        try:
+            tess = tessellate_part_occ_mm(
+                part,
+                linear_deflection_mm=linear_deflection_mm,
+                propagate_build_errors=True,
+            )
             if tess is not None:
                 v_seq, t_seq = tess
                 if v_seq and t_seq:
                     return (
-                        np.asarray(v_seq, dtype=np.float32),
+                        _verts_mm_zup_to_m_yup(np.asarray(v_seq, dtype=np.float64)),
                         np.asarray(t_seq, dtype=np.uint32),
                         True,
+                        None,
                     )
-        except Exception:
+        except FeatureBuildError as exc:
+            part_name = str(getattr(part, 'name', '') or '?')
+            label = leaf_name or part_name
+            msg = f"Leaf {label!r} (part {part_name!r}) failed B-Rep build: {exc}"
+            if not allow_fallback:
+                raise FeatureBuildError(msg) from exc
+            warnings.warn(f"GLB export falling back to bbox for {msg}", RuntimeWarning, stacklevel=2)
+            build_err = str(exc)
+        except ImportError:
             pass
-    verts, tris = _part_bbox_mesh_mm(part)
-    return verts, tris, False
+    verts_mm, tris = _part_bbox_mesh_mm(part)
+    return _verts_mm_zup_to_m_yup(verts_mm), tris, False, build_err
 
 
 def export_assembly_glb_instanced(
@@ -176,12 +231,15 @@ def export_assembly_glb_instanced(
     *,
     linear_deflection_mm: float = 0.25,
     use_occ: bool = True,
+    allow_fallback: bool = False,
 ) -> InstancedAssemblyExportResult:
     """Export an ``Assembly`` (including nested subassemblies) to instanced GLB 2.0.
 
-    Repeated leaf ``Part`` instances share a single glTF ``mesh``, ``bufferView``,
-    and ``accessor``, referenced by per-instance scene ``nodes`` carrying 4x4
-    column-major ``matrix`` transforms (mm).
+    Per glTF 2.0 §3.4, geometry and node transforms are emitted in **metres**
+    with a **right-handed Y-up** coordinate system ``(x, y, z) -> (x, z, -y)``.
+    When ``use_occ=True`` and OpenCASCADE is installed, B-Rep ``FeatureBuildError``
+    exceptions propagate unless ``allow_fallback=True`` (which records failures
+    on ``result.failed_leaves`` and substitutes a bbox mesh).
     """
     from kenforma.assembly.subassembly import iter_world_leaves
 
@@ -200,6 +258,8 @@ def export_assembly_glb_instanced(
     mat_index_by_name: dict[str, int] = {}
     meshes: list[dict[str, Any]] = []
     mesh_index_by_key: dict[tuple[str, Any], int] = {}
+    failed_by_key: dict[tuple[str, Any], str] = {}
+    failed_leaves: list[tuple[str, str]] = []
     nodes: list[dict[str, Any]] = []
     any_occ = False
 
@@ -235,12 +295,19 @@ def export_assembly_glb_instanced(
 
     for leaf in leaves:
         part = leaf.part
+        leaf_name = str(getattr(leaf, 'name', f'inst_{len(nodes)}'))
         pkey = part_content_key(part)
         mesh_idx = mesh_index_by_key.get(pkey)
         if mesh_idx is None:
-            verts, tris, used_occ_part = _tessellate_unique_part(
-                part, linear_deflection_mm=linear_deflection_mm, use_occ=use_occ,
+            verts, tris, used_occ_part, build_err = _tessellate_unique_part(
+                part,
+                linear_deflection_mm=linear_deflection_mm,
+                use_occ=use_occ,
+                allow_fallback=allow_fallback,
+                leaf_name=leaf_name,
             )
+            if build_err is not None:
+                failed_by_key[pkey] = build_err
             any_occ = any_occ or used_occ_part
             normals = _compute_normals_f32(verts, tris)
             flat_idx = tris.reshape(-1)
@@ -279,10 +346,12 @@ def export_assembly_glb_instanced(
                 }],
             })
 
+        if pkey in failed_by_key:
+            failed_leaves.append((leaf_name, failed_by_key[pkey]))
         nodes.append({
-            'name': str(getattr(leaf, 'name', f'inst_{len(nodes)}')),
+            'name': leaf_name,
             'mesh': mesh_idx,
-            'matrix': _col_major_matrix_mm(leaf.transform),
+            'matrix': _col_major_matrix_m_yup(leaf.transform),
         })
 
     scene_name = str(getattr(assembly, 'name', 'KenformaAssembly') or 'KenformaAssembly')
@@ -311,6 +380,7 @@ def export_assembly_glb_instanced(
         glb_byte_length=len(glb_bytes),
         used_occ=any_occ,
         sha256=hashlib.sha256(glb_bytes).hexdigest(),
+        failed_leaves=tuple(failed_leaves),
     )
 
 
