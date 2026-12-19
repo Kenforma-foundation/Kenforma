@@ -3777,11 +3777,12 @@ class FeatureEvaluator(
         """Absolute mm³ slack for a volume-consistency compare.
 
         ``_CUT_VOLUME_EPS_MM3`` is the floor. A large operand also
-        gets a relative 1e-7 of its scale so OCC's adaptive volume
-        integral on drafted/filleted solids is not a false refuse.
+        gets a relative 1e-4 (0.01%) of its scale so OCC's adaptive
+        ``BRepGProp`` surface-integration drift on curved sweeps,
+        drafted, or filleted solids is not a false refuse.
         """
         scale = max((abs(v) for v in volumes), default=0.0)
-        return max(_CUT_VOLUME_EPS_MM3, 1e-7 * scale)
+        return max(_CUT_VOLUME_EPS_MM3, 1e-4 * scale)
 
     @staticmethod
     def _raw_common(a, b):
