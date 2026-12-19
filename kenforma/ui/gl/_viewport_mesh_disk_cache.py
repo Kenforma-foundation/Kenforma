@@ -165,15 +165,25 @@ def should_route_complex_leaf_to_occ(inst: Any, part: Any) -> bool:
     return _occ_available_cached()
 
 
-def is_preserved_undrawn_row(kind: Any, reason: Any) -> bool:
+def is_preserved_undrawn_row(
+    kind: Any,
+    reason: Any,
+    *,
+    assembly_mode: bool = False,
+) -> bool:
     """True for legacy undrawn notices kept even after OCC fallback succeeds.
 
-    Preserves ``'lines mixed with circles or arcs'`` (``test_gl_extrude_undrawn_profiles``)
-    and ``'angled datum plane'`` for non-``cut_extrude`` features (``test_ui_datum_plane``),
-    while allowing OCC-resolved ``cut_extrude`` angled-datum notices to clear (#203).
+    In single-part mode (``assembly_mode=False``), preserves
+    ``'lines mixed with circles or arcs'`` (``test_gl_extrude_undrawn_profiles``,
+    ``test_issue192_stale_occ_notices``) and ``'angled datum plane'`` for
+    non-``cut_extrude`` features (``test_ui_datum_plane``).
+
+    In assembly mode (``assembly_mode=True``), once an assembly leaf is
+    OCC-tessellated (``n_triangles > 0``), ``'lines mixed with circles or arcs'``
+    notices for both ``extrude`` and ``cut_extrude`` are cleared (#206).
     """
     txt = str(reason)
-    if 'lines mixed with circles or arcs' in txt:
+    if not assembly_mode and 'lines mixed with circles or arcs' in txt:
         return True
     if 'angled datum plane' in txt and str(kind) != 'cut_extrude':
         return True
