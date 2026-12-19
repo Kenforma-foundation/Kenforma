@@ -247,16 +247,53 @@ def select_tiers(bounds, cam_pos, cam_target, fov_deg: float,
     ``TIER_SKIP`` here is what primary rays omit. Shadow and AO keep
     those instances in the traversal set; see the module docstring.
     """
+    valid_idx = []
+    lo_rows = []
+    hi_rows = []
+    n = 0
+    for i, entry in enumerate(bounds):
+        n = i + 1
+        if entry is not None:
+            valid_idx.append(i)
+            lo_rows.append(entry[0])
+            hi_rows.append(entry[1])
+    if n == 0:
+        return []
     planes = frustum_planes(cam_pos, cam_target, fov_deg, width, height,
                             near, far, pad_m, up)
-    tiers = []
-    for entry in bounds:
-        if entry is None:
-            tiers.append(TIER_SKIP)
-            continue
-        lo, hi = entry
-        tiers.append(TIER_TRACE if aabb_visible(planes, lo, hi)
-                     else TIER_SKIP)
+    if not valid_idx:
+        return [TIER_SKIP] * n
+    if not planes:
+        if len(valid_idx) == n:
+            return [TIER_TRACE] * n
+        tiers = [TIER_SKIP] * n
+        for i in valid_idx:
+            tiers[i] = TIER_TRACE
+        return tiers
+
+    # Batched (M, 3) frustum test with bit-exact parity to aabb_visible():
+    # for each inward plane, pick the box corner farthest along its normal
+    # and reject only when dot(normal, corner) + offset < 0.0 (NaN stays
+    # visible, matching scalar `< 0.0` semantics).
+    lo = np.asarray(lo_rows, dtype=np.float64)
+    hi = np.asarray(hi_rows, dtype=np.float64)
+    visible = np.ones(len(valid_idx), dtype=bool)
+    for normal, offset in planes:
+        nx = float(normal[0])
+        ny = float(normal[1])
+        nz = float(normal[2])
+        cx = hi[:, 0] if nx >= 0.0 else lo[:, 0]
+        cy = hi[:, 1] if ny >= 0.0 else lo[:, 1]
+        cz = hi[:, 2] if nz >= 0.0 else lo[:, 2]
+        dots = cx * nx + cy * ny + cz * nz + offset
+        visible &= ~(dots < 0.0)
+
+    if len(valid_idx) == n:
+        return [TIER_TRACE if v else TIER_SKIP for v in visible.tolist()]
+    tiers = [TIER_SKIP] * n
+    for i, v in zip(valid_idx, visible.tolist()):
+        if v:
+            tiers[i] = TIER_TRACE
     return tiers
 
 
