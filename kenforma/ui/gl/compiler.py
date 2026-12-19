@@ -6975,19 +6975,28 @@ float sdf_scene(vec3 p) {{
     def _effective_world_transform(inst):
         """The 4x4 ``compile_assembly`` actually uses for a slot.
 
-        Same ``_initial_transform`` dance as the emit loop: a solver
-        that left ``transform`` at identity but stashed the placement
-        on ``_initial_transform`` would otherwise classify a still
-        instance as moved, or the other way around.
+        Prefers nested ``_world_leaf_transform``, then ``inst.transform``.
+        When an unsolved instance still has ``transform == I`` and a
+        non-identity ``_initial_transform``, keep the legacy fallback to
+        ``_initial_transform``; once ``Assembly.solve()`` sets
+        ``inst._pose_solved = True``, a solved identity transform is kept
+        as-is instead of reverting to the pre-solve start pose.
         """
-        T = np.array(inst.transform, dtype=float, copy=True)
-        init_T = getattr(inst, '_initial_transform', None)
-        if init_T is not None:
-            eye = np.eye(4)
-            init_T = np.array(init_T, dtype=float, copy=True)
-            if np.allclose(T, eye, atol=1e-6) and not np.allclose(
-                    init_T, eye, atol=1e-6):
-                T = init_T
+        world_leaf = getattr(inst, '_world_leaf_transform', None)
+        if world_leaf is not None:
+            T = np.array(world_leaf, dtype=float, copy=True)
+        else:
+            raw = getattr(inst, 'transform', None)
+            init_T = getattr(inst, '_initial_transform', None)
+            if raw is None:
+                T = np.eye(4) if init_T is None else np.array(init_T, dtype=float, copy=True)
+            else:
+                T = np.array(raw, dtype=float, copy=True)
+                if not getattr(inst, '_pose_solved', False) and init_T is not None:
+                    eye = np.eye(4)
+                    init_arr = np.array(init_T, dtype=float, copy=True)
+                    if np.allclose(T, eye, atol=1e-6) and not np.allclose(init_arr, eye, atol=1e-6):
+                        T = init_arr
         from kenforma.assembly.explode import apply_explode_translation
         return apply_explode_translation(
             inst, compose_part_pose(T, getattr(inst, 'part', None)))

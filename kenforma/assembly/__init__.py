@@ -2277,6 +2277,7 @@ class PartInstance:
         self.transform = T
         # Cache initial transform so GL compiler can use it if solver produces identity
         self._initial_transform = T.copy()
+        self._pose_solved = False
         self._follows_host = None
         return self
 
