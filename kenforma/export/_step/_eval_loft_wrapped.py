@@ -333,7 +333,8 @@ class EvalLoftWrappedMixin:
                     sketch, plane = self._sketches_by_name.get(
                         name, (None, None))
                     built.append((self._loft_wire(sketch, plane, node), None, True))
-            ruled = len(built) == 2
+            smooth_param = params.get('smooth')
+            ruled = (smooth_param is False) or (len(built) == 2 and not smooth_param)
             maker = BRepOffsetAPI_ThruSections(False, ruled)
             maker.CheckCompatibility(False)
             for wire, _surface, _planar in built:
