@@ -57,7 +57,8 @@ def _torus(*, R=20.0, r=5.0, z0=0.0, axis='Z', angle_deg=360.0):
 
     @part.sketch(part.XZ_plane, name='section')
     def section(sk):
-        c = sk.point(R * mm, z0 * mm, name='C')
+        u_mm, v_mm = (z0, R) if axis == 'X' else (R, z0)
+        c = sk.point(u_mm * mm, v_mm * mm, name='C')
         sk.circle(c, radius=r * mm, name='tube')
         return sk
 
