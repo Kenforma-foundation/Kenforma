@@ -3588,8 +3588,10 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             self._rebind_resident_textures()
             self._begin_draw_timing()
             try:
-                fallback = getattr(self, '_loft_fallback_meshes', None)
-                if fallback is not None and not fallback.is_empty():
+                fallback = self.__dict__.get('_loft_fallback_meshes')
+                imported = self.__dict__.get('_imported_meshes')
+                if ((fallback is not None and not fallback.is_empty())
+                        or (imported is not None and not imported.is_empty())):
                     glEnable(GL_DEPTH_TEST)
                     glDepthFunc(GL_LEQUAL)
                 glDrawArrays(GL_TRIANGLES, 0, 3)
@@ -3848,14 +3850,16 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
     def _fallback_frag(self, src: str) -> str:
         """Write ``gl_FragDepth`` from the march hit.
 
-        Pictures and loft fallback meshes depth-test against this.
-        A part with neither keeps the unclipped shader identical to
-        main.
+        Pictures, loft fallback meshes, and imported/OCC overlay meshes
+        depth-test against this. A part with none keeps the unclipped
+        shader identical to main.
         """
         meshes = _optional_instance_attr(self, '_loft_fallback_meshes', None)
-        if meshes is None or meshes.is_empty():
-            if not self._part_has_sketch_pictures():
-                return src
+        imported = self.__dict__.get('_imported_meshes')
+        if ((meshes is None or meshes.is_empty())
+                and (imported is None or imported.is_empty())
+                and not self._part_has_sketch_pictures()):
+            return src
         from kenforma.ui.gl.loft_fallback import inject_write_frag_depth
         return inject_write_frag_depth(src)
 

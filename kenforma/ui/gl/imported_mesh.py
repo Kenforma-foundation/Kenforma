@@ -186,7 +186,7 @@ def look_at_mvp(camera, width: int, height: int) -> np.ndarray:
     fov = float(getattr(camera, 'fov', 45.0))
     dist = float(getattr(camera, 'distance', 0.35))
     near = max(0.001, dist * 0.05)
-    far = max(near + 10.0, dist * 50.0)
+    far = max(near + 1.0, dist * 20.0)
     proj = _perspective(fov, aspect, near, far)
     return np.ascontiguousarray(proj @ view, dtype=np.float32)
 
