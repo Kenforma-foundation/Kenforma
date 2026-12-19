@@ -218,7 +218,8 @@ def sketch_has_closed_profile(sketch) -> bool:
     for curve in (getattr(sketch, '_curves', None) or {}).values():
         if getattr(curve, '_closed', False):
             return True
-    return False
+    from kenforma.part._cut_extrude import _sketch_has_multi_closed_loops
+    return _sketch_has_multi_closed_loops(sketch)
 
 
 def refuse_open_profile(sketch):

@@ -97,18 +97,37 @@ def sketch_is_closed_cut_profile(sketch) -> bool:
     """True when the sketch is a closed cut section.
 
     :func:`sketch_is_closed_rib_profile` does not see a line+arc
-    cycle (a slot). Those still cut as a solid prism, so they
-    must not trip the open-without-thin refusal. Closed
-    non-construction ``sk.text`` glyph contours are the same
-    family — they extrude and cut — but the rib helper does
-    not look at ``_texts``.
+    cycle (a slot) or multiple disjoint closed polygon loops. Those
+    still cut as solid prisms, so they must not trip the
+    open-without-thin refusal. Closed non-construction ``sk.text``
+    glyph contours are the same family — they extrude and cut — but
+    the rib helper does not look at ``_texts``.
     """
     if sketch_is_closed_rib_profile(sketch):
         return True
     from kenforma.sketch._corner import closed_profile
     if closed_profile(sketch) is not None:
         return True
-    return _sketch_has_closed_text_cut_profiles(sketch)
+    if _sketch_has_closed_text_cut_profiles(sketch):
+        return True
+    return _sketch_has_multi_closed_loops(sketch)
+
+
+def _sketch_has_multi_closed_loops(sketch) -> bool:
+    """True when every non-construction curve component in ``sketch`` is a closed loop."""
+    if sketch is None:
+        return False
+    for pl in (getattr(sketch, '_polylines', None) or {}).values():
+        if not getattr(pl, 'construction', False) and not getattr(pl, 'closed', True):
+            return False
+    try:
+        from kenforma.export.sketch_loops import _collect_loops
+
+        loops, open_groups, branching, zeros, duplicates = _collect_loops(sketch)
+    except Exception:
+        return False
+    geom_loops = [lp for lp in loops if getattr(lp, 'kind', '') != 'text']
+    return bool(geom_loops) and not open_groups and not branching and not zeros and not duplicates
 
 
 def _sketch_has_closed_text_cut_profiles(sketch) -> bool:
