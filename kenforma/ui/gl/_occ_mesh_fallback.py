@@ -395,7 +395,7 @@ def collect_assembly_occ_fallback(
         if raw_name != inst_name:
             resolved_prefixes.add(raw_name)
         for r in matching_unqual:
-            if not is_preserved_undrawn_row(r[1], r[2]):
+            if not is_preserved_undrawn_row(r[1], r[2], assembly_mode=True):
                 resolved_unqualified.add(str(r[0]))
 
     if not meshes:
@@ -404,7 +404,7 @@ def collect_assembly_occ_fallback(
     remaining: list[tuple[str, str, str]] = []
     for row in undrawn_list:
         name = str(row[0])
-        if not is_preserved_undrawn_row(row[1], row[2]):
+        if not is_preserved_undrawn_row(row[1], row[2], assembly_mode=True):
             if '.' in name and name.rsplit('.', 1)[0] in resolved_prefixes:
                 continue
             if name in resolved_unqualified:
