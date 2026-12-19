@@ -18,6 +18,14 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from kenforma.ui.gl._viewport_mesh_disk_cache import (
+    ASSEMBLY_OCC_COMPLEXITY_THRESHOLD,
+    is_preserved_undrawn_row,
+    load_viewport_mesh_from_disk,
+    save_viewport_mesh_to_disk,
+    should_route_complex_leaf_to_occ,
+)
+
 _MM_TO_M: float = 1e-3
 _CACHE_MAX_ENTRIES: int = 128
 
@@ -27,11 +35,6 @@ _OCC_RESOLVABLE_KINDS = frozenset((
     'pattern_linear', 'pattern_circular', 'mirror',
     'chamfer', 'fillet',
 ))
-
-
-def _is_preserved_undrawn_reason(reason: Any) -> bool:
-    txt = str(reason)
-    return 'lines mixed with circles or arcs' in txt or 'angled datum plane' in txt
 
 
 def adaptive_viewport_deflection_mm(part: Any) -> float:
@@ -152,12 +155,8 @@ def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
     return None
 
 
-def tessellate_part_for_viewport(
-    part: Any,
-    *,
-    linear_deflection_mm: float | None = None,
-) -> ViewportOccMesh | None:
-    """Tessellate ``part`` via live OCC (cached by content key) or pure-Python Sub-D fallback."""
+def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | None = None) -> ViewportOccMesh | None:
+    """Tessellate ``part`` via live OCC (cached in memory + on disk) or Sub-D fallback."""
     defl = adaptive_viewport_deflection_mm(part) if linear_deflection_mm is None else float(linear_deflection_mm)
     key = _content_key_for_part(part)
     cache_key = (key, round(defl, 4))
@@ -165,11 +164,17 @@ def tessellate_part_for_viewport(
     if cached is not None:
         _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
         return cached
+    disk_mesh = load_viewport_mesh_from_disk(
+        key, defl, mesh_cls=ViewportOccMesh,
+        part_name=str(getattr(part, 'name', 'Part')), albedo=_part_albedo_rgb(part),
+    )
+    if disk_mesh is not None:
+        _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
+        return disk_mesh
 
     mesh: ViewportOccMesh | None = None
     try:
         from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
-
         occ_res = tessellate_part_occ_mm(part, linear_deflection_mm=defl)
     except Exception:
         occ_res = None
@@ -183,20 +188,14 @@ def tessellate_part_for_viewport(
             bmin = tuple(float(x) for x in np.min(verts_m, axis=0))
             bmax = tuple(float(x) for x in np.max(verts_m, axis=0))
             mesh = ViewportOccMesh(
-                part_name=str(getattr(part, 'name', 'Part')),
-                content_key=key,
-                vertices_m=verts_m,
-                indices=tris,
-                normals=normals,
-                bbox_si=(bmin, bmax),
-                source='occ',
-                albedo=_part_albedo_rgb(part),
+                part_name=str(getattr(part, 'name', 'Part')), content_key=key,
+                vertices_m=verts_m, indices=tris, normals=normals,
+                bbox_si=(bmin, bmax), source='occ', albedo=_part_albedo_rgb(part),
             )
-
     if mesh is None:
         mesh = _subd_fallback_mesh(part, key)
-
     if mesh is not None:
+        save_viewport_mesh_to_disk(mesh, defl)
         _VIEWPORT_MESH_CACHE[cache_key] = mesh
         while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
             _VIEWPORT_MESH_CACHE.popitem(last=False)
@@ -231,7 +230,7 @@ def resolve_part_occ_fallback(
         return None, undrawn_list
     remaining = [
         item for item in undrawn_list
-        if item[1] not in _OCC_RESOLVABLE_KINDS or _is_preserved_undrawn_reason(item[2])
+        if item[1] not in _OCC_RESOLVABLE_KINDS or is_preserved_undrawn_row(item[1], item[2])
     ]
     return mesh, remaining
 
@@ -250,25 +249,17 @@ def filter_resolved_part_undrawn(
     return [
         item for item in undrawn_list
         if item[1] not in _OCC_RESOLVABLE_KINDS
-        or _is_preserved_undrawn_reason(item[2])
+        or is_preserved_undrawn_row(item[1], item[2])
     ]
 
 
-def transform_occ_mesh(
-    mesh: ViewportOccMesh,
-    transform_si: Any,
-    *,
-    feature_name: str | None = None,
-):
+def transform_occ_mesh(mesh: ViewportOccMesh, transform_si: Any, *, feature_name: str | None = None):
     """Place ``mesh`` into world space via a 4x4 SI transform and return a ``TessellationMesh``."""
     from kenforma.geometry.step_tessellate import TessellationMesh
-
     mat = np.asarray(transform_si, dtype=np.float64)
     if mat.shape != (4, 4):
         mat = np.eye(4, dtype=np.float64)
-    rot = mat[:3, :3]
-    trans = mat[:3, 3]
-
+    rot, trans = mat[:3, :3], mat[:3, 3]
     verts_w = (mesh.vertices_m.astype(np.float64) @ rot.T + trans).astype(np.float32)
     try:
         nrm_mat = np.linalg.inv(rot).T
@@ -277,19 +268,13 @@ def transform_occ_mesh(
     nrm_w = mesh.normals.astype(np.float64) @ nrm_mat.T
     norms = np.linalg.norm(nrm_w, axis=1, keepdims=True)
     safe = np.where(norms > 1e-12, norms, 1.0)
-    nrm_w = np.where(
-        norms > 1e-12, nrm_w / safe, np.array([[0.0, 0.0, 1.0]], dtype=np.float64),
-    ).astype(np.float32)
-
+    nrm_w = np.where(norms > 1e-12, nrm_w / safe, np.array([[0.0, 0.0, 1.0]], dtype=np.float64)).astype(np.float32)
     bmin = tuple(float(x) for x in np.min(verts_w, axis=0))
     bmax = tuple(float(x) for x in np.max(verts_w, axis=0))
     return TessellationMesh(
-        feature_name=feature_name or mesh.part_name,
-        positions=verts_w.tolist(),
-        indices=mesh.indices.tolist(),
-        normals=nrm_w.tolist(),
-        bbox_si=(bmin, bmax),
-        albedo=mesh.albedo,
+        feature_name=feature_name or mesh.part_name, positions=verts_w.tolist(),
+        indices=mesh.indices.tolist(), normals=nrm_w.tolist(),
+        bbox_si=(bmin, bmax), albedo=mesh.albedo,
     )
 
 
@@ -395,7 +380,8 @@ def collect_assembly_occ_fallback(
                     nested_probe_cache[ck] = []
             candidate_rows = nested_probe_cache[ck]
         if not (has_occ_resolvable_undrawn(part, candidate_rows)
-                or any(r[1] == 'loft' for r in candidate_rows)):
+                or any(r[1] == 'loft' for r in candidate_rows)
+                or should_route_complex_leaf_to_occ(inst, part)):
             continue
 
         occ_mesh = tessellate_part_for_viewport(part, linear_deflection_mm=linear_deflection_mm)
@@ -409,7 +395,7 @@ def collect_assembly_occ_fallback(
         if raw_name != inst_name:
             resolved_prefixes.add(raw_name)
         for r in matching_unqual:
-            if not _is_preserved_undrawn_reason(r[2]):
+            if not is_preserved_undrawn_row(r[1], r[2]):
                 resolved_unqualified.add(str(r[0]))
 
     if not meshes:
@@ -418,7 +404,7 @@ def collect_assembly_occ_fallback(
     remaining: list[tuple[str, str, str]] = []
     for row in undrawn_list:
         name = str(row[0])
-        if not _is_preserved_undrawn_reason(row[2]):
+        if not is_preserved_undrawn_row(row[1], row[2]):
             if '.' in name and name.rsplit('.', 1)[0] in resolved_prefixes:
                 continue
             if name in resolved_unqualified:
