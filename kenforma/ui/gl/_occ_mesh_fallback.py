@@ -353,7 +353,8 @@ def collect_assembly_occ_fallback(
     direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
     nested_probe_cache: dict[str, list[tuple[str, str, str]]] = {}
 
-    for idx, (qual_name, inst) in enumerate(_iter_visible_assembly_leaves(assembly)):
+    leaves = list(_iter_visible_assembly_leaves(assembly))
+    for idx, (qual_name, inst) in enumerate(leaves):
         part = inst.part
         raw_name = str(getattr(inst, 'name', None) or f'instance{idx}')
         inst_name = qual_name or raw_name
@@ -381,7 +382,7 @@ def collect_assembly_occ_fallback(
             candidate_rows = nested_probe_cache[ck]
         if not (has_occ_resolvable_undrawn(part, candidate_rows)
                 or any(r[1] == 'loft' for r in candidate_rows)
-                or should_route_complex_leaf_to_occ(inst, part)):
+                or (len(leaves) > 1 and should_route_complex_leaf_to_occ(inst, part))):
             continue
 
         occ_mesh = tessellate_part_for_viewport(part, linear_deflection_mm=linear_deflection_mm)
