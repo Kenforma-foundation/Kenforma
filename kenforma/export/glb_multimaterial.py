@@ -258,6 +258,7 @@ def tessellate_part_occ_mm(
     part: Any,
     *,
     linear_deflection_mm: float = 0.25,
+    propagate_build_errors: bool = False,
 ) -> tuple[tuple[tuple[float, float, float], ...], tuple[tuple[int, int, int], ...]] | None:
     """Tessellate ``part`` via live OCC B-Rep into ``(verts_mm, tris)``, or ``None`` if unavailable."""
     features = list(getattr(part, '_features', ()) or getattr(part, 'features', ()) or ())
@@ -297,7 +298,14 @@ def tessellate_part_occ_mm(
                     tris.append((a, c, b) if rev else (a, b, c))
             exp.Next()
         return (tuple(verts), tuple(tris)) if verts and tris else None
-    except Exception:
+    except ImportError:
+        return None
+    except Exception as exc:
+        if propagate_build_errors:
+            from kenforma.export._step.errors import FeatureBuildError
+
+            if isinstance(exc, FeatureBuildError):
+                raise
         return None
 
 

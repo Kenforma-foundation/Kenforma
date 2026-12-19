@@ -139,16 +139,25 @@ def _qty_mm(val: Any) -> float:
     return float(val)
 
 
-def _try_occ_tessellate_mm(part: Any) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+def _try_occ_tessellate_mm(
+    part: Any, *, propagate_build_errors: bool = False
+) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     try:
         from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
 
-        mesh = tessellate_part_occ_mm(part, linear_deflection_mm=0.5)
+        mesh = tessellate_part_occ_mm(
+            part, linear_deflection_mm=0.5, propagate_build_errors=propagate_build_errors
+        )
         if mesh is None:
             return None
         verts, tris = mesh
         return np.asarray(verts, dtype=np.float32), np.asarray(tris, dtype=np.int32)
-    except Exception:
+    except Exception as exc:
+        if propagate_build_errors:
+            from kenforma.export._step.errors import FeatureBuildError
+
+            if isinstance(exc, FeatureBuildError):
+                raise
         return None
 
 
@@ -175,11 +184,13 @@ def _sketch_polygon_pts_mm(part: Any, sk_ref: Any) -> list[Tuple[float, float]]:
     return pts if len(pts) >= 3 else []
 
 
-def _extract_part_triangles_mm(part: Any, *, use_occ: bool = True) -> Tuple[np.ndarray, np.ndarray]:
+def _extract_part_triangles_mm(
+    part: Any, *, use_occ: bool = True, propagate_build_errors: bool = False
+) -> Tuple[np.ndarray, np.ndarray]:
     if isinstance(part, tuple) and len(part) == 2:
         return np.asarray(part[0], dtype=np.float32).reshape(-1, 3), np.asarray(part[1], dtype=np.int32).reshape(-1, 3)
     if use_occ and hasattr(part, "features"):
-        occ_mesh = _try_occ_tessellate_mm(part)
+        occ_mesh = _try_occ_tessellate_mm(part, propagate_build_errors=propagate_build_errors)
         if occ_mesh is not None and occ_mesh[1].size > 0:
             return occ_mesh
 
@@ -300,10 +311,16 @@ def _rasterize_view(verts_mm: np.ndarray, faces: np.ndarray, cam: CameraSpec) ->
 
 
 def render_part_views(
-    part: Any, *, views: Sequence[Union[str, CameraSpec]] = ("front_34", "side", "rear_34"), use_occ: bool = True
+    part: Any,
+    *,
+    views: Sequence[Union[str, CameraSpec]] = ("front_34", "side", "rear_34"),
+    use_occ: bool = True,
+    propagate_build_errors: bool = False,
 ) -> Dict[str, ViewRenderResult]:
     """Render one or more headless silhouette views of ``part`` in sub-second time."""
-    verts_mm, faces = _extract_part_triangles_mm(part, use_occ=use_occ)
+    verts_mm, faces = _extract_part_triangles_mm(
+        part, use_occ=use_occ, propagate_build_errors=propagate_build_errors
+    )
     return {_resolve_camera(vw).name: _rasterize_view(verts_mm, faces, _resolve_camera(vw)) for vw in views}
 
 
@@ -319,6 +336,7 @@ def compare_part_silhouette(
     mode: str = "silhouette",
     include_interior_edges: bool = False,
     tight_crop_reference: bool = True,
+    propagate_build_errors: bool = False,
 ) -> SilhouetteDiffReport:
     """Compare headless rendered silhouette(s) of ``part`` against a reference image."""
     t0 = time.perf_counter()
@@ -329,7 +347,12 @@ def compare_part_silhouette(
 
     active_views: Iterable[Union[str, CameraSpec]] = (camera,) if camera is not None else views
     cam_map = {_resolve_camera(vw).name: _resolve_camera(vw) for vw in active_views}
-    rendered = render_part_views(part, views=tuple(cam_map.values()), use_occ=use_occ)
+    rendered = render_part_views(
+        part,
+        views=tuple(cam_map.values()),
+        use_occ=use_occ,
+        propagate_build_errors=propagate_build_errors,
+    )
 
     per_view, overlays, ious, chamfers, max_errs, int_ch_list, int_f1_list, comp_list = {}, [], [], [], [], [], [], []
     last_regions: Dict[str, Dict[str, float]] = {}
