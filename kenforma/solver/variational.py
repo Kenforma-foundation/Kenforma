@@ -157,7 +157,8 @@ class VariationalSystem:
     @staticmethod
     def _make_wrapper(f, indices):
         def wrapper(*all_args):
-            return float(f(*[all_args[i] for i in indices]))
+            with np.errstate(divide='ignore', invalid='ignore'):
+                return float(f(*[all_args[i] for i in indices]))
         return wrapper
 
     # ── JAX path ─────────────────────────────────────────────────────────────

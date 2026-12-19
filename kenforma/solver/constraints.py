@@ -2802,10 +2802,10 @@ class ConstraintBuilder:
         if shared is not None:
             px, py = self._point_syms(shared)
             return [((cx - px) * dx + (cy - py) * dy)
-                    / sp.sqrt(dx**2 + dy**2 + _COLLINEAR_EPS2)]
+                    / sp.sqrt(dx**2 + dy**2)]
         r2 = self._radius2_expr(circle)
         cross = (cx - ax) * dy - (cy - ay) * dx
-        return [cross**2 / (dx**2 + dy**2 + _COLLINEAR_EPS2) - r2]
+        return [cross**2 / (dx**2 + dy**2) - r2]
 
     def _arc_line_shared_end(self, circle, line):
         """Arc end that is a line end, or coincident with one.
