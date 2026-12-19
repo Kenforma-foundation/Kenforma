@@ -6959,19 +6959,19 @@ float sdf_scene(vec3 p) {{
     def _effective_world_transform(inst):
         """The 4x4 ``compile_assembly`` actually uses for a slot.
 
-        Same ``_initial_transform`` dance as the emit loop: a solver
-        that left ``transform`` at identity but stashed the placement
-        on ``_initial_transform`` would otherwise classify a still
-        instance as moved, or the other way around.
+        Prefers nested ``_world_leaf_transform``, then the solved
+        ``inst.transform``, falling back to ``_initial_transform`` only
+        when ``transform`` is ``None`` (so instances solved to identity
+        do not revert to their pre-solve start pose).
         """
-        T = np.array(inst.transform, dtype=float, copy=True)
-        init_T = getattr(inst, '_initial_transform', None)
-        if init_T is not None:
-            eye = np.eye(4)
-            init_T = np.array(init_T, dtype=float, copy=True)
-            if np.allclose(T, eye, atol=1e-6) and not np.allclose(
-                    init_T, eye, atol=1e-6):
-                T = init_T
+        world_leaf = getattr(inst, '_world_leaf_transform', None)
+        if world_leaf is not None:
+            T = np.array(world_leaf, dtype=float, copy=True)
+        else:
+            raw = getattr(inst, 'transform', None)
+            if raw is None:
+                raw = getattr(inst, '_initial_transform', None)
+            T = np.eye(4) if raw is None else np.array(raw, dtype=float, copy=True)
         from kenforma.assembly.explode import apply_explode_translation
         return apply_explode_translation(
             inst, compose_part_pose(T, getattr(inst, 'part', None)))
