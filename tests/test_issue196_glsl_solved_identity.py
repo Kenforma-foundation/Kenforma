@@ -23,11 +23,24 @@ def test_effective_world_transform_preserves_solved_identity():
     inst_solved_eye = SimpleNamespace(
         transform=np.eye(4, dtype=np.float64),
         _initial_transform=init_t,
+        _pose_solved=True,
         part=None,
     )
     np.testing.assert_allclose(
         GlslSdfCompiler._effective_world_transform(inst_solved_eye),
         np.eye(4, dtype=np.float64),
+        atol=1e-12,
+    )
+
+    # Unsolved instance with transform == I still falls back to _initial_transform
+    inst_unsolved_eye = SimpleNamespace(
+        transform=np.eye(4, dtype=np.float64),
+        _initial_transform=init_t,
+        part=None,
+    )
+    np.testing.assert_allclose(
+        GlslSdfCompiler._effective_world_transform(inst_unsolved_eye),
+        init_t,
         atol=1e-12,
     )
 

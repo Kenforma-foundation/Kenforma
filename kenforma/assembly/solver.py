@@ -2591,6 +2591,7 @@ def solve_assembly(
                 inst.transform = best_se3_transforms[inst.name]
             else:
                 inst.transform = _unpack_pose(x_sol[i*6 : i*6+6])
+            inst._pose_solved = True
         if not was_cancelled:
             _GLOBAL_CACHE.set(assembly, x_sol)
     else:
