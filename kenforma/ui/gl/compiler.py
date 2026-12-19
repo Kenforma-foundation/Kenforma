@@ -5861,12 +5861,49 @@ class GlslSdfCompiler:
                                 f"{current_var}, {v});")
                             current_var = uv
                     continue
-                if not polylines:
+                raw_pts = None
+                undrawn_reason = None
+                has_other_curves = bool(
+                    getattr(sk, '_arcs', None)
+                    or getattr(sk, '_ellipses', None)
+                    or getattr(sk, '_circles', None)
+                    or getattr(sk, '_splines', None)
+                    or getattr(sk, '_style_splines', None)
+                )
+                if polylines:
+                    if len(polylines) > 1 or has_other_curves or _profile_lines(sk):
+                        undrawn_reason = (
+                            f"sketch '{sk.name}' has multiple or mixed revolve "
+                            f"profiles; using B-Rep fallback"
+                        )
+                    else:
+                        raw_pts = polylines[0].points_si
+                else:
+                    if has_other_curves:
+                        undrawn_reason = (
+                            f"sketch '{sk.name}' has mixed or curved revolve "
+                            f"entities (arcs/ellipses/splines); using B-Rep fallback"
+                        )
+                    else:
+                        chain_pts, chain_why = closed_line_chain(sk)
+                        if chain_pts is not None:
+                            raw_pts = chain_pts
+                        else:
+                            undrawn_reason = (
+                                f"sketch '{sk.name}' revolve profile cannot be "
+                                f"emitted as SDF ({chain_why})"
+                            )
+                if raw_pts is None:
+                    if undrawn_reason is not None:
+                        self.last_undrawn.append((
+                            f.name,
+                            'cut_revolve' if hollow else 'revolve',
+                            undrawn_reason,
+                        ))
                     continue
-                pl  = polylines[0]
                 pts = [
                     _sketch_pt_to_revolve_rz(u, v, plane_frame, rev_origin, rev_dir)
-                    for (u, v) in pl.points_si
+                    for (u, v) in raw_pts
                 ]
                 n   = len(pts)
 
