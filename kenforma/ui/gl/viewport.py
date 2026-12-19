@@ -1229,8 +1229,18 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         self._sdf_glsl  = compiler.update_assembly(assembly)
         self._dense_paint_cost = None
         from kenforma.ui.gl.imported_mesh import collect_assembly_imported_meshes
-        self._imported_meshes, asm_undrawn = collect_assembly_imported_meshes(
-            assembly, getattr(compiler, 'last_undrawn', []))
+        last_undrawn = getattr(compiler, 'last_undrawn', [])
+        asm_leaves = assembly_viewport_leaves(assembly)
+        # Keep 1-instance assemblies whose features all compiled cleanly to
+        # GLSL SDF on the native SDF + Feature BVH path so GPU pick_face_at()
+        # still sees the solid (imported meshes have no pick pass).
+        if (last_undrawn or len(asm_leaves) > 1
+                or any(getattr(i, '_world_leaf_transform', None) is not None
+                       for i in asm_leaves)):
+            self._imported_meshes, asm_undrawn = collect_assembly_imported_meshes(
+                assembly, last_undrawn)
+        else:
+            self._imported_meshes, asm_undrawn = None, list(last_undrawn)
         resolved_occ = frozenset(
             m.feature_name.rsplit('.', 1)[0]
             for m in (self._imported_meshes.meshes if self._imported_meshes else ())
