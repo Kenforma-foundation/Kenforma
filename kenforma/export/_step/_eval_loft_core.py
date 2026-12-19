@@ -246,7 +246,8 @@ class EvalLoftCoreMixin:
                 )
             return shape
 
-        ruled = len(wires) == 2 and not params.get('smooth')
+        smooth_param = params.get('smooth')
+        ruled = (smooth_param is False) or (len(wires) == 2 and not smooth_param)
         optioned = bool(
             params.get('smooth')
             or params.get('continuity')
@@ -259,7 +260,7 @@ class EvalLoftCoreMixin:
         # A sewn solid of the two caps and one planar quad per edge
         # is the same ruled loft and binds. Only all-line sections
         # whose sewn result is a closed valid solid take this path.
-        if ruled and not optioned:
+        if ruled and len(wires) == 2 and not optioned:
             planar = _planar_ruled_polygon(wires)
             if planar is not None:
                 return planar

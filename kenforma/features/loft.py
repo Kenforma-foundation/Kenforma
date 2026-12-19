@@ -131,8 +131,8 @@ def loft(
     }
     if guide_names:
         params['guides'] = guide_names
-    if smooth is True:
-        params['smooth'] = True
+    if smooth is not None:
+        params['smooth'] = smooth
     if continuity is not None:
         params['continuity'] = continuity
     if max_degree is not None:
