@@ -2181,7 +2181,12 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
         }
     elif mode == 'release-gate':
         use_occ_flag = bool(getattr(args, 'use_occ', False))
-        gate = part.release_gate(use_occ=use_occ_flag)
+        rg_kwargs: dict[str, Any] = {'use_occ': use_occ_flag}
+        if getattr(args, 'max_mass_kg', None) is not None:
+            rg_kwargs['max_mass_kg'] = float(args.max_mass_kg)
+        if getattr(args, 'max_carbon_kg', None) is not None:
+            rg_kwargs['max_carbon_kg'] = float(args.max_carbon_kg)
+        gate = part.release_gate(**rg_kwargs)
         check_dicts = [c.to_dict() for c in gate.checks]
         payload = {
             'mode': 'release-gate',
@@ -2197,6 +2202,9 @@ def run_analyze_subcommand(args: argparse.Namespace) -> int:
             'sha256_seal': gate.sha256_seal,
             'use_occ': use_occ_flag,
         }
+        for _attr in ('mass_kg', 'net_co2_kg', 'unit_cost_usd'):
+            if hasattr(gate, _attr):
+                payload[_attr] = float(getattr(gate, _attr))
     elif mode in MULTIPHYSICS_MODES:
         res = part.analyze(mode, use_occ=bool(getattr(args, 'use_occ', False)))
         payload = result_to_json_dict(mode, part_name, res)
@@ -2398,6 +2406,18 @@ def main() -> None:
         '--use-occ',
         action='store_true',
         help='Use live OpenCASCADE B-Rep evaluation when available',
+    )
+    analyze_parser.add_argument(
+        '--max-mass-kg',
+        type=float,
+        default=None,
+        help='Override release-gate maximum mass budget (kg)',
+    )
+    analyze_parser.add_argument(
+        '--max-carbon-kg',
+        type=float,
+        default=None,
+        help='Override release-gate maximum embodied carbon budget (kgCO2e)',
     )
     analyze_parser.add_argument('--json', action='store_true', help='Output report as JSON')
 

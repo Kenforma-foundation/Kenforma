@@ -131,10 +131,13 @@ def _run_cnc_cycle(part: Any, *, use_occ: bool = False, **kwargs: Any) -> Any:
     from kenforma.cam.coupled_cnc_cycle_brep import (
         analyze_brep_cnc_cycle_cost,
         estimate_cnc_cycle_cost,
+        resolve_machining_params,
     )
 
     lx, ly, lz, vol_mm3, area_mm2, n_features = _part_metrics_mm(part)
     batch_size = int(kwargs.pop('batch_size', 10))
+    if 'params' not in kwargs or kwargs['params'] is None:
+        kwargs['params'] = resolve_machining_params(getattr(part, 'material', None))
     if use_occ:
         return analyze_brep_cnc_cycle_cost(
             _try_build_occ_shape(part), batch_size=batch_size, **kwargs
