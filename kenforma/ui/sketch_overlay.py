@@ -1092,6 +1092,19 @@ class SketchOverlay(QWidget if _QT else object):
         self._bump_dimension_cache()
         self.update()
 
+    def clear_part(self) -> None:
+        """Clear part datum planes & sketch callouts while keeping assembly chrome."""
+        self._part = None
+        self._status_by_id = {}
+        self._status_override = None
+        self._solved_sketch = None
+        self._solved_geometry = None
+        self._dimension_box_cache = None
+        self._dimension_proj_cache = None
+        self._selected_sketches = set()
+        self._idle_sketches = ()
+        self.update()
+
     def clear(self) -> None:
         self._part = None
         self._status_by_id = {}
