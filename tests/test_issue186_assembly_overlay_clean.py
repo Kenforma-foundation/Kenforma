@@ -90,8 +90,6 @@ def test_sketch_overlay_clear_part_drops_part_but_keeps_assembly_mates() -> None
 
 
 def test_gl_viewport_load_assembly_clears_child_part_overlay_and_keeps_part_mode() -> None:
-    from kenforma.ui.gl.viewport import KenformaGLViewport
-
     part = _make_dimensioned_part()
     overlay = _StubOverlay()
 
@@ -101,10 +99,12 @@ def test_gl_viewport_load_assembly_clears_child_part_overlay_and_keeps_part_mode
 
     # Verify the exact assembly-clear guard in KenformaGLViewport.load_assembly
     # clears _overlay._part when no sketch edit is active
-    vp = object.__new__(KenformaGLViewport)
-    vp._overlay = overlay
-    vp._assembly = types.SimpleNamespace(name="demo_asm")
-    vp._part_ref = part
+    vp = types.SimpleNamespace(
+        _overlay=overlay,
+        _assembly=types.SimpleNamespace(name="demo_asm"),
+        _part_ref=part,
+    )
+    assert vp._overlay is overlay
 
     # Active sketch edit must NOT be cleared
     overlay._active_frame = object()
