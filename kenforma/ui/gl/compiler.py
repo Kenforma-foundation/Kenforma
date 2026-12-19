@@ -1635,23 +1635,41 @@ def assembly_viewport_leaves(assembly):
     Fast path: when ``assembly`` has no nested ``subassemblies``, returns
     ``assembly.instances`` directly (zero overhead on flat 10k/1M scenes).
     When nested subassemblies exist, collects visible non-suppressed leaf
-    instances across the full hierarchy via ``iter_world_leaves``.
+    instances across the full hierarchy and stamps ``_viewport_qual_name``.
     """
     if not getattr(assembly, 'subassemblies', None):
         return getattr(assembly, 'instances', ()) or ()
-    from kenforma.assembly.subassembly import iter_world_leaves
 
     direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
     leaves = []
-    for inst in iter_world_leaves(assembly, include_suppressed=False):
-        if bool(getattr(inst, 'suppressed', False)):
-            continue
-        if id(inst) not in direct_ids and getattr(inst, 'transform', None) is not None:
+
+    def _walk(asm, prefix: str = '') -> None:
+        for inst in getattr(asm, 'instances', ()) or ():
+            if bool(getattr(inst, 'suppressed', False)):
+                continue
+            raw = str(getattr(inst, 'name', '') or '')
+            qual = f'{prefix}.{raw}' if (prefix and raw and not raw.startswith(f'{prefix}.')) else (raw or prefix)
             try:
-                inst._world_leaf_transform = np.array(inst.transform, dtype=float, copy=True)
+                inst._viewport_qual_name = qual
             except Exception:
                 pass
-        leaves.append(inst)
+            if id(inst) not in direct_ids and getattr(inst, 'transform', None) is not None:
+                try:
+                    inst._world_leaf_transform = np.array(inst.transform, dtype=float, copy=True)
+                except Exception:
+                    pass
+            leaves.append(inst)
+        for nested in getattr(asm, 'subassemblies', ()) or ():
+            if bool(getattr(nested, 'suppressed', False)):
+                continue
+            child = getattr(nested, 'assembly', None)
+            if child is None:
+                continue
+            sname = str(getattr(nested, 'name', '') or '')
+            nxt = f'{prefix}.{sname}' if (prefix and sname and not sname.startswith(f'{prefix}.')) else (sname or prefix)
+            _walk(child, nxt)
+
+    _walk(assembly)
     return leaves
 
 
@@ -7022,7 +7040,11 @@ float sdf_scene(vec3 p) {{
         # live key (not a stuffed ``geometry_hash``).
         key_cache: dict[int, str] = {}
         for inst in assembly_viewport_leaves(assembly):
-            if inst.part is None or (skip_set and str(getattr(inst, 'name', '')) in skip_set):
+            inst_names = (
+                str(getattr(inst, 'name', '')),
+                str(getattr(inst, '_viewport_qual_name', '')),
+            )
+            if inst.part is None or (skip_set and any(n in skip_set for n in inst_names)):
                 keys.append('empty')
                 xforms.append(None)
             else:
@@ -7117,7 +7139,11 @@ float sdf_scene(vec3 p) {{
         skip_set = frozenset(skip_sdf_instances) if skip_sdf_instances else frozenset()
         with _live_key_batch():
             for i, inst in enumerate(assembly_viewport_leaves(assembly)):
-                if inst.part is None or (skip_set and str(getattr(inst, 'name', '')) in skip_set):
+                inst_names = (
+                    str(getattr(inst, 'name', '')),
+                    str(getattr(inst, '_viewport_qual_name', '')),
+                )
+                if inst.part is None or (skip_set and any(n in skip_set for n in inst_names)):
                     slot_keys.append('empty')
                     slot_xforms.append(None)
                     continue

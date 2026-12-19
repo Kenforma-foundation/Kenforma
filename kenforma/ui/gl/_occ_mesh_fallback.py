@@ -61,24 +61,17 @@ class ViewportOccMesh:
     albedo: tuple[float, float, float] | None = None
 
     @property
-    def n_vertices(self) -> int:
-        return int(self.vertices_m.shape[0])
-
+    def n_vertices(self) -> int: return int(self.vertices_m.shape[0])
     @property
-    def n_triangles(self) -> int:
-        return int(self.indices.shape[0])
+    def n_triangles(self) -> int: return int(self.indices.shape[0])
 
     def to_tessellation_mesh(self):
         """Convert to ``kenforma.geometry.step_tessellate.TessellationMesh`` for GL overlay."""
         from kenforma.geometry.step_tessellate import TessellationMesh
-
         return TessellationMesh(
-            feature_name=self.part_name,
-            positions=self.vertices_m.tolist(),
-            indices=self.indices.tolist(),
-            normals=self.normals.tolist(),
-            bbox_si=self.bbox_si,
-            albedo=self.albedo,
+            feature_name=self.part_name, positions=self.vertices_m.tolist(),
+            indices=self.indices.tolist(), normals=self.normals.tolist(),
+            bbox_si=self.bbox_si, albedo=self.albedo,
         )
 
 
@@ -86,19 +79,16 @@ _VIEWPORT_MESH_CACHE: OrderedDict[tuple[str, float], ViewportOccMesh] = OrderedD
 
 
 def clear_viewport_occ_cache() -> None:
-    """Clear the process-level viewport OCC tessellation cache."""
     _VIEWPORT_MESH_CACHE.clear()
 
 
 def viewport_occ_cache_size() -> int:
-    """Return number of cached unique part meshes."""
     return len(_VIEWPORT_MESH_CACHE)
 
 
 def _content_key_for_part(part: Any) -> str:
     try:
         from kenforma.assembly._part_eval_cache import part_content_key
-
         return str(part_content_key(part))
     except Exception:
         return f'{getattr(part, "name", "part")}:{id(part)}'
@@ -328,21 +318,29 @@ def _instance_world_xform(inst: Any) -> np.ndarray:
         return np.eye(4, dtype=np.float64)
 
 
-def _iter_visible_assembly_leaves(assembly: Any):
-    try:
-        from kenforma.assembly.subassembly import iter_world_leaves
-
-        leaves = iter_world_leaves(assembly, include_suppressed=False)
-    except Exception:
-        leaves = getattr(assembly, 'instances', ()) or ()
-    for inst in leaves:
+def _iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
+    for inst in getattr(assembly, 'instances', ()) or ():
         if inst is None or getattr(inst, 'part', None) is None:
             continue
         if bool(getattr(inst, 'suppressed', False)):
             continue
         if bool(getattr(inst, 'hidden', False)) or getattr(inst, 'visible', True) is False:
             continue
-        yield inst
+        raw = str(getattr(inst, 'name', '') or '')
+        if _prefix and raw and not raw.startswith(f'{_prefix}.'):
+            qual = f'{_prefix}.{raw}'
+        else:
+            qual = raw or _prefix
+        yield qual, inst
+    for nested in getattr(assembly, 'subassemblies', ()) or ():
+        if bool(getattr(nested, 'suppressed', False)):
+            continue
+        child = getattr(nested, 'assembly', None)
+        if child is None:
+            continue
+        sname = str(getattr(nested, 'name', '') or '')
+        nxt = f'{_prefix}.{sname}' if (_prefix and sname and not sname.startswith(f'{_prefix}.')) else (sname or _prefix)
+        yield from _iter_visible_assembly_leaves(child, nxt)
 
 
 def collect_assembly_occ_fallback(
@@ -360,8 +358,7 @@ def collect_assembly_occ_fallback(
     for row in undrawn_list:
         name = str(row[0])
         if '.' in name:
-            prefix = name.rsplit('.', 1)[0]
-            by_prefix.setdefault(prefix, []).append(row)
+            by_prefix.setdefault(name.rsplit('.', 1)[0], []).append(row)
         else:
             unqualified.append(row)
 
@@ -371,17 +368,20 @@ def collect_assembly_occ_fallback(
     direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
     nested_probe_cache: dict[str, list[tuple[str, str, str]]] = {}
 
-    for idx, inst in enumerate(_iter_visible_assembly_leaves(assembly)):
+    for idx, (qual_name, inst) in enumerate(_iter_visible_assembly_leaves(assembly)):
         part = inst.part
-        inst_name = str(getattr(inst, 'name', None) or f'instance{idx}')
-        inst_rows = by_prefix.get(inst_name, ())
+        raw_name = str(getattr(inst, 'name', None) or f'instance{idx}')
+        inst_name = qual_name or raw_name
+        inst_rows = list(by_prefix.get(inst_name, ()))
+        if raw_name != inst_name:
+            inst_rows.extend(by_prefix.get(raw_name, ()))
         feat_names = {
             str(getattr(f, 'name', ''))
             for f in (getattr(part, 'features', ()) or ())
             if getattr(f, 'name', None)
         }
         matching_unqual = [r for r in unqualified if str(r[0]) in feat_names]
-        candidate_rows = list(inst_rows) + matching_unqual
+        candidate_rows = inst_rows + matching_unqual
         if not candidate_rows and id(inst) not in direct_ids:
             ck = _content_key_for_part(part)
             if ck not in nested_probe_cache:
@@ -398,15 +398,16 @@ def collect_assembly_occ_fallback(
                 or any(r[1] == 'loft' for r in candidate_rows)):
             continue
 
-        occ_mesh = tessellate_part_for_viewport(
-            part, linear_deflection_mm=linear_deflection_mm,
-        )
+        occ_mesh = tessellate_part_for_viewport(part, linear_deflection_mm=linear_deflection_mm)
         if occ_mesh is None or occ_mesh.n_triangles == 0:
             continue
 
         xform = _instance_world_xform(inst)
-        meshes.append(transform_occ_mesh(occ_mesh, xform, feature_name=f'{inst_name}.{occ_mesh.part_name}'))
+        safe_part = occ_mesh.part_name.replace('.', '_')
+        meshes.append(transform_occ_mesh(occ_mesh, xform, feature_name=f'{inst_name}.{safe_part}'))
         resolved_prefixes.add(inst_name)
+        if raw_name != inst_name:
+            resolved_prefixes.add(raw_name)
         for r in matching_unqual:
             if not _is_preserved_undrawn_reason(r[2]):
                 resolved_unqualified.add(str(r[0]))
