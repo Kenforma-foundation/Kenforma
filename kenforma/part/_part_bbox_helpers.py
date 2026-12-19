@@ -330,6 +330,17 @@ def compute_feature_bbox_si(
             box = rotated_loft_aabb(self, feature, seed)
             if box is not None:
                 return box
+        if seed is not None and seed is not feature:
+            seed_box = self.feature_bbox_si(seed, include_subtractive=include_subtractive)
+            if seed_box is not None:
+                return _expand_pattern_aabb(kind, params, seed_box)
+
+    elif kind == 'mirror':
+        seed = self._feature_index.get(params.get('feature'))
+        if seed is not None and seed is not feature:
+            seed_box = self.feature_bbox_si(seed, include_subtractive=include_subtractive)
+            if seed_box is not None:
+                return _expand_mirror_aabb(params, seed_box)
 
     elif kind == 'import_step':
         from kenforma.geometry.step_import import imported_node_bbox_si
@@ -340,11 +351,119 @@ def compute_feature_bbox_si(
         return imported_iges_node_bbox_si(self, feature)
 
     else:
-        # sketch, mirror, pattern_*, union/difference/intersection, etc.
+        # sketch, union/difference/intersection, etc.
         # These either have no spatial footprint of their own or
         # reference another feature whose bbox is already captured.
         return None
 
     if lo[0] > hi[0]:
         return None
+    return ((lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]))
+
+
+def _aabb_corners(box: tuple[tuple[float, float, float], tuple[float, float, float]]):
+    (lx, ly, lz), (hx, hy, hz) = box
+    return [
+        (x, y, z)
+        for x in (lx, hx)
+        for y in (ly, hy)
+        for z in (lz, hz)
+    ]
+
+
+def _parse_pattern_axis(params: dict) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    origin = tuple(float(c) for c in (params.get('axis_point') or (0.0, 0.0, 0.0)))
+    raw_dir = params.get('axis_dir')
+    if raw_dir is not None:
+        dx, dy, dz = (float(raw_dir[0]), float(raw_dir[1]), float(raw_dir[2]))
+    else:
+        tok = str(params.get('axis') or 'Z').strip().upper()
+        table = {
+            'X': (1.0, 0.0, 0.0), '+X': (1.0, 0.0, 0.0), '-X': (-1.0, 0.0, 0.0),
+            'Y': (0.0, 1.0, 0.0), '+Y': (0.0, 1.0, 0.0), '-Y': (0.0, -1.0, 0.0),
+            'Z': (0.0, 0.0, 1.0), '+Z': (0.0, 0.0, 1.0), '-Z': (0.0, 0.0, -1.0),
+        }
+        dx, dy, dz = table.get(tok, (0.0, 0.0, 1.0))
+    n = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+    return origin, (dx / n, dy / n, dz / n)
+
+
+def _rodrigues_point(pt, origin, axis_u, ang: float):
+    vx, vy, vz = pt[0] - origin[0], pt[1] - origin[1], pt[2] - origin[2]
+    kx, ky, kz = axis_u
+    ca, sa = math.cos(ang), math.sin(ang)
+    dot = kx * vx + ky * vy + kz * vz
+    cx, cy, cz = ky * vz - kz * vy, kz * vx - kx * vz, kx * vy - ky * vx
+    one_m = 1.0 - ca
+    return (
+        origin[0] + vx * ca + cx * sa + kx * dot * one_m,
+        origin[1] + vy * ca + cy * sa + ky * dot * one_m,
+        origin[2] + vz * ca + cz * sa + kz * dot * one_m,
+    )
+
+
+def _expand_pattern_aabb(kind: str, params: dict, seed_box):
+    from kenforma.geometry._propagation import (
+        circular_pattern_skips, circular_pattern_step, linear_pattern_extent,
+    )
+    corners = _aabb_corners(seed_box)
+    lo = [seed_box[0][0], seed_box[0][1], seed_box[0][2]]
+    hi = [seed_box[1][0], seed_box[1][1], seed_box[1][2]]
+
+    def _grow(p):
+        for idx in range(3):
+            if p[idx] < lo[idx]: lo[idx] = p[idx]
+            if p[idx] > hi[idx]: hi[idx] = p[idx]
+
+    if kind == 'pattern_circular':
+        count = max(int(params.get('count') or 1), 1)
+        step = circular_pattern_step(params)
+        skips = set(circular_pattern_skips(params))
+        origin, axis_u = _parse_pattern_axis(params)
+        for i in range(1, count):
+            if i in skips:
+                continue
+            ang = step * i
+            for pt in corners:
+                _grow(_rodrigues_point(pt, origin, axis_u, ang))
+    else:
+        n1, n2 = linear_pattern_extent(params)
+        dirs = {
+            '+X': (1, 0, 0), '-X': (-1, 0, 0), '+Y': (0, 1, 0),
+            '-Y': (0, -1, 0), '+Z': (0, 0, 1), '-Z': (0, 0, -1),
+        }
+        d1 = dirs.get(params.get('direction', '+X'), (1, 0, 0))
+        d2 = dirs.get(params.get('direction_2') or '+Y', (0, 0, 0))
+        s1 = float(params.get('spacing_si') or 0.0)
+        s2 = float(params.get('spacing_2_si') or 0.0)
+        for i in (0, max(n1 - 1, 0)):
+            for j in (0, max(n2 - 1, 0)):
+                ox, oy, oz = d1[0] * s1 * i + d2[0] * s2 * j, d1[1] * s1 * i + d2[1] * s2 * j, d1[2] * s1 * i + d2[2] * s2 * j
+                for pt in corners:
+                    _grow((pt[0] + ox, pt[1] + oy, pt[2] + oz))
+    return ((lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]))
+
+
+def _expand_mirror_aabb(params: dict, seed_box):
+    origin = params.get('plane_origin_si')
+    normal = params.get('plane_normal')
+    if origin is not None and normal is not None:
+        ox, oy, oz = float(origin[0]), float(origin[1]), float(origin[2])
+        nx, ny, nz = float(normal[0]), float(normal[1]), float(normal[2])
+    else:
+        kind = str(params.get('plane_kind') or 'XZ').upper()
+        n_map = {'XY': (0.0, 0.0, 1.0), 'XZ': (0.0, 1.0, 0.0), 'YZ': (1.0, 0.0, 0.0)}
+        nx, ny, nz = n_map.get(kind, (0.0, 1.0, 0.0))
+        off = float(params.get('plane_offset_si') or 0.0)
+        ox, oy, oz = nx * off, ny * off, nz * off
+    n = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+    nx, ny, nz = nx / n, ny / n, nz / n
+    lo = [seed_box[0][0], seed_box[0][1], seed_box[0][2]]
+    hi = [seed_box[1][0], seed_box[1][1], seed_box[1][2]]
+    for pt in _aabb_corners(seed_box):
+        d = 2.0 * ((pt[0] - ox) * nx + (pt[1] - oy) * ny + (pt[2] - oz) * nz)
+        mp = (pt[0] - d * nx, pt[1] - d * ny, pt[2] - d * nz)
+        for idx in range(3):
+            if mp[idx] < lo[idx]: lo[idx] = mp[idx]
+            if mp[idx] > hi[idx]: hi[idx] = mp[idx]
     return ((lo[0], lo[1], lo[2]), (hi[0], hi[1], hi[2]))
