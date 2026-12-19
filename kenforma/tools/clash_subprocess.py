@@ -729,9 +729,15 @@ def _write_placed_shapes(source: str, workdir: Path, file_path: str | None = Non
     if assembly is None:
         detail = '; '.join(errors) or 'no assembly'
         raise RuntimeError(detail)
+    from kenforma.assembly.subassembly import iter_world_leaves
+
+    all_leaves = [
+        inst for inst in iter_world_leaves(assembly, include_suppressed=False)
+        if not bool(getattr(inst, 'suppressed', False))
+    ]
     partless = [
         str(getattr(inst, 'name', '?'))
-        for inst in getattr(assembly, 'instances', ()) or ()
+        for inst in all_leaves
         if getattr(inst, 'part', None) is None
     ]
     if partless:
@@ -742,7 +748,7 @@ def _write_placed_shapes(source: str, workdir: Path, file_path: str | None = Non
         )
         raise RuntimeError(detail)
     instances = [
-        inst for inst in getattr(assembly, 'instances', ()) or ()
+        inst for inst in all_leaves
         if getattr(inst, 'part', None) is not None
     ]
     names = [str(getattr(inst, 'name', '?')) for inst in instances]
