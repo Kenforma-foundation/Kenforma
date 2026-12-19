@@ -5011,13 +5011,42 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 skipped=skip_a, n_instances=n, stamp=False,
                 zeros=False, live_ids=live,
                 hidden=KenformaGLViewport._product_hide_skip(self))
+        parts_key = KenformaGLViewport._material_parts_key(parts)
+        part_cache = self.__dict__.get('_material_part_cache')
+        if part_cache is not None and part_cache[0] == parts_key:
+            resolved_mats = part_cache[1]
+        else:
+            resolved_mats = [None if p is None else _part_material(p)
+                             for p in parts]
+            self._material_part_cache = (parts_key, resolved_mats)
         return pack_materials(
-            [None if p is None else _part_material(p) for p in parts],
+            resolved_mats,
             [float(a) for a in alphas],
             [int(t) for t in tiers],
             [float(g) for g in grid_rows],
             hidden=KenformaGLViewport._product_hide_skip(self),
         )
+
+    @staticmethod
+    def _material_parts_key(parts) -> tuple:
+        """Lightweight hashable fingerprint for per-instance part materials."""
+        out = []
+        for p in parts:
+            if p is None:
+                out.append(None)
+                continue
+            mat = getattr(p, 'material', None)
+            if mat is None:
+                out.append((id(p), None, None))
+            else:
+                hue = getattr(mat, 'color_hue', None)
+                if hue is not None and hasattr(hue, 'magnitude'):
+                    try:
+                        hue = float(hue.magnitude)
+                    except (TypeError, ValueError, AttributeError):
+                        hue = None
+                out.append((id(p), hue, getattr(mat, 'name', None)))
+        return tuple(out)
 
     def _upload_material_texture(self, parts, alphas, tiers=(),
                                 grid_rows=()) -> None:
@@ -5033,16 +5062,41 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         """
         from kenforma.gpu.first_paint_lod import first_paint_lod_wanted
         n = len(parts)
-        key = getattr(self, '_lod_orbit_key', None)
-        if key is not None and first_paint_lod_wanted(n):
-            stamp = (id(parts), key, n)
-            if getattr(self, '_material_uploaded', None) == stamp:
-                return
-            self._material_uploaded = stamp
+        pick_mode = bool(self.__dict__.get('_pick_mode', False))
+        key = self.__dict__.get('_lod_orbit_key')
+        stamp = None
+        if not pick_mode:
+            if key is not None and first_paint_lod_wanted(n):
+                stamp = (id(parts), key, n)
+                if (self.__dict__.get('_material_uploaded') == stamp
+                        and self.__dict__.get('_material_tex') is not None):
+                    return
+            else:
+                hide = KenformaGLViewport._product_hide_skip(self)
+                hide_key = (None if hide is None
+                            else np.asarray(hide, dtype=bool).tobytes())
+                tiers_key = (tiers.tobytes() if isinstance(tiers, np.ndarray)
+                             else tuple(tiers))
+                grid_key = (grid_rows.tobytes()
+                            if isinstance(grid_rows, np.ndarray)
+                            else (tuple(grid_rows) if grid_rows else ()))
+                stamp = (
+                    n,
+                    KenformaGLViewport._material_parts_key(parts),
+                    tuple(alphas) if alphas else (),
+                    tiers_key,
+                    grid_key,
+                    hide_key,
+                )
+                if (self.__dict__.get('_material_uploaded') == stamp
+                        and self.__dict__.get('_material_tex') is not None):
+                    return
         rows = self._material_rows(parts, alphas, tiers, grid_rows)
         self._upload_rgba32_table(rows, '_material_tex',
                                   '_material_tex_target',
                                   self.MATERIAL_TEXTURE_UNIT)
+        if not pick_mode and stamp is not None:
+            self._material_uploaded = stamp
 
     # ── brick grids (R1 stage 3) ──────────────────────────────────────────────
 

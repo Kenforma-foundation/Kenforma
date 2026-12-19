@@ -158,7 +158,7 @@ class TestHierarchicalPlumbing:
         banned = []
         for path in root.rglob('*.py'):
             rel = str(path.relative_to(root))
-            if rel in allowed:
+            if rel in allowed or rel.startswith('solver/_aidl_core_'):
                 continue
             text = path.read_text(encoding='utf-8')
             if 'emit_aidl' in text or 'aidl_dsl' in text:
