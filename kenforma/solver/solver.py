@@ -2676,7 +2676,19 @@ class ConstraintSolver:
         history: list[float] = []
         n_iter = 0
         x_sol = x0_cold
-        if cached_x is not None and len(cached_x) == len(x0_cold):
+        bounds_cold = var_reg.bounds()
+        in_bounds_cold = all(
+            (lo is None or val >= lo) and (hi is None or val <= hi)
+            for val, (lo, hi) in zip(x0_cold, bounds_cold)
+        )
+        if in_bounds_cold and _residuals_meet_tol_at(
+            residuals, var_reg, system, x0_cold,
+            reduction.substitutions, self._config.tol,
+            sketch=sketch,
+        ):
+            history = [system.energy(x0_cold)]
+            warm_start_used = True
+        elif cached_x is not None and len(cached_x) == len(x0_cold):
             try:
                 e_warm = system.energy(cached_x)
                 e_cold = system.energy(x0_cold)
