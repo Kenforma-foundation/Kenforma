@@ -129,7 +129,7 @@ def revolve(
     axis_name = 'Z'
 
     if axis is not None:
-        axis_str = str(axis).upper()
+        axis_str = str(getattr(axis, 'name', None) or axis).upper()
         if 'X' in axis_str and 'Y' not in axis_str and 'Z' not in axis_str:
             axis_name = 'X'
             axis_dir = [1.0, 0.0, 0.0]

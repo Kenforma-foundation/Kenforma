@@ -952,14 +952,56 @@ def set_revolve_rect(mode: str) -> str:
 REVOLVE_AXIS_EPS_M = 1.0e-6
 
 
-def _revolve_circle_seed(sk):
+def _resolve_revolve_axis(axis_name, axis_point, axis_dir):
+    """Return ``(origin_3, unit_dir_3)`` in SI metres for a revolve feature."""
+    ap = tuple(float(c) for c in (axis_point or (0.0, 0.0, 0.0)))
+    if axis_dir is not None:
+        dx, dy, dz = float(axis_dir[0]), float(axis_dir[1]), float(axis_dir[2])
+    else:
+        tok = str(axis_name or 'Z').strip().upper()
+        table = {
+            'X': (1.0, 0.0, 0.0), '+X': (1.0, 0.0, 0.0), '-X': (-1.0, 0.0, 0.0),
+            'Y': (0.0, 1.0, 0.0), '+Y': (0.0, 1.0, 0.0), '-Y': (0.0, -1.0, 0.0),
+            'Z': (0.0, 0.0, 1.0), '+Z': (0.0, 0.0, 1.0), '-Z': (0.0, 0.0, -1.0),
+        }
+        dx, dy, dz = table.get(tok, (0.0, 0.0, 1.0))
+    n = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+    return ap, (dx / n, dy / n, dz / n)
+
+
+def _sketch_pt_to_revolve_rz(u: float, v: float, plane_frame, axis_origin, axis_dir) -> tuple[float, float]:
+    """Map 2D sketch point ``(u, v)`` (SI metres) to revolve meridian ``(r, z)``.
+
+    Lifts ``(u, v)`` to 3D via ``plane_frame`` (origin + u*ax_x + v*ax_y) and
+    projects ``P - axis_origin`` onto unit ``axis_dir``.
+    """
+    if plane_frame is None:
+        return (abs(float(u)), float(v))
+    ox, oy, oz = plane_frame.origin
+    ux, uy, uz = plane_frame.ax_x
+    vx, vy, vz = plane_frame.ax_y
+    px = ox + u * ux + v * vx
+    py = oy + u * uy + v * vy
+    pz = oz + u * uz + v * vz
+    dx = px - axis_origin[0]
+    dy = py - axis_origin[1]
+    dz = pz - axis_origin[2]
+    ax, ay, az = axis_dir
+    z = dx * ax + dy * ay + dz * az
+    rx = dx - z * ax
+    ry = dy - z * ay
+    rz = dz - z * az
+    r = math.sqrt(rx * rx + ry * ry + rz * rz)
+    return (r, z)
+
+
+def _revolve_circle_seed(sk, plane_frame=None, axis_origin=None, axis_dir=None):
     """``(R, z0, r)`` for a single circular revolve section, or None.
 
-    Sketch *x* is radial and sketch *y* is axial, the same convention
-    the polyline walk already uses. One ``sk.circle`` and no polyline,
-    line, ellipse, or arc — a mixed sketch is left to the walk (or
-    skipped). ``R`` is ``|center.x|`` so a circle authored on the
-    far side of the axis is still the torus MakeRevol builds.
+    Maps the circle centre into the revolve meridian ``(r, z)`` frame via
+    :func:`_sketch_pt_to_revolve_rz` when ``plane_frame`` is supplied so
+    ``XZ_plane + axis='X'`` (and other sketch-u axes) do not swap radial
+    and axial coordinates.
     """
     if sk is None:
         return None
@@ -975,7 +1017,11 @@ def _revolve_circle_seed(sk):
     r = float(circ.radius)
     if r <= 0.0:
         return None
-    return (abs(float(circ.center.x)), float(circ.center.y), r)
+    R, z0 = _sketch_pt_to_revolve_rz(
+        float(circ.center.x), float(circ.center.y),
+        plane_frame, axis_origin or (0.0, 0.0, 0.0), axis_dir or (0.0, 0.0, 1.0),
+    )
+    return (R, z0, r)
 
 
 def _revolve_rz_expr(axis_name, axis_point, axis_dir):
@@ -1899,6 +1945,25 @@ class GlslSdfCompiler:
         u = nv()
         ops.append(f'    float {u} = sdf_union({current_var}, {v});')
         return v, u
+
+    @staticmethod
+    def _sketch_plane_frame_of(part, sk):
+        """Return ``SketchPlaneFrame`` for ``sk`` (or ``None`` if unavailable)."""
+        from kenforma.geometry.sketch_frame import (
+            placed_sketch_frame, sketch_plane_frame,
+        )
+        feature = next((sf for sf in part.features
+                        if sf.kind in PROFILE_SKETCH_KINDS
+                        and sf.params.get('sketch') is sk), None)
+        if feature is None:
+            return None
+        plane_obj = feature.params.get('plane_obj')
+        if plane_obj is not None:
+            frame = placed_sketch_frame(plane_obj) or sketch_plane_frame(plane_obj)
+            if frame is not None:
+                return frame
+        name = feature.params.get('plane', 'XY') or 'XY'
+        return sketch_plane_frame(name.replace('_plane', '').upper())
 
     @staticmethod
     def _sketch_plane_of(part, sk) -> str:
@@ -5754,12 +5819,18 @@ class GlslSdfCompiler:
                 axis_point = f.params.get('axis_point', [0.0, 0.0, 0.0])
                 axis_dir   = f.params.get('axis_dir',   [0.0, 0.0, 1.0])
                 rz_expr = _revolve_rz_expr(axis_name, axis_point, axis_dir)
+                plane_frame = self._sketch_plane_frame_of(part, sk)
+                rev_origin, rev_dir = _resolve_revolve_axis(
+                    axis_name, f.params.get('axis_point'), f.params.get('axis_dir'))
 
                 # A circular section is a torus (or a sphere when the
                 # centre sits on the axis). The walk below only reads
                 # polylines, so a lone sk.circle used to fall through
                 # to the 100 mm placeholder box (#1492).
-                circ = _revolve_circle_seed(sk) if not polylines else None
+                circ = (
+                    _revolve_circle_seed(sk, plane_frame, rev_origin, rev_dir)
+                    if not polylines else None
+                )
                 if circ is not None:
                     R, z0, r = circ
                     v = nv()
@@ -5793,7 +5864,10 @@ class GlslSdfCompiler:
                 if not polylines:
                     continue
                 pl  = polylines[0]
-                pts = pl.points_si
+                pts = [
+                    _sketch_pt_to_revolve_rz(u, v, plane_frame, rev_origin, rev_dir)
+                    for (u, v) in pl.points_si
+                ]
                 n   = len(pts)
 
                 # An axis-aligned rectangle revolved a full turn is a 2-D
