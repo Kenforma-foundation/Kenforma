@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from kenforma.assembly import Assembly, clear_cross_subasm_part_memo
+from kenforma.assembly import Assembly
 from kenforma.ui.gl._occ_mesh_fallback import clear_viewport_occ_cache
 from kenforma.ui.gl.camera import OrbitCamera
 from kenforma.ui.gl.compiler import GlslSdfCompiler
@@ -97,7 +97,6 @@ def _make_viewport_host():
 
 def test_cross_subassembly_parse_cache_executes_shared_part_once(tmp_path: Path) -> None:
     """Shared .kenforma across 3 nested subassemblies executes once, with independent copies."""
-    clear_cross_subasm_part_memo()
     counter_file = tmp_path / 'exec_count.txt'
     counter_file.write_text('0', encoding='utf-8')
 

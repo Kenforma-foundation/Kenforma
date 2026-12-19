@@ -6281,7 +6281,8 @@ float sdf_scene(vec3 p) {{
         self._undrawn_by_key = {}
 
     def update_assembly(self, assembly: 'Assembly', *,
-                        skip_sdf_instances=None) -> str:
+                        skip_sdf_instances=None,
+                        force_rebuild: bool = False) -> str:
         """Live-path compile: reuse / refit / rebuild.
 
         :meth:`compile_assembly` always rebuilds — the scale suite
@@ -6320,15 +6321,21 @@ float sdf_scene(vec3 p) {{
         from kenforma.gpu.hybrid_bvh import _live_key_batch
         with _live_key_batch():
             return self._update_assembly_live(
-                assembly, skip_sdf_instances=skip_sdf_instances)
+                assembly, skip_sdf_instances=skip_sdf_instances,
+                force_rebuild=force_rebuild)
 
     def _update_assembly_live(self, assembly: 'Assembly', *,
-                              skip_sdf_instances=None) -> str:
+                              skip_sdf_instances=None,
+                              force_rebuild: bool = False) -> str:
         """Body of :meth:`update_assembly` inside a live-key batch."""
         from kenforma.gpu.shape_match import (
             REFIT, REBUILD, REUSE,
             classify_edits, list_update_kind,
         )
+
+        if force_rebuild:
+            return self.compile_assembly(
+                assembly, skip_sdf_instances=skip_sdf_instances)
 
         t0 = time.perf_counter()
         keys, xforms = self._slot_fingerprints(

@@ -1238,12 +1238,11 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         )
         if resolved_occ:
             first_stats = compiler.last_compile_stats
-            if first_stats is None or first_stats.update == REBUILD:
-                self._sdf_glsl = compiler.compile_assembly(
-                    assembly, skip_sdf_instances=resolved_occ)
-            else:
-                self._sdf_glsl = compiler.update_assembly(
-                    assembly, skip_sdf_instances=resolved_occ)
+            self._sdf_glsl = compiler.update_assembly(
+                assembly,
+                skip_sdf_instances=resolved_occ,
+                force_rebuild=(first_stats is None or first_stats.update == REBUILD),
+            )
         self._show_undrawn_notice(asm_undrawn)
         stats = compiler.last_compile_stats
         plan = plan_for_kind(REBUILD if stats is None else stats.update)
