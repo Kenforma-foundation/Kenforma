@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
+import math
 from typing import Any, Sequence
 
 import numpy as np
@@ -20,21 +21,30 @@ import numpy as np
 _MM_TO_M: float = 1e-3
 _CACHE_MAX_ENTRIES: int = 128
 
-# Feature kinds that live-OCC B-Rep tessellation resolves cleanly.
-# Intentionally excludes 'loft' so loft_fallback.py keeps its dedicated contract.
 _OCC_RESOLVABLE_KINDS = frozenset((
-    'extrude',
-    'cut_extrude',
-    'import_step',
-    'subd_hull',
-    'revolve',
-    'cut_revolve',
-    'sweep',
-    'cut_sweep',
-    'pattern_linear',
-    'pattern_circular',
-    'mirror',
+    'extrude', 'cut_extrude', 'import_step', 'subd_hull',
+    'revolve', 'cut_revolve', 'sweep', 'cut_sweep',
+    'pattern_linear', 'pattern_circular', 'mirror',
+    'chamfer', 'fillet',
 ))
+
+
+def _is_preserved_undrawn_reason(reason: Any) -> bool:
+    txt = str(reason)
+    return 'lines mixed with circles or arcs' in txt or 'angled datum plane' in txt
+
+
+def adaptive_viewport_deflection_mm(part: Any) -> float:
+    """Compute adaptive tessellation deflection: clamp(bbox_diag_mm * 0.0025, 0.4, 2.0)."""
+    try:
+        bb = part.bbox_si() if hasattr(part, 'bbox_si') else None
+        if bb is not None and len(bb) == 2:
+            diag_mm = math.dist(bb[0], bb[1]) * 1000.0
+            if diag_mm > 0.0 and math.isfinite(diag_mm):
+                return max(0.4, min(2.0, diag_mm * 0.0025))
+    except Exception:
+        pass
+    return 0.5
 
 
 @dataclass(frozen=True)
@@ -155,11 +165,12 @@ def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
 def tessellate_part_for_viewport(
     part: Any,
     *,
-    linear_deflection_mm: float = 0.25,
+    linear_deflection_mm: float | None = None,
 ) -> ViewportOccMesh | None:
     """Tessellate ``part`` via live OCC (cached by content key) or pure-Python Sub-D fallback."""
+    defl = adaptive_viewport_deflection_mm(part) if linear_deflection_mm is None else float(linear_deflection_mm)
     key = _content_key_for_part(part)
-    cache_key = (key, round(float(linear_deflection_mm), 4))
+    cache_key = (key, round(defl, 4))
     cached = _VIEWPORT_MESH_CACHE.get(cache_key)
     if cached is not None:
         _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
@@ -169,7 +180,7 @@ def tessellate_part_for_viewport(
     try:
         from kenforma.export.glb_multimaterial import tessellate_part_occ_mm
 
-        occ_res = tessellate_part_occ_mm(part, linear_deflection_mm=linear_deflection_mm)
+        occ_res = tessellate_part_occ_mm(part, linear_deflection_mm=defl)
     except Exception:
         occ_res = None
 
@@ -219,7 +230,7 @@ def resolve_part_occ_fallback(
     part: Any,
     undrawn: Sequence[tuple[str, str, str]],
     *,
-    linear_deflection_mm: float = 0.25,
+    linear_deflection_mm: float | None = None,
 ) -> tuple[ViewportOccMesh | None, list[tuple[str, str, str]]]:
     """Tessellate ``part`` via OCC when resolvable features were skipped and clear their notices."""
     undrawn_list = list(undrawn or ())
@@ -230,7 +241,7 @@ def resolve_part_occ_fallback(
         return None, undrawn_list
     remaining = [
         item for item in undrawn_list
-        if item[1] not in _OCC_RESOLVABLE_KINDS
+        if item[1] not in _OCC_RESOLVABLE_KINDS or _is_preserved_undrawn_reason(item[2])
     ]
     return mesh, remaining
 
@@ -249,8 +260,7 @@ def filter_resolved_part_undrawn(
     return [
         item for item in undrawn_list
         if item[1] not in _OCC_RESOLVABLE_KINDS
-        or 'lines mixed with circles or arcs' in str(item[2])
-        or 'angled datum plane' in str(item[2])
+        or _is_preserved_undrawn_reason(item[2])
     ]
 
 
@@ -339,14 +349,9 @@ def collect_assembly_occ_fallback(
     assembly: Any,
     undrawn: Sequence[tuple[str, str, str]] = (),
     *,
-    linear_deflection_mm: float = 0.25,
+    linear_deflection_mm: float | None = None,
 ):
-    """Tessellate assembly leaves needing OCC/Sub-D fallback and clear resolved undrawn rows.
-
-    Walks direct and nested subassembly leaves via ``iter_world_leaves``, deduplicates
-    unique ``Part`` tessellations through :func:`tessellate_part_for_viewport`, transforms
-    each leaf mesh into world space (SI metres), and returns ``(ImportedMeshSet, remaining_undrawn)``.
-    """
+    """Tessellate assembly leaves needing OCC/Sub-D fallback and clear resolved undrawn rows."""
     from kenforma.geometry.step_tessellate import ImportedMeshSet
 
     undrawn_list = list(undrawn or ())
@@ -389,7 +394,8 @@ def collect_assembly_occ_fallback(
                 except Exception:
                     nested_probe_cache[ck] = []
             candidate_rows = nested_probe_cache[ck]
-        if not has_occ_resolvable_undrawn(part, candidate_rows):
+        if not (has_occ_resolvable_undrawn(part, candidate_rows)
+                or any(r[1] == 'loft' for r in candidate_rows)):
             continue
 
         occ_mesh = tessellate_part_for_viewport(
@@ -399,16 +405,10 @@ def collect_assembly_occ_fallback(
             continue
 
         xform = _instance_world_xform(inst)
-        meshes.append(
-            transform_occ_mesh(
-                occ_mesh,
-                xform,
-                feature_name=f'{inst_name}.{occ_mesh.part_name}',
-            )
-        )
+        meshes.append(transform_occ_mesh(occ_mesh, xform, feature_name=f'{inst_name}.{occ_mesh.part_name}'))
         resolved_prefixes.add(inst_name)
         for r in matching_unqual:
-            if r[1] in _OCC_RESOLVABLE_KINDS:
+            if not _is_preserved_undrawn_reason(r[2]):
                 resolved_unqualified.add(str(r[0]))
 
     if not meshes:
@@ -416,8 +416,8 @@ def collect_assembly_occ_fallback(
 
     remaining: list[tuple[str, str, str]] = []
     for row in undrawn_list:
-        name, kind = str(row[0]), row[1]
-        if kind in _OCC_RESOLVABLE_KINDS:
+        name = str(row[0])
+        if not _is_preserved_undrawn_reason(row[2]):
             if '.' in name and name.rsplit('.', 1)[0] in resolved_prefixes:
                 continue
             if name in resolved_unqualified:
