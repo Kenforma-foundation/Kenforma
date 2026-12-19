@@ -144,6 +144,13 @@ class _SketchSolveCache:
     def clear(self, sketch: 'Sketch', var_reg: 'VariableRegistry') -> None:
         self._cache.pop(self.key(sketch, var_reg), None)
 
+    def has_sketch(self, sketch: 'Sketch') -> bool:
+        """True when ``sketch`` already owns at least one warm-start row."""
+        token = getattr(sketch, '_solve_cache_id', None)
+        if token is None:
+            return False
+        return any(bool(k) and k[0] == token for k in self._cache)
+
 
 _SKETCH_CACHE = _SketchSolveCache()
 
@@ -1693,6 +1700,80 @@ class ConstraintSolver:
                 for v in var_reg.all_vars:
                     v.value = saved_memo[v.name]
 
+        # ── 2a-disk. Content-addressed solved-sketch disk cache ──────────────
+        # Keyed by initial var seeds + canonical topology + constraints.
+        # Skipped when this live sketch already owns a warm-start entry so
+        # repeat solves of the same object preserve warm_start=True semantics.
+        disk_cache_key = None
+        if use_cache or write_cache:
+            from kenforma.solver._sketch_solve_cache import (
+                lookup_sketch_solve,
+                sketch_solve_cache_key,
+                store_sketch_solve,
+            )
+            disk_cache_key = sketch_solve_cache_key(
+                sketch, var_reg, self._config,
+            )
+        if (use_cache and disk_cache_key is not None
+                and not _SKETCH_CACHE.has_sketch(sketch)):
+            var_names = [v.name for v in var_reg.all_vars]
+            cached = lookup_sketch_solve(disk_cache_key, var_names)
+            if cached is not None:
+                saved_disk = {v.name: float(v.value) for v in var_reg.all_vars}
+                try:
+                    c_sys_status = ConstraintSystemStatus(
+                        cached['system_status'],
+                    )
+                except (KeyError, ValueError):
+                    c_sys_status = None
+                if c_sys_status is not None:
+                    for v, val in zip(var_reg.all_vars, cached['values']):
+                        v.value = float(val)
+                    if _length_constraints_meet_tol(
+                        sketch, var_reg, self._config.tol,
+                    ):
+                        if write_cache:
+                            free_vec = np.asarray(
+                                [float(v.value) for v in var_reg.free_vars],
+                                dtype=np.float64,
+                            )
+                            _SKETCH_CACHE.set(sketch, var_reg, free_vec)
+                            _CLUSTER_MEMO_BRIDGE.store(
+                                sketch,
+                                var_reg,
+                                initial_var_snapshot,
+                                system_status=c_sys_status,
+                                jacobian_rank=int(cached['jacobian_rank']),
+                                dof_after=int(cached['dof_after']),
+                                residual=float(cached['residual']),
+                            )
+                        _store_hinge_lock(
+                            sketch,
+                            str(cached.get('hinge_lock', 'drawn')),
+                            {v.name: v.value for v in var_reg.all_vars},
+                        )
+                        return self._emit_solve(sketch, SolveResult(
+                            status        = SolveStatus.CONVERGED,
+                            converged     = True,
+                            residual      = float(cached['residual']),
+                            iterations    = 0,
+                            solve_time    = time.perf_counter() - t_start,
+                            dof_before    = dof_before,
+                            dof_after     = int(cached['dof_after']),
+                            n_constraints = len(sketch.constraints),
+                            n_reduced     = 0,
+                            positions     = self._extract_positions(
+                                var_reg, sketch,
+                            ),
+                            warm_start    = False,
+                            system_status = c_sys_status,
+                            jacobian_rank = int(cached['jacobian_rank']),
+                            hierarchical  = bool(self._config.hierarchical),
+                            n_groups      = int(cached.get('n_groups', 0)),
+                        ), var_reg, publish)
+                for v in var_reg.all_vars:
+                    v.value = saved_disk[v.name]
+
         # ── 2b. Fast cluster-decomposed analytic path (Track B) ──────────────
         # Engage automatically on large sketches (>= 24 constraints) or when
         # explicitly enabled via ``SolverConfig(analytic_clusters=True)``,
@@ -1724,6 +1805,21 @@ class ConstraintSolver:
                     if analytic.converged else False
                 )
                 if analytic.converged and length_ok:
+                    if (write_cache and disk_cache_key is not None
+                            and analytic.status == SolveStatus.CONVERGED
+                            and analytic.system_status != ConstraintSystemStatus.OVERCONSTRAINED
+                            and not analytic.errors):
+                        store_sketch_solve(
+                            disk_cache_key,
+                            [v.name for v in var_reg.all_vars],
+                            [float(v.value) for v in var_reg.all_vars],
+                            system_status_value=analytic.system_status.value,
+                            jacobian_rank=int(analytic.jacobian_rank),
+                            dof_after=int(analytic.dof_after),
+                            residual=float(analytic.residual),
+                            hinge_lock='drawn',
+                            n_groups=int(analytic.n_clusters),
+                        )
                     _store_hinge_lock(
                         sketch,
                         'drawn',
@@ -1950,15 +2046,33 @@ class ConstraintSolver:
         if collinear_involves_zero_length(sketch):
             status = ConstraintSystemStatus.OVERCONSTRAINED
         if polish.converged and write_cache and status != ConstraintSystemStatus.OVERCONSTRAINED:
+            dof_after_final = max(
+                0, polish.dof_after - derived_end_angle_hold_count(sketch),
+            )
             _CLUSTER_MEMO_BRIDGE.store(
                 sketch,
                 var_reg,
                 initial_var_snapshot,
                 system_status=status,
                 jacobian_rank=rank,
-                dof_after=max(0, polish.dof_after - derived_end_angle_hold_count(sketch)),
+                dof_after=dof_after_final,
                 residual=polish.residual,
             )
+            if (disk_cache_key is not None
+                    and polish.status == SolveStatus.CONVERGED
+                    and not errors
+                    and not warnings):
+                store_sketch_solve(
+                    disk_cache_key,
+                    [v.name for v in var_reg.all_vars],
+                    [float(v.value) for v in var_reg.all_vars],
+                    system_status_value=status.value,
+                    jacobian_rank=int(rank),
+                    dof_after=int(dof_after_final),
+                    residual=float(polish.residual),
+                    hinge_lock=_hinge_lock_for(sketch),
+                    n_groups=int(getattr(hier_report, 'n_groups', 0)),
+                )
         if (
             status == ConstraintSystemStatus.OVERCONSTRAINED
             or polish.status == SolveStatus.OVERCONSTRAINED
