@@ -3504,7 +3504,15 @@ class Assembly(ConfigurationMixin):
         flexible : bool
             Join child mates to the parent solve. Default ``False``.
         """
+        from kenforma.assembly.insert_memo import _RUN_MEMO, memo_enabled
         from kenforma.assembly.subassembly import insert_assembly as _insert
+
+        if memo_enabled() and _RUN_MEMO.get() is None:
+            token = _RUN_MEMO.set(self._part_memo)
+            try:
+                return _insert(self, path, name=name, flexible=flexible)
+            finally:
+                _RUN_MEMO.reset(token)
         return _insert(self, path, name=name, flexible=flexible)
 
     def _bind_visibility_clock(self, inst: PartInstance) -> None:
