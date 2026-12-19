@@ -47,6 +47,7 @@ class EvalSweepCoreMixin:
         profiles = []
         centres_mm = []
         radii_mm = []
+        at_sketch_origin = []
         for sketch_name in (start_name, end_name):
             if not sketch_name:
                 continue
@@ -68,11 +69,9 @@ class EvalSweepCoreMixin:
             circ = circles[0]
             # Sketch radius is SI metres; this builder works in mm.
             radii_mm.append(float(circ.radius) * 1000.0)
-            centres_mm.append(self._project_to_3d(
-                pplane,
-                float(circ.center.x),
-                float(circ.center.y),
-            ))
+            cx_si, cy_si = float(circ.center.x), float(circ.center.y)
+            at_sketch_origin.append(abs(cx_si) <= 1e-9 and abs(cy_si) <= 1e-9)
+            centres_mm.append(self._project_to_3d(pplane, cx_si, cy_si))
             try:
                 face = self._sketch_to_face(psk, pplane, node)
             except FeatureBuildError:
@@ -138,6 +137,29 @@ class EvalSweepCoreMixin:
             radii_mm = radii_mm[:1]
         sharp_legs = _sharp_polyline_legs(spine_wire)
         use_frusta = bool(sharp_legs) and len(profiles) == 2
+        # Reusable origin-centred profiles (sketched at (0, 0)) swept along a
+        # non-origin spine translate cleanly to the spine's start point; profiles
+        # explicitly sketched away from (0, 0) stay where sketched.
+        if (not use_frusta and len(profiles) == 1 and off_spine_gaps
+                and at_sketch_origin and at_sketch_origin[0]):
+            from OCC.Core.BRepAdaptor import BRepAdaptor_CompCurve
+            from OCC.Core.BRepBuilderAPI import BRepBuilderAPI_Transform
+            from OCC.Core.TopoDS import topods
+            from OCC.Core.gp import gp_Trsf, gp_Vec
+
+            cc = BRepAdaptor_CompCurve(spine_wire)
+            p_start = cc.Value(cc.FirstParameter())
+            c0 = centres_mm[0]
+            trsf = gp_Trsf()
+            trsf.SetTranslation(gp_Vec(
+                float(p_start.X()) - float(c0[0]),
+                float(p_start.Y()) - float(c0[1]),
+                float(p_start.Z()) - float(c0[2]),
+            ))
+            profiles[0] = topods.Wire(
+                BRepBuilderAPI_Transform(profiles[0], trsf, True).Shape()
+            )
+            off_spine_gaps = []
         if use_frusta:
             placement = 'The section is placed on the spine.'
         else:

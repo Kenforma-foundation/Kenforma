@@ -168,60 +168,78 @@ def run_render_subcommand(args: argparse.Namespace) -> int:
         print(f"error: failed to build part: {'; '.join(res.errors or ['unknown error'])}")
         return 1
 
+    from kenforma.export._step.errors import FeatureBuildError
+
     views = tuple(v.strip() for v in str(args.views).split(",") if v.strip()) or ("front_34",)
-    if args.overlay:
-        mode = str(getattr(args, "mode", "silhouette"))
-        include_interior = bool(getattr(args, "include_interior_edges", False))
-        tight_crop = not bool(getattr(args, "no_tight_crop", False))
-        report = compare_part_silhouette(
-            res.part,
-            args.overlay,
-            views=views,
-            overlay_out=args.out,
-            metrics_json=args.metrics_json,
-            use_occ=True,
-            mode=mode,
-            include_interior_edges=include_interior,
-            tight_crop_reference=tight_crop,
-        )
-        payload = {
-            "ok": True,
+    try:
+        if args.overlay:
+            mode = str(getattr(args, "mode", "silhouette"))
+            include_interior = bool(getattr(args, "include_interior_edges", False))
+            tight_crop = not bool(getattr(args, "no_tight_crop", False))
+            report = compare_part_silhouette(
+                res.part,
+                args.overlay,
+                views=views,
+                overlay_out=args.out,
+                metrics_json=args.metrics_json,
+                use_occ=True,
+                mode=mode,
+                include_interior_edges=include_interior,
+                tight_crop_reference=tight_crop,
+                propagate_build_errors=True,
+            )
+            payload = {
+                "ok": True,
+                "part": str(part_path),
+                "views": list(views),
+                "mode": mode,
+                "include_interior_edges": include_interior,
+                "tight_crop_reference": tight_crop,
+                "iou": float(report.iou),
+                "chamfer_edge_px": float(report.chamfer_edge_px),
+                "max_contour_err_mm": float(report.max_contour_err_mm),
+                "interior_edge_chamfer_px": float(report.interior_edge_chamfer_px),
+                "interior_edge_f1": float(report.interior_edge_f1),
+                "composite_score": float(report.composite_score),
+                "overlay_path": report.overlay_path,
+                "metrics_json_path": report.metrics_json_path,
+            }
+        else:
+            rendered = render_part_views(
+                res.part, views=views, use_occ=True, propagate_build_errors=True
+            )
+            out_path_str: str | None = None
+            if args.out and views:
+                first_rgb = rendered[views[0]].rgb
+                out_p = Path(args.out)
+                _save_rgb_png(first_rgb, out_p)
+                out_path_str = str(out_p)
+            payload = {
+                "ok": True,
+                "part": str(part_path),
+                "views": list(views),
+                "rendered_views": {
+                    k: {"shape": list(v.rgb.shape), "mm_per_px": float(v.mm_per_px)}
+                    for k, v in rendered.items()
+                },
+                "out_path": out_path_str,
+            }
+            if args.metrics_json:
+                mp = Path(args.metrics_json)
+                mp.parent.mkdir(parents=True, exist_ok=True)
+                mp.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+    except FeatureBuildError as exc:
+        err_payload = {
+            "ok": False,
             "part": str(part_path),
-            "views": list(views),
-            "mode": mode,
-            "include_interior_edges": include_interior,
-            "tight_crop_reference": tight_crop,
-            "iou": float(report.iou),
-            "chamfer_edge_px": float(report.chamfer_edge_px),
-            "max_contour_err_mm": float(report.max_contour_err_mm),
-            "interior_edge_chamfer_px": float(report.interior_edge_chamfer_px),
-            "interior_edge_f1": float(report.interior_edge_f1),
-            "composite_score": float(report.composite_score),
-            "overlay_path": report.overlay_path,
-            "metrics_json_path": report.metrics_json_path,
-        }
-    else:
-        rendered = render_part_views(res.part, views=views, use_occ=True)
-        out_path_str: str | None = None
-        if args.out and views:
-            first_rgb = rendered[views[0]].rgb
-            out_p = Path(args.out)
-            _save_rgb_png(first_rgb, out_p)
-            out_path_str = str(out_p)
-        payload = {
-            "ok": True,
-            "part": str(part_path),
-            "views": list(views),
-            "rendered_views": {
-                k: {"shape": list(v.rgb.shape), "mm_per_px": float(v.mm_per_px)}
-                for k, v in rendered.items()
-            },
-            "out_path": out_path_str,
+            "error": str(exc),
         }
         if args.metrics_json:
             mp = Path(args.metrics_json)
             mp.parent.mkdir(parents=True, exist_ok=True)
-            mp.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+            mp.write_text(json.dumps(err_payload, indent=2, sort_keys=True), encoding="utf-8")
+        print(json.dumps(err_payload, indent=2, sort_keys=True))
+        return 1
 
     print(json.dumps(payload, indent=2, sort_keys=True))
     return 0
