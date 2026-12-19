@@ -2438,6 +2438,13 @@ def main() -> None:
     )
     register_issue70_subparsers(subparsers)
 
+    from kenforma.blender.launcher import (
+        register_blender_subparsers,
+        run_blender_subcommand,
+        run_init_blender_subcommand,
+    )
+    register_blender_subparsers(subparsers)
+
     args = parser.parse_args()
 
     if args.command == 'check':
@@ -2497,6 +2504,12 @@ def main() -> None:
 
     elif args.command == 'render':
         sys.exit(run_render_subcommand(args))
+
+    elif args.command == 'blender':
+        sys.exit(run_blender_subcommand(args))
+
+    elif args.command == 'init-blender':
+        sys.exit(run_init_blender_subcommand(args))
 
 
 if __name__ == '__main__':

@@ -102,6 +102,7 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     # and STEP defaults but owned here: seat 5 added it in round
     # ten and holds the loader and its tests.
     ('kenforma/config.py',                   'seat 5 (UI/CLI)'),
+    ('kenforma/blender/',                    'seat 5 (UI/CLI)'),
     ('kenforma/ui/',                         'seat 5 (UI)'),
     # The clash pool is the product interference path. Kernel reviews
     # the decision in kenforma/assembly/clash.py, which the worker calls.
