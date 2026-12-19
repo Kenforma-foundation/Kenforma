@@ -1319,6 +1319,13 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         self._assembly_transparencies = transparencies
         self._assembly_instances = out_insts
         self._assembly_bounds = bounds
+        overlay = getattr(self, '_overlay', None)
+        if overlay is not None and getattr(overlay, '_active_frame', None) is None:
+            clear_part = getattr(overlay, 'clear_part', None)
+            if callable(clear_part):
+                clear_part()
+            elif hasattr(overlay, '_part'):
+                overlay._part = None
 
         # Fit camera to full assembly bounds across all instances.
         # Only on rebuild, and only on the first load of this
@@ -3768,9 +3775,12 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             mvp_fn = None
             rows = ()
         else:
+            editing = self._edited_sketch_feature()
+            if getattr(self, '_assembly', None) is not None and editing is None:
+                return
             part = getattr(self, '_part_ref', None)
             rows = collect_sketch_pictures(
-                part, editing=self._edited_sketch_feature(),
+                part, editing=editing,
             )
             gl = injected if injected is not None else gl_mod
             drawer = self._sketch_picture_drawer
