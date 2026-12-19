@@ -145,7 +145,7 @@ def test_clash_subprocess_prepares_nested_subassembly_leaves(monkeypatch, tmp_pa
     clash_mod = importlib.import_module('kenforma.assembly.clash')
     written: list[str] = []
     monkeypatch.setattr(clash_mod, '_placed_solid', lambda inst, local: f'solid:{inst.name}')
-    monkeypatch.setattr(cs, '_write_brep', lambda solid, out: (written.append(solid), out.write_text('ok')))
+    monkeypatch.setattr(cs, '_write_brep', lambda solid, out: (written.append(solid), out.write_text('ok', encoding='utf-8')))
     monkeypatch.setattr(runner_mod, 'KenformaRunner', _FakeRunner)
 
     shapes, kind = cs._write_placed_shapes('', tmp_path, str(tmp_path / 'master.kenasm'))
