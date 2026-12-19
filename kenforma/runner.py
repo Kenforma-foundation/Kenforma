@@ -950,12 +950,28 @@ class KenformaRunner:
                     ],
                     exception      = None,
                 )
+            exc_errors = [f"Execution error: {e}"]
+            # Surface any child-part load errors accumulated on partial
+            # Assembly objects in the aborted script's execution frames.
+            from kenforma.assembly import Assembly as _Assembly
+            seen_asm_ids: set[int] = set()
+            tb_cur = e.__traceback__
+            while tb_cur is not None:
+                frame = tb_cur.tb_frame
+                for scope in (frame.f_globals, frame.f_locals):
+                    for val in scope.values():
+                        if isinstance(val, _Assembly) and id(val) not in seen_asm_ids:
+                            seen_asm_ids.add(id(val))
+                            for aerr in getattr(val, '_errors', ()) or ():
+                                if aerr not in exc_errors:
+                                    exc_errors.append(aerr)
+                tb_cur = tb_cur.tb_next
             return RunResult(
                 file_path      = file_path,
                 classification = classification,
                 success        = False,
                 run_time       = time.perf_counter() - t_start,
-                errors         = [f"Execution error: {e}"],
+                errors         = exc_errors,
                 exception      = traceback.format_exc(),
             )
 

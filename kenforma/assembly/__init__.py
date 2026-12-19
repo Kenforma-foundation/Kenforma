@@ -2007,6 +2007,8 @@ class PartInstance:
         self._assembly = None
         # Product suppress. Display hide is ``hidden`` / ``visible``.
         self._suppressed: bool = False
+        # Child part load errors captured by Assembly.insert(), if any.
+        self._load_errors: tuple[str, ...] = ()
 
     def _product_hidden(self) -> bool:
         """True when a part-bearing instance would not be painted.
@@ -2482,6 +2484,15 @@ class PartInstance:
                 message = (f"PartInstance.{_method}({identifier!r}): this "
                            f"instance carries no Part, so a named face "
                            f"cannot be resolved.")
+            load_errs = getattr(self, '_load_errors', ()) or ()
+            if load_errs:
+                src_label = (
+                    self.source_path.name
+                    if self.source_path is not None
+                    else self.name
+                )
+                detail = '; '.join(str(err) for err in load_errs)
+                message = f"{message} — failed to load {src_label!r}: {detail}"
             raise ValueError(message)
 
         frame = named_face_frame(self.part, identifier)
@@ -3420,6 +3431,7 @@ class Assembly(ConfigurationMixin):
             units       = self._units,
         )
         inst.remote = remote
+        inst._load_errors = tuple(getattr(self, '_last_resolve_errors', ()) or ())
         inst._insert_parameters = parameters
         inst._insert_context = context
         inst._follows_host = _context_host_name(context)
@@ -3873,6 +3885,7 @@ class Assembly(ConfigurationMixin):
 
         # So a later export or clash of these instances reuses solids.
         install()
+        self._last_resolve_errors: tuple[str, ...] = ()
 
         parameters = _insert_parameters(parameters)
         runner = KenformaRunner()
@@ -3904,6 +3917,7 @@ class Assembly(ConfigurationMixin):
                 if cached is not None:
                     part = _copy_cached_part(cached[0])
                     if part is not _COPY_FAILED:
+                        self._last_resolve_errors = tuple(cached[1] or ())
                         _record_part_diagnostics(
                             self, path, cached[1], cached[2],
                         )
@@ -3918,10 +3932,13 @@ class Assembly(ConfigurationMixin):
             # missing (broken install). AttributeError: API drift between
             # the assembly and the runner. Anything else escaping here is
             # a kenforma bug that should propagate.
-            self._errors.append(f"{path.name}: {e}")
+            err_msg = f"{path.name}: {e}"
+            self._last_resolve_errors = (err_msg,)
+            self._errors.append(err_msg)
             return None
 
         errors = (result.errors[0],) if result.errors else ()
+        self._last_resolve_errors = tuple(errors)
         warnings = tuple(result.warnings or ())
         part = result.part
         name_frozen = freeze_parameters(parameters)
