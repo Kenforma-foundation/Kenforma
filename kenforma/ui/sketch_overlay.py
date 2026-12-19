@@ -993,8 +993,11 @@ class SketchOverlay(QWidget if _QT else object):
         self._presentation_callouts = ()
         self._presentation_visible = True
         # Mate-distance viewport chrome. Marks are SI metres.
+        # Hidden by default so unselected distance-mate dimensions do not
+        # clutter the 3D assembly viewport; selected marks always draw, and
+        # toggling View -> Mate distances shows all marks.
         self._mate_distance_marks = ()
-        self._mate_distance_visible = True
+        self._mate_distance_visible = False
         # Gap-scrubber corridors. Empty when mate is not snapping.
         self._mate_corridors = ()
         # Origin-plane quad under the Sketch-on-plane pointer. ``xy`` /
@@ -4067,18 +4070,33 @@ class SketchOverlay(QWidget if _QT else object):
             painter.drawText(sp[0] + 6, sp[1] - 4, label.text)
 
     def _draw_mate_distances(self, painter: 'QPainter', mvp, w, h):
-        """Dimension lines + labels for ``mate_distance`` gaps."""
-        if not getattr(self, '_mate_distance_visible', True):
-            return
+        """Dimension lines + labels for ``mate_distance`` gaps.
+
+        Unselected marks are hidden by default (``_mate_distance_visible``
+        defaults to ``False``) so the 3D assembly stays uncluttered.
+        Selected/active marks always draw; toggling ``_mate_distance_visible``
+        to ``True`` draws every mark.
+        """
         marks = getattr(self, '_mate_distance_marks', ()) or ()
         if not marks:
+            return
+        show_all = bool(getattr(self, '_mate_distance_visible', False))
+        visible_marks = (
+            marks if show_all
+            else tuple(
+                m for m in marks
+                if bool(getattr(m, 'selected', False))
+                or bool(getattr(m, 'active', False))
+            )
+        )
+        if not visible_marks:
             return
         from kenforma.ui.mate_overlay import is_degenerate, midpoint
 
         font = QFont()
         font.setPixelSize(11)
         painter.setFont(font)
-        for mark in marks:
+        for mark in visible_marks:
             selected = bool(getattr(mark, 'selected', False))
             color_key = (
                 'mate_distance_selected' if selected else 'mate_distance')
