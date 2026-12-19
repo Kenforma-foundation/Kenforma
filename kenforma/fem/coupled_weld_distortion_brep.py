@@ -179,25 +179,77 @@ def _bbox_uv_bounds(
     return min(u_vals), max(u_vals), min(v_vals), max(v_vals)
 
 
+def coaxial_cylinder_wall_samples(
+    cylinders: list[tuple[
+        tuple[float, float, float],
+        tuple[float, float, float],
+        float,
+        float,
+        float,
+        bool,
+        float,
+    ]],
+) -> list[tuple[float, float]]:
+    """Measure local tube/sleeve wall thickness from coaxial inner/outer cylinders.
+
+    Each entry is ``(loc, axis_dir, radius_mm, t0, t1, is_internal, area_mm2)``
+    with canonicalized unit ``axis_dir`` and axial bounds ``[t0, t1]``.
+    """
+    samples: list[tuple[float, float]] = []
+    for i, (loc_i, dir_i, r_i, t0_i, t1_i, int_i, area_i) in enumerate(cylinders):
+        if area_i <= 1e-3:
+            continue
+        best_wall: float | None = None
+        for j, (loc_j, dir_j, r_j, t0_j, t1_j, int_j, _area_j) in enumerate(cylinders):
+            if i == j or int_i == int_j:
+                continue
+            wall = (r_j - r_i) if int_i else (r_i - r_j)
+            if wall <= 1e-3:
+                continue
+            dot_u = dir_i[0] * dir_j[0] + dir_i[1] * dir_j[1] + dir_i[2] * dir_j[2]
+            if abs(dot_u) < 0.995:
+                continue
+            dx = loc_j[0] - loc_i[0]
+            dy = loc_j[1] - loc_i[1]
+            dz = loc_j[2] - loc_i[2]
+            d_par = dx * dir_i[0] + dy * dir_i[1] + dz * dir_i[2]
+            px = dx - d_par * dir_i[0]
+            py = dy - d_par * dir_i[1]
+            pz = dz - d_par * dir_i[2]
+            perp_dist = math.sqrt(px * px + py * py + pz * pz)
+            r_outer = r_j if int_i else r_i
+            if perp_dist > max(0.05, 0.01 * r_outer):
+                continue
+            if min(t1_i, t1_j) - max(t0_i, t0_j) <= 1e-3:
+                continue
+            if best_wall is None or wall < best_wall:
+                best_wall = wall
+        if best_wall is not None:
+            samples.append((best_wall, area_i))
+    return samples
+
+
 def _extract_representative_plate_thickness_mm(shape: Any, fallback_mm: float) -> float:
-    """Measure representative member/plate thickness from opposing planar B-Rep faces."""
+    """Measure representative member/plate/tube wall thickness from B-Rep faces."""
     from OCC.Core.Bnd import Bnd_Box
     from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
     from OCC.Core.BRepBndLib import brepbndlib
     from OCC.Core.BRepGProp import BRepGProp_Face, brepgprop
-    from OCC.Core.GeomAbs import GeomAbs_Plane
+    from OCC.Core.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
     from OCC.Core.GProp import GProp_GProps
     from OCC.Core.gp import gp_Pnt, gp_Vec
-    from OCC.Core.TopAbs import TopAbs_FACE
+    from OCC.Core.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCC.Core.TopExp import TopExp_Explorer
     from OCC.Core.TopoDS import topods
 
     planes: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float, float, float, float], float]] = []
+    cylinders: list[tuple[tuple[float, float, float], tuple[float, float, float], float, float, float, bool, float]] = []
     exp = TopExp_Explorer(shape, TopAbs_FACE)
     while exp.More():
         face = topods.Face(exp.Current())
         surf = BRepAdaptor_Surface(face)
-        if surf.GetType() == GeomAbs_Plane:
+        stype = surf.GetType()
+        if stype == GeomAbs_Plane:
             sp = GProp_GProps()
             brepgprop.SurfaceProperties(face, sp)
             area = float(sp.Mass())
@@ -215,6 +267,28 @@ def _extract_representative_plate_thickness_mm(shape: Any, fallback_mm: float) -
                     x0, y0, z0, x1, y1, z1 = fb.Get()
                     center = (0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.5 * (z0 + z1))
                     planes.append((normal, center, (x0, y0, z0, x1, y1, z1), area))
+        elif stype == GeomAbs_Cylinder:
+            sp = GProp_GProps()
+            brepgprop.SurfaceProperties(face, sp)
+            area = float(sp.Mass())
+            if area > 1e-3:
+                cyl = surf.Cylinder()
+                radius = float(cyl.Radius())
+                loc = cyl.Location()
+                loc_xyz = (float(loc.X()), float(loc.Y()), float(loc.Z()))
+                adir = cyl.Axis().Direction()
+                ux, uy, uz = float(adir.X()), float(adir.Y()), float(adir.Z())
+                if (ux, uy, uz) < (0.0, 0.0, 0.0):
+                    ux, uy, uz = -ux, -uy, -uz
+                is_internal = (face.Orientation() == TopAbs_REVERSED) == bool(cyl.Direct())
+                fb = Bnd_Box()
+                brepbndlib.AddOptimal(face, fb, True, False)
+                x0, y0, z0, x1, y1, z1 = fb.Get()
+                projs = [
+                    x * ux + y * uy + z * uz
+                    for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)
+                ]
+                cylinders.append((loc_xyz, (ux, uy, uz), radius, min(projs), max(projs), is_internal, area))
         exp.Next()
 
     samples: list[tuple[float, float]] = []
@@ -238,6 +312,7 @@ def _extract_representative_plate_thickness_mm(shape: Any, fallback_mm: float) -
         if best_sep is not None:
             samples.append((best_sep, area_i))
 
+    samples.extend(coaxial_cylinder_wall_samples(cylinders))
     rep_t = weighted_median_thickness(samples)
     return max(rep_t, 1.0) if rep_t is not None else max(fallback_mm, 1.0)
 
