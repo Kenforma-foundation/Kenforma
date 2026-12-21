@@ -613,45 +613,22 @@ def instance_pick_transform(inst) -> np.ndarray:
     return GlslSdfCompiler._effective_world_transform(inst)
 
 
-#: Logical lines on the shared notice, including the elision line.
-#: Further features collapse to ``… and N more``.
-UNDRAWN_NOTICE_MAX_LINES = 3
+from kenforma.ui.gl._undrawn_notice import (
+    UNDRAWN_NOTICE_MAX_LINES,
+    format_undrawn_summary,
+    render_undrawn_notice,
+    undrawn_notice_max_width as _undrawn_notice_max_width,
+)
 
 
-def _undrawn_notice_text(items) -> str:
-    """The label text. At most ``UNDRAWN_NOTICE_MAX_LINES`` lines."""
-    from kenforma.part.face_ops import VIEWPORT_UNAVAILABLE_REASONS
-    from kenforma.ui.gl.loft_fallback import MESH_DRAWN_PREFIX
-    lines = []
-    for name, kind, reason in items:
-        # A §4 two-radius sentence already names the feature. Do not
-        # wrap it as ``Not drawn: {name} ({kind}): '{name}': …``.
-        # Face-op / rib-style omit sentences are the published
-        # status line as-is.
-        if (reason == VIEWPORT_PREVIEW_UNAVAILABLE
-                or reason in VIEWPORT_UNAVAILABLE_REASONS):
-            lines.append(reason)
-        elif reason.startswith(f"'{name}':"):
-            lines.append(reason)
-        elif reason.startswith('Cut Loft ') and ' refused:' in reason:
-            lines.append(reason)
-        elif reason.startswith(MESH_DRAWN_PREFIX):
-            lines.append(f'{name} ({kind}): {reason}')
-        else:
-            lines.append(f'Not drawn: {name} ({kind}): {reason}')
-    if len(lines) <= UNDRAWN_NOTICE_MAX_LINES:
-        return '\n'.join(lines)
-    shown = UNDRAWN_NOTICE_MAX_LINES - 1
-    rest = len(lines) - shown
-    return '\n'.join(lines[:shown] + [f'… and {rest} more'])
-
-
-def _undrawn_notice_max_width(width: int, height: int) -> int:
-    """ViewCube left edge minus 16, in viewport pixels."""
-    from kenforma.ui.viewcube import screen_rect
-
-    cube = screen_rect(float(width), float(height))
-    return max(1, int(cube.x) - 16)
+def _undrawn_notice_text(items, *, expanded: bool = False) -> str:
+    """The label text. Groups repeated reasons and caps collapsed lines."""
+    return format_undrawn_summary(
+        items,
+        expanded=expanded,
+        max_lines=UNDRAWN_NOTICE_MAX_LINES,
+        preview_unavailable=VIEWPORT_PREVIEW_UNAVAILABLE,
+    )
 
 
 def box_select_overlay_geometry(band):
@@ -1505,7 +1482,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         items = _optional_instance_attr(self, '_undrawn_items', ())
         if items and not _optional_instance_attr(
                 self, '_undrawn_reflowing', False):
-            self._show_undrawn_notice(items)
+            self._show_undrawn_notice(items, reset_state=False)
 
     #: How many instances the pick pixel can tell apart. Small scenes
     #: (N ≤ 65 535) keep the shipping 16-bit pack — red low, alpha high,
@@ -4049,51 +4026,14 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if idle is not None:
             self._program = idle
 
-    def _show_undrawn_notice(self, items) -> None:
-        """A label on the GL view naming each feature this walk skipped."""
-        try:
-            from PyQt6.QtCore import Qt
-            from PyQt6.QtWidgets import QLabel, QWidget
-        except ImportError:
-            return
-        # Section-display tests bind this method onto a plain ``_Host``.
-        # That object is not a QWidget, so it cannot parent the label.
-        if not isinstance(self, QWidget):
-            return
-        self._undrawn_items = tuple(items)
-        # Opening-view tests build KenformaGLViewport.__new__ and
-        # never call QOpenGLWidget.__init__. getattr of a missing
-        # name raises RuntimeError on that object. Parenting a
-        # QLabel onto it does too, so the notice is skipped.
-        label = _optional_instance_attr(self, '_undrawn_label')
-        if label is None:
-            try:
-                label = QLabel(self)
-            except RuntimeError:
-                return
-            label.setObjectName('undrawnNotice')
-            label.setStyleSheet(
-                'color: #ffcc66; background-color: rgba(0, 0, 0, 160);'
-                ' padding: 4px;')
-            self._undrawn_label = label
-        # Presses in this box belong to the view: orbit and pick.
-        label.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        label.setWordWrap(True)
-        if not items:
-            label.hide()
-            return
-        label.setText(_undrawn_notice_text(items))
-        max_width = _undrawn_notice_max_width(self.width(), self.height())
-        label.setMaximumWidth(max_width)
-        # A child resize must not re-enter resizeGL's reflow.
-        self._undrawn_reflowing = True
-        try:
-            label.resize(max_width, max(label.heightForWidth(max_width), 1))
-            label.move(8, 8)
-            label.show()
-        finally:
-            self._undrawn_reflowing = False
+    def _show_undrawn_notice(self, items, *, reset_state: bool = True) -> None:
+        """Show a grouped, expandable, dismissible notice for omitted features."""
+        render_undrawn_notice(
+            self,
+            items,
+            preview_unavailable=VIEWPORT_PREVIEW_UNAVAILABLE,
+            reset_state=reset_state,
+        )
 
     def _compile_shader(self, src: str, kind: int):
         s = glCreateShader(kind)
