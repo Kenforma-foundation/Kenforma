@@ -30,6 +30,8 @@ from kenforma.ui.mate_drag import (
 )
 
 _MM_PER_INCH = 25.4
+_MM_PER_CM = 10.0
+_MM_PER_M = 1000.0
 _ZERO = 1e-12
 
 
@@ -52,23 +54,45 @@ class MateDistanceMark:
 
 
 def format_gap(distance_mm: float, unit: str = 'mm') -> str:
-    """``6.35 mm`` or ``0.250 in`` — the overlay letters, not source."""
-    unit = (unit or 'mm').strip().lower()
-    if unit in ('inch', 'in'):
-        return f'{format_magnitude(float(distance_mm) / _MM_PER_INCH)} in'
-    return f'{format_magnitude(float(distance_mm))} mm'
+    """Format a gap in the active length unit (``in``, ``mm``, ``cm``, or ``m``)."""
+    u = (unit or 'mm').strip().lower()
+    val = float(distance_mm)
+    if u in ('inch', 'in', 'inches'):
+        return f'{format_magnitude(val / _MM_PER_INCH)} in'
+    if u in ('cm', 'centimeter', 'centimeters', 'centimetre', 'centimetres'):
+        return f'{format_magnitude(val / _MM_PER_CM)} cm'
+    if u in ('m', 'meter', 'meters', 'metre', 'metres'):
+        return f'{format_magnitude(val / _MM_PER_M)} m'
+    return f'{format_magnitude(val)} mm'
+
+
+def _unit_name_from_length(length) -> str:
+    """Normalise a Pint unit, UnitSystem.length, or string to ``inch``/``mm``/``cm``/``m``."""
+    if length is None:
+        return 'mm'
+    text = str(getattr(length, 'name', '') or length).strip().lower()
+    if text in ('in', 'inch', 'inches') or 'inch' in text:
+        return 'inch'
+    if text in ('mm', 'millimeter', 'millimeters', 'millimetre', 'millimetres') or 'millimet' in text:
+        return 'mm'
+    if text in ('cm', 'centimeter', 'centimeters', 'centimetre', 'centimetres') or 'centimet' in text:
+        return 'cm'
+    if text in ('m', 'meter', 'meters', 'metre', 'metres'):
+        return 'm'
+    return 'mm'
 
 
 def length_unit_name(assembly) -> str:
-    """``inch`` or ``mm`` from the assembly's UnitSystem, else mm."""
-    units = getattr(assembly, 'units', None)
-    length = getattr(units, 'length', None)
-    if length is None:
+    """Return ``inch``, ``mm``, ``cm``, or ``m`` from ``assembly``'s UnitSystem, else ``mm``."""
+    if assembly is None:
         return 'mm'
-    text = str(getattr(length, 'name', '') or length).lower()
-    if 'inch' in text or text == 'in':
-        return 'inch'
-    return 'mm'
+    units = getattr(assembly, 'units', None)
+    if units is None:
+        units = getattr(assembly, '_units', None)
+    if units is None and hasattr(assembly, 'length'):
+        units = assembly
+    length = getattr(units, 'length', None)
+    return _unit_name_from_length(length)
 
 
 def _as_xyz(value) -> Optional[tuple[float, float, float]]:
