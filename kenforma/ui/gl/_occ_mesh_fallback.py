@@ -355,8 +355,7 @@ def filter_resolved_assembly_undrawn(
     return [
         row for row in undrawn_list
         if not (
-            row[1] in _OCC_RESOLVABLE_KINDS
-            and not is_preserved_undrawn_row(row[1], row[2], assembly_mode=True)
+            not is_preserved_undrawn_row(row[1], row[2], assembly_mode=True)
             and (('.' in str(row[0]) and str(row[0]).rsplit('.', 1)[0] in resolved_prefixes) or str(row[0]) in resolved_unqual)
         )
     ]

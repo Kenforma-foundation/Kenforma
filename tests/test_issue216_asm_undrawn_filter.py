@@ -29,13 +29,14 @@ def test_filter_resolved_assembly_undrawn_clears_angled_cut_for_occ_rendered_ins
     undrawn = [
         ('block_in.WaterPort9', 'cut_extrude', 'angled datum plane'),
         ('block_in.WaterPort10', 'cut_extrude', 'angled datum plane'),
+        ('block_in.NeckLoft', 'loft', 'loft not in SDF'),
         ('unrendered_cap.Port1', 'cut_extrude', 'angled datum plane'),
-        ('block_in.DraftWall', 'draft', 'draft not supported'),
+        ('block_in.AngledRef', 'extrude', 'sketch on angled datum plane'),
     ]
     remaining = filter_resolved_assembly_undrawn(undrawn, meshes)
     assert remaining == [
         ('unrendered_cap.Port1', 'cut_extrude', 'angled datum plane'),
-        ('block_in.DraftWall', 'draft', 'draft not supported'),
+        ('block_in.AngledRef', 'extrude', 'sketch on angled datum plane'),
     ]
 
 
