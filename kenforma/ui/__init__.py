@@ -18,18 +18,57 @@ Entry point
     kenforma-ui                    # installed console script (setup.py)
 """
 
+import ctypes
+import ntpath
+import os
+import sys
+
+
+def _preload_windows_system_icu() -> None:
+    """Preload Windows System32 ``icuuc.dll`` before PyQt6 imports.
+
+    Prevents conda-forge's ``Library\\bin\\icuuc.dll`` from colliding with
+    PyPI ``PyQt6-Qt6 6.12.1`` on native Windows. No-op on non-Windows or
+    when ``System32\\icuuc.dll`` is absent.
+    """
+    if sys.platform != 'win32':
+        return
+    win_dll = getattr(ctypes, 'WinDLL', None)
+    if win_dll is None:
+        return
+    sys_root = os.environ.get('SystemRoot') or r'C:\Windows'
+    icu_path = ntpath.join(sys_root, 'System32', 'icuuc.dll')
+    try:
+        win_dll(icu_path)
+    except OSError:
+        pass
+
+
+def _is_missing_pyqt6_error(exc: ImportError) -> bool:
+    """True only when *exc* indicates PyQt6 itself is missing (not a DLL load failure)."""
+    msg = str(exc)
+    if 'dll load failed' in msg.lower():
+        return False
+    name = getattr(exc, 'name', None) or ''
+    if name == 'PyQt6' or name.startswith('PyQt6.'):
+        return True
+    return "No module named 'PyQt6" in msg
+
+
 def launch():
     """Launch the Kenforma GUI."""
     from kenforma.ui.dof_process import maybe_run_worker
     maybe_run_worker()
+    _preload_windows_system_icu()
     try:
         from kenforma.tools.clash_subprocess import enable_frozen_workers
         enable_frozen_workers()
         from kenforma.ui.app import KenformaApplication
-        import sys
         app = KenformaApplication(sys.argv)
         app.exec()
     except ImportError as e:
-        print("Kenforma UI requires PyQt6: pip install PyQt6 PyQt6-QScintilla")
-        print(f"  {e}")
-        raise SystemExit(1)
+        if _is_missing_pyqt6_error(e):
+            print("Kenforma UI requires PyQt6: pip install PyQt6 PyQt6-QScintilla")
+            print(f"  {e}")
+            raise SystemExit(1) from e
+        raise
