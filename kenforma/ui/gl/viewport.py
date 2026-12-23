@@ -1123,16 +1123,16 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
     def _part_pose_inverse(self) -> np.ndarray:
         """``inv(T_part_pose)`` or the pending body-Move inverse.
 
-        A body session uploads ``inv(T_pending)`` each frame so the
-        picture follows the triad without a shader recompile.
+        Uses analytic SE(3) rigid inverse (``R^T``, ``-R^T t``) to avoid
+        LAPACK/MKL ``np.linalg.inv`` calls on rigid poses (#224).
         """
         base = np.eye(4, dtype=np.float64)
-        part = getattr(self, '_part_ref', None)
+        part = self.__dict__.get('_part_ref')
         if part is not None:
             pose = getattr(part, '_pose', None)
             if pose is not None:
                 base = np.asarray(pose, dtype=np.float64)
-        session = getattr(self, '_triad_session', None)
+        session = self.__dict__.get('_triad_session')
         if (session is not None and getattr(session, 'active', False)
                 and getattr(session, 'kind', '') == 'body'):
             from kenforma.ui.triad_commit import _apply_pending
@@ -1141,10 +1141,18 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 session.rotate_deg if session.rotate_axis else 0.0,
                 session.rotate_axis,
                 rotation=getattr(session, 'pending_rotation', None))
-        try:
-            inv = np.linalg.inv(base)
-        except np.linalg.LinAlgError:
+        rot = base[:3, :3]
+        if (base.shape == (4, 4)
+                and np.allclose(base[3, :], (0.0, 0.0, 0.0, 1.0), atol=1e-6)
+                and np.allclose(rot.T @ rot, np.eye(3, dtype=np.float64), atol=1e-6)):
             inv = np.eye(4, dtype=np.float64)
+            inv[:3, :3] = rot.T
+            inv[:3, 3] = -(rot.T @ base[:3, 3])
+        else:
+            try:
+                inv = np.linalg.inv(base)
+            except np.linalg.LinAlgError:
+                inv = np.eye(4, dtype=np.float64)
         return np.ascontiguousarray(inv, dtype=np.float32)
 
     def load_assembly(self, assembly: 'Assembly', *,
@@ -1220,7 +1228,12 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 skip_sdf_instances=resolved_occ,
                 force_rebuild=(first_stats is None or first_stats.update == REBUILD),
             )
-        self._show_undrawn_notice(asm_undrawn)
+        from kenforma.ui.gl._occ_mesh_fallback import filter_resolved_assembly_undrawn
+        self._show_undrawn_notice(
+            filter_resolved_assembly_undrawn(
+                asm_undrawn, self._imported_meshes, assembly=assembly
+            )
+        )
         stats = compiler.last_compile_stats
         plan = plan_for_kind(REBUILD if stats is None else stats.update)
         self._last_upload_plan = plan

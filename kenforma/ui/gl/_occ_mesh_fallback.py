@@ -328,11 +328,41 @@ def _iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
         yield from _iter_visible_assembly_leaves(child, nxt)
 
 
+def filter_resolved_assembly_undrawn(
+    undrawn: Sequence[tuple[str, str, str]], meshes: Any, *, assembly: Any = None,
+) -> list[tuple[str, str, str]]:
+    """Drop OCC-resolvable undrawn rows for assembly instances present in ``meshes``."""
+    undrawn_list = list(undrawn or ())
+    if not undrawn_list or meshes is None or meshes.is_empty():
+        return undrawn_list
+    resolved_prefixes: set[str] = set()
+    for mesh in getattr(meshes, 'meshes', ()) or ():
+        fname = str(getattr(mesh, 'feature_name', '') or '')
+        if '.' in fname:
+            prefix = fname.rsplit('.', 1)[0]
+            resolved_prefixes.update((prefix, prefix.rsplit('.', 1)[-1]))
+        elif fname:
+            resolved_prefixes.add(fname)
+    if not resolved_prefixes:
+        return undrawn_list
+    resolved_unqual: set[str] = set()
+    if assembly is not None:
+        for qual_name, inst in _iter_visible_assembly_leaves(assembly):
+            if qual_name in resolved_prefixes or str(getattr(inst, 'name', '') or '') in resolved_prefixes:
+                resolved_unqual.update(
+                    str(f.name) for f in (getattr(inst.part, 'features', ()) or ()) if getattr(f, 'name', None)
+                )
+    return [
+        row for row in undrawn_list
+        if not (
+            not is_preserved_undrawn_row(row[1], row[2], assembly_mode=True)
+            and (('.' in str(row[0]) and str(row[0]).rsplit('.', 1)[0] in resolved_prefixes) or str(row[0]) in resolved_unqual)
+        )
+    ]
+
+
 def collect_assembly_occ_fallback(
-    assembly: Any,
-    undrawn: Sequence[tuple[str, str, str]] = (),
-    *,
-    linear_deflection_mm: float | None = None,
+    assembly: Any, undrawn: Sequence[tuple[str, str, str]] = (), *, linear_deflection_mm: float | None = None,
 ):
     """Tessellate assembly leaves needing OCC/Sub-D fallback and clear resolved undrawn rows."""
     from kenforma.geometry.step_tessellate import ImportedMeshSet
@@ -342,14 +372,9 @@ def collect_assembly_occ_fallback(
     unqualified: list[tuple[str, str, str]] = []
     for row in undrawn_list:
         name = str(row[0])
-        if '.' in name:
-            by_prefix.setdefault(name.rsplit('.', 1)[0], []).append(row)
-        else:
-            unqualified.append(row)
+        (by_prefix.setdefault(name.rsplit('.', 1)[0], []) if '.' in name else unqualified).append(row)
 
     meshes = []
-    resolved_prefixes: set[str] = set()
-    resolved_unqualified: set[str] = set()
     direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
     nested_probe_cache: dict[str, list[tuple[str, str, str]]] = {}
 
@@ -366,8 +391,7 @@ def collect_assembly_occ_fallback(
             for f in (getattr(part, 'features', ()) or ())
             if getattr(f, 'name', None)
         }
-        matching_unqual = [r for r in unqualified if str(r[0]) in feat_names]
-        candidate_rows = inst_rows + matching_unqual
+        candidate_rows = inst_rows + [r for r in unqualified if str(r[0]) in feat_names]
         if not candidate_rows and id(inst) not in direct_ids:
             ck = _content_key_for_part(part)
             if ck not in nested_probe_cache:
@@ -392,24 +416,8 @@ def collect_assembly_occ_fallback(
         xform = _instance_world_xform(inst)
         safe_part = occ_mesh.part_name.replace('.', '_')
         meshes.append(transform_occ_mesh(occ_mesh, xform, feature_name=f'{inst_name}.{safe_part}'))
-        resolved_prefixes.add(inst_name)
-        if raw_name != inst_name:
-            resolved_prefixes.add(raw_name)
-        for r in matching_unqual:
-            if not is_preserved_undrawn_row(r[1], r[2], assembly_mode=True):
-                resolved_unqualified.add(str(r[0]))
 
     if not meshes:
         return ImportedMeshSet(), undrawn_list
-
-    remaining: list[tuple[str, str, str]] = []
-    for row in undrawn_list:
-        name = str(row[0])
-        if not is_preserved_undrawn_row(row[1], row[2], assembly_mode=True):
-            if '.' in name and name.rsplit('.', 1)[0] in resolved_prefixes:
-                continue
-            if name in resolved_unqualified:
-                continue
-        remaining.append(row)
-
-    return ImportedMeshSet(meshes=meshes), remaining
+    mesh_set = ImportedMeshSet(meshes=meshes)
+    return mesh_set, filter_resolved_assembly_undrawn(undrawn_list, mesh_set, assembly=assembly)
