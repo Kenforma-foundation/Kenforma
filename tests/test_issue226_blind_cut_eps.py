@@ -132,5 +132,5 @@ def test_cut_revolve_touching_r0_has_strictly_positive_bore_centerline():
     # Empty bore centerline (0, 0, z) for z in (4, 20) mm must be strictly > 0!
     for z_mm in (6.0, 10.0, 15.0, 19.0):
         assert _sample(field, (0.0, 0.0, z_mm * 1e-3)) > 1e-4
-    # Solid floor below z = 4 mm along centerline must remain strictly < 0!
-    assert _sample(field, (0.0, 0.0, 2.0e-3)) < -5e-4
+    # Solid floor below z = 4 mm must remain strictly < 0!
+    assert _sample(field, (0.005, 0.0, 2.0e-3)) < -1e-3

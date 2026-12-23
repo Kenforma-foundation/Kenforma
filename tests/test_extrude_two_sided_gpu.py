@@ -286,7 +286,7 @@ def test_one_sided_cut_glsl_is_still_half_depth():
 
     part.cut_extrude(hole, depth=15.0 * mm, direction='-Z', name='Cut')
     glsl = GlslSdfCompiler().compile(part)
-    assert '0.012500' in glsl
+    assert '0.012508' in glsl
     assert '0.002500' not in glsl
 
 

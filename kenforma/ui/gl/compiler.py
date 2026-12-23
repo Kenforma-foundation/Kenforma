@@ -5782,9 +5782,16 @@ class GlslSdfCompiler:
                         cut2_plane_z, dep2 = self._two_sided_plane_and_depth(
                             cut_f.params, cut2_plane_z, cut2_sign, dep2)
                         cut2_sym  = bool(cut_f.params.get('symmetric', False))
-                        cz2_base, _dep2_eps = blind_cut_span(
-                            cut2_plane_z, dep2, cut2_sign, cut2_sym)
-                        cz2 = cz2_base + oz
+                        if cut_f.kind == 'cut_extrude':
+                            cz2_base, _dep2_eps = blind_cut_span(
+                                cut2_plane_z, dep2, cut2_sign, cut2_sym)
+                            cz2 = cz2_base + oz
+                        else:
+                            cz2 = (
+                                cut2_plane_z + oz if cut2_sym
+                                else cut2_plane_z + cut2_sign * (dep2 / 2.0) + oz
+                            )
+                            _dep2_eps = dep2
                         ops.append(
                             f"    float {v} = sdf_cylinder_z("
                             f"p - vec3({circ.center.x+ox:.6f}, "
@@ -5890,11 +5897,10 @@ class GlslSdfCompiler:
                             undrawn_reason,
                         ))
                     continue
-                pts = extend_cut_revolve_axis_pts([
+                pts = [
                     _sketch_pt_to_revolve_rz(u, v, plane_frame, rev_origin, rev_dir)
                     for (u, v) in raw_pts
-                ])
-                n   = len(pts)
+                ]
 
                 # An axis-aligned rectangle revolved a full turn is a 2-D
                 # box in the meridian (r, z) plane, and the polygon walk
@@ -5921,6 +5927,10 @@ class GlslSdfCompiler:
                         # than the walk's, never looser.
                         reaches_axis = (r_c - r_half) <= REVOLVE_AXIS_EPS_M
                         rect_box = (r_c, z_c, r_half, z_half, reaches_axis)
+
+                if hollow and rect_box is None:
+                    pts = extend_cut_revolve_axis_pts(pts)
+                n   = len(pts)
 
                 # Emit polygon SDF for the 2D profile
                 fn_name    = f'_poly{var_idx[0]}'

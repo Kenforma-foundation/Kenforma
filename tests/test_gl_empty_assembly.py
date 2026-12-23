@@ -65,7 +65,7 @@ EXAMPLES = REPO / 'examples'
 #: report, the same rule as #2579.
 EXAMPLE_ASSEMBLY_SHA256 = {
     'starfighter.kenforma':
-        'ef27c9160d53d00d1de05834ecd29237fb4dbd695ce798ec248519fa5082f700',
+        '6632b00d38cc2180c629661bec06062da247753827105882d17d5818281ee11d',
     'angle_bracket.kenforma':
         'a552c8013f9caf00c3261838428fb916fb95909e81001e69027ca0a7a1ca8c2e',
     'engine_mount.kenforma':
@@ -75,7 +75,7 @@ EXAMPLE_ASSEMBLY_SHA256 = {
     'rocker_arm.kenforma':
         '94c8f014968b950d9e8ec351fa8c05b66c4e1eeac0f54ca4008ccaca2dd90035',
     'transparency_demo.kenforma':
-        'e6da251545acc96ca605b083b21d388c675e4b4f8ea2ae1e0b36d9958708adc6',
+        '10d06c2dbb7d32ca17a77b4403201e908ac58dc17acc7660f2d0d250796beae5',
 }
 
 #: Calls that draw a solid. ``sdf_scene`` is the function, not one
