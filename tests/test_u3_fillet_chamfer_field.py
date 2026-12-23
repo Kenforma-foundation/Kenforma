@@ -477,12 +477,11 @@ def test_an_off_xy_circle_rounding_is_omitted():
         return sk
 
     part = _host(sketch, 'Boss', plane='XZ')
-    _assert_rounding_omitted(part, 'sdf_cylinder_z')
-    # The unfilleted twin is an unreadable host, so main leaves it
-    # undrawn. Sample the drawn sharp cylinder itself: the wall is 0
-    # and the axis is inside.
+    _assert_rounding_omitted(part, 'sdf_cylinder(')
+    # The sharp XZ circle extrudes along +Y (y in [0, 10 mm]); the lateral
+    # wall at (x=10 mm, y=5 mm, z=0) is 0 and the axis is inside.
     field = compile_part_field(part)
-    assert _sample(field, (0.010, 0.0, 0.005)) == pytest.approx(0.0, abs=1e-4)
+    assert _sample(field, (0.010, 0.005, 0.0)) == pytest.approx(0.0, abs=1e-4)
 
 
 def test_a_mixed_host_rounding_is_omitted():

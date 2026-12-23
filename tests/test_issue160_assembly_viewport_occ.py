@@ -51,7 +51,9 @@ def _write_yz_circle_part_file(path: Path, name: str = 'YZHub', radius_mm: float
         "material=Material.aluminum(), registry=ColorRegistry())\n"
         "@part.sketch(part.YZ_plane)\n"
         "def sk(s):\n"
-        f"    s.circle(s.point(0.0 * mm, 0.0 * mm), {radius_mm} * mm, name='od')\n"
+        "    c = s.point(0.0 * mm, 0.0 * mm)\n"
+        f"    s.circle(c, {radius_mm} * mm, name='od')\n"
+        f"    s.circle(c, {radius_mm * 0.4} * mm, name='id')\n"
         "    return s\n"
         "part.extrude(sk, depth=40.0 * mm, name='Hub')\n",
         encoding='utf-8',

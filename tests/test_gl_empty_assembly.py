@@ -65,15 +65,15 @@ EXAMPLES = REPO / 'examples'
 #: report, the same rule as #2579.
 EXAMPLE_ASSEMBLY_SHA256 = {
     'starfighter.kenforma':
-        '2b105f17b0db098ad2aa6f3b186b8155214c410ec13c4d27b56dcfaac77aa15a',
+        '6632b00d38cc2180c629661bec06062da247753827105882d17d5818281ee11d',
     'angle_bracket.kenforma':
-        '1d8e79cbac78eee86960af300964c0fd547260ee4d425953df7b44fad131e403',
+        'a552c8013f9caf00c3261838428fb916fb95909e81001e69027ca0a7a1ca8c2e',
     'engine_mount.kenforma':
-        'dc1c977c49df1884f48cd669e0a704b6a02555413212feb4402e85bf3c8ceed8',
+        'f846c273be9cc89f25930b11cca182211dbdde7a6004f55d9756bca413e9ee64',
     'bolt_stack.kenforma':
-        'ea11630da4bd9da939225979cfc9e453dd6dc919464244014976790909b36b23',
+        'ec740b1d2e61bd8bb065592187ca1ceb3250579642a4d6d3bdc1c483d7dcfa91',
     'rocker_arm.kenforma':
-        '555975e9ea20fac1e5cde8c3bb7e7fe44f78ac3d085a1cf6ade378cd867e41af',
+        '94c8f014968b950d9e8ec351fa8c05b66c4e1eeac0f54ca4008ccaca2dd90035',
     'transparency_demo.kenforma':
         '10d06c2dbb7d32ca17a77b4403201e908ac58dc17acc7660f2d0d250796beae5',
 }

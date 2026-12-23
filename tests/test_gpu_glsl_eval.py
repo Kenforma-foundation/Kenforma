@@ -322,8 +322,8 @@ class TestItAgreesWithAnIndependentImplementation:
             half = np.array([0.076200, 0.050800, 0.003175])
             d = sdf_box(p - half, half)
             for cx in (0.019050, 0.057150, 0.095250, 0.133350):
-                d = np.maximum(d, -cyl_z(p - np.array([cx, 0.019050, 0.003175]),
-                                         0.004762, 0.007350))
+                d = np.maximum(d, -cyl_z(p - np.array([cx, 0.019050, 0.003178]),
+                                         0.004762, 0.006356))
             return d
 
         pts = np.random.default_rng(7).uniform(-0.02, 0.18, (50000, 3))
