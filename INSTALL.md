@@ -266,9 +266,23 @@ conda install -c conda-forge pythonocc-core=8.0.1.2
 
 **Windows.** `pythonocc-core` 8.0.1.2 installs through conda-forge, not pip. Activate
 the conda env and install `numpy`, `scipy`, and `PyQt6` from conda-forge in
-that same env — pip wheels for those crash on DLL conflicts with the
+that same env — pip wheels for those can collide on DLLs with the
 conda OCC build. There is no working `pip install pythonocc-core` path
 on native Windows.
+
+- **MKL `0xc06d007f` crash workaround:** If NumPy/LAPACK crashes with Windows
+  status `0xc06d007f` (`ERROR_PROC_NOT_FOUND`) inside a conda-forge environment
+  using MKL, switch BLAS to OpenBLAS:
+  ```bash
+  conda install -c conda-forge "libblas=*=*openblas"
+  ```
+- **`PyQt6` + `conda-forge` coexistence (`icuuc.dll`):** When PyPI `PyQt6-Qt6`
+  (e.g. `6.12.1`) is installed alongside a conda-forge env, conda's
+  `Library\bin\icuuc.dll` can shadow Windows' system `icuuc.dll` and trigger a
+  `DLL load failed while importing QtCore` error. `kenforma.ui.launch()`
+  automatically preloads `%SystemRoot%\System32\icuuc.dll` before importing
+  PyQt6; for best stability on Windows, prefer `PyQt6` from `conda-forge` in
+  the same environment.
 
 To render the viewport on the NVIDIA GPU (hybrid laptops default to
 Intel), set the Windows per-app Graphics preference to **High
