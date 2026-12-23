@@ -76,9 +76,9 @@ def test_clip_is_an_analytic_plane_and_the_fit_band_is_unchanged():
     template = shaders._FRAG_TEMPLATE
     assert 'd = max(d, dot(p, uClipPlane.xyz) - uClipPlane.w)' in template
     assert 'float hitTolerance(float t)' in template
-    assert 'if (px >= EPS) return legacy' in template
+    assert 'clamp(px * 0.75, 1e-6, legacy)' in template
     assert 'EPS * (1.0 + t * 0.05)' in template
-    assert 'if (px >= EPS) return 0.0005' in template
+    assert 'clamp(px * 0.75, 1e-5, 2.5e-4)' in template
     # One sdf_scene call inside the wrapper. A second call would make
     # the clip a sampled field the normal does not see.
     body = template.split('float scene_clipped', 1)[1].split('\n}', 1)[0]
