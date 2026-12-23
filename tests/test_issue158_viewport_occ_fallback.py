@@ -31,7 +31,9 @@ def _make_yz_circle_part(name: str = 'YZShaft') -> Part:
 
     @p.sketch(p.YZ_plane, name='yz_sk')
     def sk(s):
-        s.circle(s.point(0.0 * mm, 0.0 * mm), 25.0 * mm, name='shaft_od')
+        c = s.point(0.0 * mm, 0.0 * mm)
+        s.circle(c, 25.0 * mm, name='shaft_od')
+        s.circle(c, 10.0 * mm, name='shaft_id')
         return s
 
     p.extrude(sk, depth=80.0 * mm, name='Shaft')
@@ -140,7 +142,9 @@ def test_import_step_and_repeated_assembly_instances_cached_with_zero_undrawn(tm
         "part = Part(name='PlanetaryHub', units=UnitSystem('mm', 'degree'), material=Material.aluminum(), registry=ColorRegistry())\n"
         "@part.sketch(part.YZ_plane)\n"
         "def sk(s):\n"
-        "    s.circle(s.point(0.0 * mm, 0.0 * mm), 20.0 * mm, name='od')\n"
+        "    c = s.point(0.0 * mm, 0.0 * mm)\n"
+        "    s.circle(c, 20.0 * mm, name='od')\n"
+        "    s.circle(c, 8.0 * mm, name='id')\n"
         "    return s\n"
         "part.extrude(sk, depth=40.0 * mm, name='Hub')\n",
         encoding='utf-8',

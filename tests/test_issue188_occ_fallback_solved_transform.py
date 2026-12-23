@@ -93,7 +93,9 @@ def test_occ_assembly_fallback_mesh_uses_solved_transform_after_mate_solve(tmp_p
         "material=Material.steel(), registry=ColorRegistry())\n"
         "@part.sketch(part.YZ_plane)\n"
         "def pin_sk(sk):\n"
-        "    sk.circle(sk.point(0*mm, 0*mm), 6*mm, name='c')\n"
+        "    c = sk.point(0*mm, 0*mm)\n"
+        "    sk.circle(c, 6*mm, name='c')\n"
+        "    sk.circle(c, 2*mm, name='id')\n"
         "    return sk\n"
         "part.extrude(pin_sk, depth=15*mm, name='Pin')\n",
         encoding='utf-8',
