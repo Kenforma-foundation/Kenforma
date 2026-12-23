@@ -318,13 +318,18 @@ def test_circle_and_ring_on_xz_yz_are_undrawn(plane):
         part.extrude(sk, depth=6 * mm, name='Boss')
         return part
 
-    for kind in ('circle', 'ring'):
-        compiler, glsl, field = _compile(_one(kind))
-        reason = compiler.last_undrawn[0][2]
-        assert f'{plane} plane' in reason
-        assert 'XY only' in reason
-        assert 'sdf_cylinder' not in glsl
-        assert _sample(field, (0.0, 0.0, 0.0)) > 0.0
+    # Single circles on XZ/YZ are now drawn natively (#222); rings remain XY-only.
+    compiler_c, _glsl_c, field_c = _compile(_one('circle'))
+    assert compiler_c.last_undrawn == []
+    inside_pt = (0.0, 0.003, 0.0) if plane == 'XZ' else (0.003, 0.0, 0.0)
+    assert _sample(field_c, inside_pt) < 0.0
+
+    compiler, glsl, field = _compile(_one('ring'))
+    reason = compiler.last_undrawn[0][2]
+    assert f'{plane} plane' in reason
+    assert 'XY only' in reason
+    assert 'sdf_cylinder' not in glsl
+    assert _sample(field, (0.0, 0.0, 0.0)) > 0.0
 
 
 def test_open_line_outline_is_undrawn():

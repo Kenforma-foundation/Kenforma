@@ -187,6 +187,11 @@ from typing import Optional, TYPE_CHECKING
 import numpy as np
 
 from kenforma.part._derived_sketch import PROFILE_SKETCH_KINDS
+from kenforma.ui.gl._compiler_cut_helpers import (
+    blind_cut_span,
+    circle_extrude_glsl,
+    extend_cut_revolve_axis_pts,
+)
 
 if TYPE_CHECKING:
     from kenforma.part     import Part
@@ -618,7 +623,7 @@ def extrude_profile_unreadable(sk, plane_name, chain_reason):
             if plane == 'XY':
                 return None
         else:
-            if plane == 'XY':
+            if plane in ('XY', 'XZ', 'YZ'):
                 return None
         return (
             f"circle profile on the {plane} plane; the viewport draws "
@@ -4091,13 +4096,14 @@ class GlslSdfCompiler:
         ext_sign = -1.0 if str(ext_dir).startswith('-') else 1.0
         plane_z, depth = self._two_sided_plane_and_depth(
             seed.params, plane_z, ext_sign, depth)
-        if (seed.params or {}).get('symmetric'):
+        subtract = seed.kind == 'cut_extrude'
+        if subtract:
+            cz, depth = blind_cut_span(
+                plane_z, depth, ext_sign, bool((seed.params or {}).get('symmetric')))
+        elif (seed.params or {}).get('symmetric'):
             cz = plane_z
         else:
             cz = plane_z + ext_sign * depth / 2.0
-        subtract = seed.kind == 'cut_extrude'
-        if subtract:
-            depth = depth + 2.0 * 5.0e-4
 
         emitted = False
         mirror_exprs = []
@@ -4567,13 +4573,14 @@ class GlslSdfCompiler:
         pat_plane_z, dep_pat = self._two_sided_plane_and_depth(
             pat_f.params, pat_plane_z, pat_sign, dep_pat)
         pat_sym = bool(pat_f.params.get('symmetric', False))
-        if pat_sym:
-            pat_target_cz = pat_plane_z
-        else:
-            pat_target_cz = pat_plane_z + pat_sign * (dep_pat / 2.0)
         if is_cut:
-            pat_h = dep_pat + 2.0 * 5.0e-4
+            pat_target_cz, pat_h = blind_cut_span(
+                pat_plane_z, dep_pat, pat_sign, pat_sym)
         else:
+            pat_target_cz = (
+                pat_plane_z if pat_sym
+                else pat_plane_z + pat_sign * (dep_pat / 2.0)
+            )
             pat_h = dep_pat
 
         circles = list(getattr(sk_pat, '_circles', {}).values())
@@ -5403,13 +5410,10 @@ class GlslSdfCompiler:
                     )
                     v = v2
                 elif circles and not has_lines:
-                    # Single circle sketch → cylinder
+                    # Single circle sketch → cylinder on XY (Z), XZ (Y), or YZ (X)
                     circ = circles[0]
-                    circ_plane = 'XY'
+                    circ_plane = self._sketch_plane_of(part, sk)
                     if rounding is not None:
-                        # K1 step 5. This emitter is Z-axis only — it always
-                        # has been, sdf_cylinder_z with no plane term — so a
-                        # rounded circular extrude is only exact on XY.
                         from kenforma.export.step import FeatureBuildError
                         r_node, r_suffix, r_size, r_sides = rounding
                         if r_sides is not None:
@@ -5428,11 +5432,7 @@ class GlslSdfCompiler:
                                 f"rounding would consume the face it is "
                                 f"rounding. Use a smaller size."
                             )
-                        circ_plane = self._sketch_plane_of(part, sk)
                         if circ_plane != 'XY':
-                            # OCC builds a circle off XY. The emitter is
-                            # a Z-axis cylinder, so the rounding is omitted
-                            # and the host is drawn unrounded.
                             self._omit_host_rounding(
                                 r_node, r_size, depth, 'off_xy')
                         else:
@@ -5444,21 +5444,23 @@ class GlslSdfCompiler:
                                 axis='z', z_near=z_near, z_far=z_far,
                                 depth=depth))
                     if rounding is None or circ_plane != 'XY':
-                        ops.append(
-                            f"    float {v} = sdf_cylinder_z("
-                            f"p - vec3({circ.center.x:.6f}, {circ.center.y:.6f}, {cz:.6f}), "
-                            f"{circ.radius:.6f}, {depth:.6f});"
+                        cyl_call = circle_extrude_glsl(
+                            circ, circ_plane, cz, depth,
+                            lambda c, cn, d: self._yz_cylinder_call(
+                                preamble, nv, c, cn, d),
                         )
-                    self._set_shell_seed({
-                        'kind': 'cylinder',
-                        'cx': float(circ.center.x),
-                        'cy': float(circ.center.y),
-                        'cz': float(cz),
-                        'radius': float(circ.radius),
-                        'depth': float(depth),
-                        'var': v,
-                        'lateral_face': f'{face_stem(f)}.lateral',
-                    })
+                        ops.append(f"    float {v} = {cyl_call};")
+                    if circ_plane == 'XY':
+                        self._set_shell_seed({
+                            'kind': 'cylinder',
+                            'cx': float(circ.center.x),
+                            'cy': float(circ.center.y),
+                            'cz': float(cz),
+                            'radius': float(circ.radius),
+                            'depth': float(depth),
+                            'var': v,
+                            'lateral_face': f'{face_stem(f)}.lateral',
+                        })
                 else:
                     # A profile this emitter cannot read. A rounding
                     # still raises the bounding-box refusal; otherwise
@@ -5554,25 +5556,10 @@ class GlslSdfCompiler:
                 plane_offset, depth = self._two_sided_plane_and_depth(
                     f.params, plane_offset, sign, depth)
 
-                # Cut center along its normal axis.
-                # symmetric=True:  centered ON the sketch plane, spans ±depth/2
-                # symmetric=False: starts AT the sketch plane, extends sign*depth
-                if symmetric:
-                    cz_cut = plane_offset
-                else:
-                    cz_cut = plane_offset + sign * (depth / 2.0)
-                # Coincident-surface epsilon: the user's nominal cut depth often
-                # places the cut's start face EXACTLY on the body's surface
-                # (e.g. sketching on offset_plane(XY, body_top_face) and cutting
-                # into the body). At the boundary, the cut SDF and body SDF
-                # both evaluate to ~0, and floating-point round-off lets the
-                # body surface "win" at the boundary, producing a faint shell
-                # where the cut should fully open. Inflate the cut by a small
-                # eps on both ends so the cut robustly clears coincident faces.
-                # 0.5mm is invisible at engineering scales but clears all
-                # floating-point coincidence in single precision.
-                _BOUNDARY_EPS = 5.0e-4   # 0.5 mm in SI metres
-                h_cut = depth + 2.0 * _BOUNDARY_EPS
+                # Cut center & height along normal: extend only the entry face
+                # by a tiny scaled epsilon so blind cut floors stay exact (#226).
+                cz_cut, h_cut = blind_cut_span(
+                    plane_offset, depth, sign, symmetric)
 
                 # Same readability test as extrude. Circle cuts below are
                 # already plane-aware and subtract every circle, so a
@@ -5614,7 +5601,7 @@ class GlslSdfCompiler:
                 # the cylinder spans ±depth/2.
                 # Apply same boundary epsilon as XY path (h_cut already inflated
                 # above) — see the comment block by `_BOUNDARY_EPS`.
-                _depth_eps = depth + 2.0 * _BOUNDARY_EPS
+                _depth_eps = h_cut
                 for circ in sk._circles.values():
                     coned = self._emit_countersink_cone(
                         f, circ, depth, plane_offset, sign, cut_plane,
@@ -5623,28 +5610,16 @@ class GlslSdfCompiler:
                         current_var = coned
                         continue
                     if cut_plane == 'XZ':
-                        # Sketch lives at world-Y = plane_offset; cut extrudes
-                        # along ±Y a distance of `depth`.
-                        if symmetric:
-                            cy_cut = plane_offset
-                        else:
-                            cy_cut = plane_offset + sign * (depth / 2.0)
+                        cy_cut = cz_cut
                         cyl_expr = (
                             f"sdf_cylinder("
                             f"p - vec3({circ.center.x:.6f}, {cy_cut:.6f}, {circ.center.y:.6f}), "
                             f"{circ.radius:.6f}, {_depth_eps:.6f})"
                         )
                     elif cut_plane == 'YZ':
-                        # Sketch lives at world-X = plane_offset; cut extrudes
-                        # along ±X a distance of `depth`. Inline X-axis cylinder.
-                        if symmetric:
-                            cx_cut_x = plane_offset
-                        else:
-                            cx_cut_x = plane_offset + sign * (depth / 2.0)
+                        cx_cut_x = cz_cut
                         cyl_expr = None
                     else:
-                        # XY sketch (or unknown) → cylinder along Z, using
-                        # the cz_cut already computed above (symmetric-aware).
                         cyl_expr = (
                             f"sdf_cylinder_z("
                             f"p - vec3({circ.center.x:.6f}, {circ.center.y:.6f}, {cz_cut:.6f}), "
@@ -5807,13 +5782,9 @@ class GlslSdfCompiler:
                         cut2_plane_z, dep2 = self._two_sided_plane_and_depth(
                             cut_f.params, cut2_plane_z, cut2_sign, dep2)
                         cut2_sym  = bool(cut_f.params.get('symmetric', False))
-                        if cut2_sym:
-                            cz2 = cut2_plane_z + oz
-                        else:
-                            cz2 = cut2_plane_z + cut2_sign * (dep2 / 2.0) + oz
-                        # Inflate by boundary eps to clear coincident surfaces
-                        # (same eps as XY cut path)
-                        _dep2_eps = dep2 + 2.0 * 5.0e-4
+                        cz2_base, _dep2_eps = blind_cut_span(
+                            cut2_plane_z, dep2, cut2_sign, cut2_sym)
+                        cz2 = cz2_base + oz
                         ops.append(
                             f"    float {v} = sdf_cylinder_z("
                             f"p - vec3({circ.center.x+ox:.6f}, "
@@ -5919,10 +5890,10 @@ class GlslSdfCompiler:
                             undrawn_reason,
                         ))
                     continue
-                pts = [
+                pts = extend_cut_revolve_axis_pts([
                     _sketch_pt_to_revolve_rz(u, v, plane_frame, rev_origin, rev_dir)
                     for (u, v) in raw_pts
-                ]
+                ])
                 n   = len(pts)
 
                 # An axis-aligned rectangle revolved a full turn is a 2-D
