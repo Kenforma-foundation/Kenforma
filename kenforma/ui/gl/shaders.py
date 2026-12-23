@@ -434,30 +434,24 @@ float pixelFootprint(float t) {
     return t * tan(radians(uFov * 0.5)) / max(uResolution.y, 1.0);
 }
 
-// Hit band. At a fitted view the pixel is larger than EPS and the
-// historical EPS*(1+0.05*t) is what every section-free frame was
-// shaded with, so those frames stay put. Zoomed in closer than that,
-// a fixed 0.05 mm band is several pixels and the cut stops being a
-// pixel edge; the band then tracks the pixel.
+// Hit band. No-section frames keep the historical EPS*(1+0.05*t) band.
+// Under a section cut, track 0.75 px smoothly from 1e-6 up to legacy
+// with no step discontinuity at px == EPS.
 float hitTolerance(float t) {
     float legacy = EPS * (1.0 + t * 0.05);
     // No section: main's band, and pixelFootprint is not evaluated.
     // The pixel-sized band is the cut only.
     if (uClipEnabled == 0) return legacy;
     float px = pixelFootprint(t);
-    if (px >= EPS) return legacy;
-    return max(px * 0.75, 1e-6);
+    return clamp(px * 0.75, 1e-6, legacy);
 }
 
-// Finite-difference tap for the normal. Same gate as the hit band:
-// 0.5 mm at fit distance, and half a pixel once the footprint drops
-// below EPS, floored at 0.01 mm so a very close tap does not collapse
-// into numerical noise. A 0.5 mm tap at a close zoom is tens of pixels
-// of shading smeared along an edge that is geometrically one pixel.
+// Finite-difference tap for the normal. Continuous pixel-footprint ramp
+// clamped to [0.01 mm, 0.25 mm] — eliminates the old 20x step jump at
+// px == EPS and keeps normal taps sub-pixel near flush-union seams.
 float normalEpsilon(float t) {
     float px = pixelFootprint(t);
-    if (px >= EPS) return 0.0005;
-    return max(px * 0.5, 1e-5);
+    return clamp(px * 0.75, 1e-5, 2.5e-4);
 }
 
 // ── The scene, with the section clip applied ─────────────────────────────────
@@ -685,12 +679,14 @@ float marchThroughTransparent(vec3 ro, vec3 rd, float t_start) {
 vec3 calcNormal(vec3 p, float t) {
     // 4-tap tetrahedron normal — more accurate than 6-tap central diff
     vec2 k = vec2(1.0, -1.0) * normalEpsilon(t);
-    return normalize(
+    vec3 g = (
         k.xyy * scene_viewed(p + k.xyy) +
         k.yyx * scene_viewed(p + k.yyx) +
         k.yxy * scene_viewed(p + k.yxy) +
         k.xxx * scene_viewed(p + k.xxx)
     );
+    float len = length(g);
+    return (len > 1e-12) ? (g / len) : -_viewFwd;
 }
 
 // The near plane, once the eye has entered the kept solid. The hit

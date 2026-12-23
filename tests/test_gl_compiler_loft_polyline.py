@@ -496,7 +496,7 @@ def test_hit_eps_clears_the_unclipped_shader_hit_band_below_180_m():
     src = (Path(__file__).resolve().parents[1] / 'kenforma' / 'ui' / 'gl'
            / 'shaders.py').read_text(encoding='utf-8')
     assert 'const float EPS       = 0.00005;' in src
-    assert 'return 0.0005;' in src
+    assert 'clamp(px * 0.75, 1e-5, 2.5e-4)' in src
     assert HIT_EPS == 0.0005
     assert HIT_BAND_CROSS_M == 180.0
     shader_eps = 5e-5
