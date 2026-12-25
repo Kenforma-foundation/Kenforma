@@ -6,6 +6,7 @@ Stdlib-only (``tomllib``); zero ``bpy`` or OpenCASCADE imports.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from pathlib import Path
 import tomllib
 from typing import Any, Optional, Sequence
@@ -179,14 +180,35 @@ def _toml_str(text: str) -> str:
     return f'"{escaped}"'
 
 
+def _framing_from_bbox_m(
+    bbox_m: Optional[tuple[tuple[float, float, float], tuple[float, float, float]]],
+) -> tuple[float, float, list[float], list[float], list[float]]:
+    """Return ``(ground_size_m, ground_z_m, target_m, hero_cam_m, iso_cam_m)``."""
+    if bbox_m is None or len(bbox_m) != 2:
+        return (40.0, 0.0, [0.0, 0.0, 0.2], [1.8, -2.4, 1.2], [2.2, -2.2, 2.0])
+    lo, hi = bbox_m
+    cx = 0.5 * (float(lo[0]) + float(hi[0]))
+    cy = 0.5 * (float(lo[1]) + float(hi[1]))
+    cz = 0.5 * (float(lo[2]) + float(hi[2]))
+    diag = max(math.dist(lo, hi), 0.02)
+    ground_size = round(max(diag * 8.0, 0.5), 3)
+    ground_z = round(float(lo[2]), 4)
+    target = [round(cx, 4), round(cy, 4), round(cz, 4)]
+    hero = [round(cx + 1.35 * diag, 4), round(cy - 1.80 * diag, 4), round(cz + 0.90 * diag, 4)]
+    iso = [round(cx + 1.60 * diag, 4), round(cy - 1.60 * diag, 4), round(cz + 1.45 * diag, 4)]
+    return (ground_size, ground_z, target, hero, iso)
+
+
 def generate_starter_kenblend(
     kenforma_path: str | Path,
     *,
     instance_names: Sequence[str] = (),
     material_names: Sequence[str] = (),
+    bbox_m: Optional[tuple[tuple[float, float, float], tuple[float, float, float]]] = None,
 ) -> str:
     """Generate a valid, commented starter ``.kenblend.toml`` sidecar."""
     stem = Path(kenforma_path).stem
+    ground_size, ground_z, target_m, hero_cam, iso_cam = _framing_from_bbox_m(bbox_m)
     lines: list[str] = [
         f'# Kenforma Blender Lookdev Sidecar for {stem}.kenforma',
         'schema_version = 1',
@@ -207,8 +229,8 @@ def generate_starter_kenblend(
         '[ground]',
         '# Presets: shadow_catcher | asphalt | matte_studio | wet_salt_flat | none',
         'preset = "shadow_catcher"',
-        'size_m = 40.0',
-        'z_offset_m = 0.0',
+        f'size_m = {ground_size}',
+        f'z_offset_m = {ground_z}',
         'roughness = 0.45',
         'color = [0.18, 0.18, 0.20]',
         '',
@@ -252,16 +274,16 @@ def generate_starter_kenblend(
 
     lines.extend([
         '[views.hero]',
-        'camera_location_m = [1.8, -2.4, 1.2]',
-        'target_m = [0.0, 0.0, 0.2]',
+        f'camera_location_m = {hero_cam}',
+        f'target_m = {target_m}',
         'lens_mm = 50.0',
         'resolution = [1920, 1080]',
         'samples = 64',
         'hide = []',
         '',
         '[views.iso]',
-        'camera_location_m = [2.2, -2.2, 2.0]',
-        'target_m = [0.0, 0.0, 0.15]',
+        f'camera_location_m = {iso_cam}',
+        f'target_m = {target_m}',
         'lens_mm = 42.0',
         'resolution = [1600, 1200]',
         'samples = 48',

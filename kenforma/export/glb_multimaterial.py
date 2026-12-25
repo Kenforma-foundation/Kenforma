@@ -21,6 +21,8 @@ from kenforma.export.gltf_pbr_assembly import (
     export_gltf_pbr_assembly,
 )
 
+_MM_TO_M: float = 0.001
+
 # Curated automotive/industrial PBR material presets keyed by semantic face tag
 _MATERIAL_PRESETS: dict[str, tuple[tuple[float, float, float, float], float, float]] = {
     'glass_lens': ((0.06, 0.08, 0.10, 0.45), 0.10, 0.05),
@@ -74,8 +76,8 @@ def export_subd_multimaterial_glb(
     scene_name: str | None = None,
     path: str | Path | None = None,
 ) -> GltfAssemblyExportResult:
-    """Export a ``SubDMeshResult`` as a multi-material glTF 2.0 / GLB 2.0 asset."""
-    verts_mm = subd_result.vertices * 1000.0
+    """Export a ``SubDMeshResult`` as a multi-material glTF 2.0 / GLB 2.0 asset (metres, Y-up)."""
+    verts_m = subd_result.vertices
     face_tags: dict[int, str] = dict(getattr(subd_result, 'face_tags', None) or {})
 
     grouped_tris: dict[str, list[tuple[int, int, int]]] = {}
@@ -105,8 +107,8 @@ def export_subd_multimaterial_glb(
                 if lidx is None:
                     lidx = len(local_verts)
                     remap[gidx] = lidx
-                    p = verts_mm[gidx]
-                    local_verts.append((float(p[0]), float(p[1]), float(p[2])))
+                    p = verts_m[gidx]
+                    local_verts.append((float(p[0]), float(p[2]), -float(p[1])))
                 local_indices.append(lidx)
 
         mesh_id = f'{part_name}_{tag}_mesh'
@@ -206,7 +208,11 @@ def export_occ_brep_multimaterial_glb(
         n_nodes = tri.NbNodes()
         for ni in range(1, n_nodes + 1):
             p = tri.Node(ni).Transformed(trsf)
-            v_list.append((float(p.X()), float(p.Y()), float(p.Z())))
+            v_list.append((
+                float(p.X()) * _MM_TO_M,
+                float(p.Z()) * _MM_TO_M,
+                -float(p.Y()) * _MM_TO_M,
+            ))
 
         n_tris = tri.NbTriangles()
         for ti in range(1, n_tris + 1):
@@ -381,7 +387,8 @@ def export_part_glb(
     from kenforma.part._part_convenience_api import _box_mesh_mm, _part_envelope_mm
 
     lx, ly, lz = _part_envelope_mm(part)
-    verts, tris = _box_mesh_mm(lx, ly, lz)
+    verts_mm, tris = _box_mesh_mm(lx, ly, lz)
+    verts = tuple((x * _MM_TO_M, z * _MM_TO_M, -y * _MM_TO_M) for x, y, z in verts_mm)
     indices = tuple(i for tri in tris for i in tri)
     res = export_gltf_pbr_assembly(
         nodes=[AssemblyNodeSpec(node_id=part_name, mesh_id=f'{part_name}_mesh')],
