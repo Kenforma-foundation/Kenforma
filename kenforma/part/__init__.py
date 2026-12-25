@@ -659,6 +659,7 @@ from kenforma.part._display_state import DisplayState, DisplayStateMixin
 from kenforma.part._freeze import FreezeMixin
 from kenforma.part._library import LibraryFeatureMixin
 from kenforma.part.flex import FlexMixin
+from kenforma.features.turbomachinery import TurbomachineryMixin
 from kenforma.part.configuration import (
     DEFAULT_CONFIGURATION_NAME,
     PartConfiguration,
@@ -681,7 +682,7 @@ class Part(ThreadingMixin,
            PartUndoCoreMixin, PartUndoGroupsMixin, PartRollbackCopyMixin,
            PartRefPlanesMixin, PartFacePlanesMixin, PartRefDatumsMixin,
            PartRefGeomIOMixin, PartLoftGuidesMixin, PartProfileChecksMixin,
-           PartSubdMixin):
+           PartSubdMixin, TurbomachineryMixin):
     """
     Top-level container for a Kenforma parametric part.
 

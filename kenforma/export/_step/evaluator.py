@@ -1220,6 +1220,14 @@ class FeatureEvaluator(
 
         if ft == 'subd_hull':
             return self._apply_subd_hull(node, params, current_solid)
+        if ft == 'axial_blade_row':
+            from kenforma.export._step._turbomachinery_axial import build_axial_blade_row
+            solid = build_axial_blade_row(params)
+            return solid if current_solid is None else self._fuse(current_solid, solid)
+        if ft == 'centrifugal_impeller':
+            from kenforma.export._step._turbomachinery_impeller import build_centrifugal_impeller
+            solid = build_centrifugal_impeller(params)
+            return solid if current_solid is None else self._fuse(current_solid, solid)
 
         from kenforma.features.registry import get_feature, resolve_hook
         plugin_spec = get_feature(ft)
