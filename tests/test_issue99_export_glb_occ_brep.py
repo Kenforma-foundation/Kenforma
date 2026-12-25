@@ -125,9 +125,10 @@ def test_export_glb_tessellates_machined_occ_brep_with_exact_bounds(tmp_path: Pa
     assert len(machined_res.glb_bytes) > 5_000
     assert len(machined_res.glb_bytes) > len(uncut_res.glb_bytes)
 
-    # Exact bounds must match [-65, -145, -38] .. [65, 145, 38] (not shifted [0..107])
-    assert lo == pytest.approx([-65.0, -145.0, -38.0], abs=0.2)
-    assert hi == pytest.approx([65.0, 145.0, 38.0], abs=0.2)
+    # Exact glTF 2.0 metres Y-up bounds: CAD [-65..65, -145..145, -38..38] mm
+    # maps via (x, y, z) -> (x, z, -y) * 0.001 to [-0.065, -0.038, -0.145] .. [0.065, 0.038, 0.145] m
+    assert lo == pytest.approx([-0.065, -0.038, -0.145], abs=0.0002)
+    assert hi == pytest.approx([0.065, 0.038, 0.145], abs=0.0002)
 
 
 def test_export_glb_pure_python_fallback_when_use_occ_false(tmp_path: Path):

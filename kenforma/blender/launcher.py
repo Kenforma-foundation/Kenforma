@@ -223,6 +223,7 @@ def run_init_blender_subcommand(args: Any) -> int:
 
     instances: list[str] = []
     materials: list[str] = []
+    bbox_m = None
     res = KenformaRunner().run(src)
     if res.assembly is not None:
         for inst in getattr(res.assembly, 'instances', ()):
@@ -236,9 +237,17 @@ def run_init_blender_subcommand(args: Any) -> int:
         mat = getattr(res.part, 'material', None)
         if mat is not None and getattr(mat, 'name', None):
             materials.append(str(mat.name))
+        bbox_fn = getattr(res.part, 'bbox_si', None)
+        if callable(bbox_fn):
+            try:
+                bb = bbox_fn()
+                if bb is not None and len(bb) == 2 and len(bb[0]) == 3 and len(bb[1]) == 3:
+                    bbox_m = (tuple(float(c) for c in bb[0]), tuple(float(c) for c in bb[1]))
+            except Exception:
+                bbox_m = None
 
     toml_text = generate_starter_kenblend(
-        src, instance_names=instances, material_names=materials
+        src, instance_names=instances, material_names=materials, bbox_m=bbox_m
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(toml_text, encoding='utf-8')
