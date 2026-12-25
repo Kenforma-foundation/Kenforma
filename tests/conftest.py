@@ -32,8 +32,33 @@ test lives directly under `tests/`.
 """
 
 import contextlib
+import ctypes
+import ntpath
 import os
 import sys
+
+
+def _preload_windows_system_icu_for_pytest() -> None:
+    """Preload ``%SystemRoot%\\System32\\icuuc.dll`` on Windows before pytest-qt."""
+    if sys.platform != 'win32':
+        return
+    win_dll = getattr(ctypes, 'WinDLL', None)
+    if win_dll is None:
+        return
+    sys_root = os.environ.get('SystemRoot') or r'C:\Windows'
+    icu_path = ntpath.join(sys_root, 'System32', 'icuuc.dll')
+    try:
+        win_dll(icu_path)
+    except OSError:
+        pass
+
+
+_preload_windows_system_icu_for_pytest()
+
+
+def pytest_load_initial_conftests(early_config, parser, args):
+    """Ensure System32 icuuc.dll is loaded before pytest-qt's pytest_configure."""
+    _preload_windows_system_icu_for_pytest()
 
 # Opt in to frozen nested params before any kenforma.part import.
 # Production / the app leave this unset (zero freeze cost).

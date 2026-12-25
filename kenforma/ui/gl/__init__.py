@@ -22,6 +22,12 @@ keep working.
 
 from __future__ import annotations
 
+from kenforma.ui import _preload_windows_system_icu
+
+# Preload Windows System32\icuuc.dll before the PyQt6 probe below so direct
+# imports of kenforma.ui.gl.* in Windows conda environments do not collide
+# with conda-forge's Library\bin\icuuc.dll (0xc0000139).
+_preload_windows_system_icu()
 
 # ── PyQt6 + PyOpenGL availability probe ────────────────────────────────────────
 #
