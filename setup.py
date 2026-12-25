@@ -1,8 +1,20 @@
+from pathlib import Path
+import re
 from setuptools import setup, find_packages
+
+
+def _read_version() -> str:
+    init_py = Path(__file__).resolve().parent / 'kenforma' / '__init__.py'
+    text = init_py.read_text(encoding='utf-8')
+    match = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", text, re.MULTILINE)
+    if match is None:
+        raise RuntimeError(f'Unable to find __version__ in {init_py}')
+    return match.group(1)
+
 
 setup(
     name         = 'kenforma',
-    version      = '0.2.0',
+    version      = _read_version(),
     description  = 'GPU-native, text-driven parametric CAD',
     author       = 'Andrew Duggleby',
     author_email = 'hello@kenforma.org',
@@ -105,6 +117,7 @@ setup(
     entry_points = {
         'console_scripts': [
             'kenforma=kenforma.runner:main',
+            'kenforma-ui=kenforma.ui:launch',
             'kenforma-dof-worker=kenforma.ui.dof_process:console_main',
         ],
     },
