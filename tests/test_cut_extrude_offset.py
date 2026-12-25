@@ -60,8 +60,8 @@ class TestCutExtrudeOffsetPlane:
         sdf = _emit_sdf(p)
         # Find the cylinder line for our hole
         assert 'sdf_cylinder_z' in sdf
-        # The Z coord in the vec3() should match 0.0075 (within float fmt tolerance)
-        assert '0.007500' in sdf, f"Expected cut center at z=0.0075m, got SDF:\n{sdf}"
+        # The Z coord in the vec3() matches 0.0075 + 0.5*entry_eps = 0.007503 (#226)
+        assert '0.007503' in sdf, f"Expected cut center at z=0.007503m, got SDF:\n{sdf}"
 
     def test_offset_plane_cut_with_plus_z_emits_above_offset(self):
         # Same setup but direction='+Z' — cut center at offset + depth/2
@@ -81,8 +81,8 @@ class TestCutExtrudeOffsetPlane:
         p.cut_extrude(hole, depth=5.0*mm, direction='+Z', name='HoleUp')
 
         sdf = _emit_sdf(p)
-        # Cut center at z = 0.010 + 0.005/2 = 0.0125 m
-        assert '0.012500' in sdf, f"Expected cut center at z=0.0125m, got SDF:\n{sdf}"
+        # Cut center at z = 0.010 + 0.005/2 - 0.5*entry_eps = 0.012497 m (#226)
+        assert '0.012497' in sdf, f"Expected cut center at z=0.012497m, got SDF:\n{sdf}"
 
     def test_cut_on_revolve_body_is_not_silent_noop(self):
         # The original bug: cut on offset plane against a revolve body
@@ -107,9 +107,9 @@ class TestCutExtrudeOffsetPlane:
 
         sdf = _emit_sdf(p)
         # The cut must appear in the SDF as an sdf_cylinder_z subtract.
-        # Center should be at z = 0.025 - 0.010/2 = 0.020 m.
+        # Center at z = 0.025 - 0.010/2 + 0.5*entry_eps = 0.020005 m (#226)
         assert 'sdf_cylinder_z' in sdf
-        assert '0.020000' in sdf, f"Expected cut center at z=0.020m, got SDF:\n{sdf}"
+        assert '0.020005' in sdf, f"Expected cut center at z=0.020005m, got SDF:\n{sdf}"
         assert 'sdf_subtract' in sdf
 
     def test_default_direction_minus_z(self):
@@ -197,9 +197,9 @@ class TestBracketStillWorks:
 
         # Inspect the SDF: 4 cylinders should be at z = THICK/2 = 0.003175 m
         sdf = _emit_sdf(r.part)
-        # Count cylinder_z subtracts at the correct Z
-        assert sdf.count('0.003175') >= 4, (
-            f"Expected 4 cylinders at z=0.003175 (bracket thickness midplane). "
+        # Count cylinder_z subtracts at the correct Z (0.003175 + 0.5*entry_eps = 0.003178)
+        assert sdf.count('0.003178') >= 4, (
+            f"Expected 4 cylinders at z=0.003178 (bracket thickness midplane). "
             f"SDF:\n{sdf}"
         )
 
