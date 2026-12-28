@@ -641,6 +641,15 @@ class KenformaMCPServer:
         self._dispatch.update(tools_v33_dispatch())
         self._dispatch.update(tools_v34_dispatch())
         self._dispatch.update(tools_v35_dispatch())
+        from kenforma.mcp.visual_inspect_tools import visual_inspect_dispatch
+
+        self._dispatch.update(
+            visual_inspect_dispatch(
+                jail=self.jail,
+                run_file=self._run_file,
+                allow_occ=self.allow_occ,
+            )
+        )
 
     # ── Helpers ───────────────────────────────────────────────────────────────
 

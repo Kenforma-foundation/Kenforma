@@ -99,6 +99,7 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/optimize/',                   'seat 4 (GPU)'),
     ('kenforma/bvh.py',                      'seat 4 (GPU)'),
     ('kenforma/color/',                      'seat 4 (GPU)'),
+    ('kenforma/render/',                     'seat 4 (GPU)'),
     ('kenforma/runner.py',                   'seat 5 (UI/CLI)'),
     # Project configuration (kenforma.toml). Read by the drawing
     # and STEP defaults but owned here: seat 5 added it in round
