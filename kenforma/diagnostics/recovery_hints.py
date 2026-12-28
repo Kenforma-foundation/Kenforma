@@ -89,6 +89,7 @@ def _analytic_min_span_mm(part: Any) -> float:
 def _try_occ_max_fillet_radius_mm(part: Any, feat: Any, hi_mm: float) -> float | None:
     """Binary-search maximum valid fillet radius via live OCC when available."""
     try:
+        from OCC.Core.BRepCheck import BRepCheck_Analyzer
         from kenforma.export._step.evaluator import FeatureEvaluator
     except Exception:
         return None
@@ -102,7 +103,9 @@ def _try_occ_max_fillet_radius_mm(part: Any, feat: Any, hi_mm: float) -> float |
             mid = 0.5 * (lo + hi)
             params['radius_si'] = mid * 1e-3
             try:
-                if FeatureEvaluator(part).evaluate() is not None:
+                comp, shapes = FeatureEvaluator(part).evaluate()
+                target = comp if comp is not None else (shapes[0] if shapes else None)
+                if target is not None and bool(BRepCheck_Analyzer(target).IsValid()):
                     best, lo = mid, mid
                 else:
                     hi = mid
