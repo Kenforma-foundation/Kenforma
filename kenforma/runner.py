@@ -750,6 +750,7 @@ class KenformaRunner:
     def run(self, file_path: str, *,
             source: Optional[str] = None,
             parameters: Optional[dict] = None,
+            params: Optional[dict] = None,
             context: Optional[dict] = None,
             configuration: Optional[str] = None) -> RunResult:
         """
@@ -767,6 +768,9 @@ class KenformaRunner:
         the call that passes a mapping through. See the authoring
         skill, "Assemblies".
 
+        ``params``, when given, binds ``Part.param()`` overrides via
+        :func:`kenforma.parameters.param_override_scope`.
+
         ``context``, when given, is injected as the name ``context``.
         ``None`` injects nothing — a standalone run of a child
         authored in an assembly leaves the name unbound.
@@ -774,8 +778,9 @@ class KenformaRunner:
         the handles through.
         """
         from kenforma.assembly.insert_memo import run_memo_scope
+        from kenforma.parameters import param_override_scope
         from kenforma.solver._sketch_solve_cache import sketch_disk_cache_scope
-        with run_memo_scope(), sketch_disk_cache_scope():
+        with run_memo_scope(), sketch_disk_cache_scope(), param_override_scope(params):
             result = self._run_body(
                 file_path, source=source, parameters=parameters,
                 context=context, configuration=configuration,
@@ -783,6 +788,7 @@ class KenformaRunner:
             if (
                 source is None
                 and configuration is None
+                and not params
                 and result.success
                 and result.part is not None
             ):
@@ -1496,6 +1502,7 @@ def kenforma_check(
     verbose:        bool = False,
     no_solve:       bool = False,
     output_format:  str  = 'text',
+    params:         Optional[dict] = None,
 ) -> int:
     """
     Check one or more .kenforma files.
@@ -1563,7 +1570,7 @@ def kenforma_check(
     exit_code = 0
 
     for file_path in sorted(files) + sorted(error_paths):
-        result = runner.run(str(file_path))
+        result = runner.run(str(file_path), params=params)
         results.append(result)
 
         if output_format == 'text':
@@ -1730,8 +1737,15 @@ def _box_mesh_verts_tris(lx: float, ly: float, lz: float):
 
 def run_export_subcommand(args: argparse.Namespace) -> int:
     """Execute ``kenforma export <file> --format ... --out <path>``."""
+    from kenforma.parameters import parse_param_overrides
+
+    try:
+        param_overrides = parse_param_overrides(getattr(args, 'param', None))
+    except ValueError as exc:
+        print(f"kenforma export: {exc}", file=sys.stderr)
+        return 2
     runner = KenformaRunner()
-    result = runner.run(args.file)
+    result = runner.run(args.file, params=param_overrides or None)
     if not result.success:
         print(f"kenforma export: failed to build {args.file}", file=sys.stderr)
         return 1
@@ -2327,6 +2341,13 @@ def main() -> None:
         action  = 'store_true',
         help    = 'Output results as JSON',
     )
+    check_parser.add_argument(
+        '--param',
+        action  = 'append',
+        default = None,
+        metavar = 'KEY=VAL',
+        help    = 'Override a Part.param() value (repeatable, e.g. --param boss_r=15mm)',
+    )
 
     # ── kenforma run ──────────────────────────────────────────────────────────
     run_parser = subparsers.add_parser(
@@ -2339,6 +2360,13 @@ def main() -> None:
         '--configuration',
         metavar='NAME',
         help='Activate this part or assembly configuration after the file runs',
+    )
+    run_parser.add_argument(
+        '--param',
+        action='append',
+        default=None,
+        metavar='KEY=VAL',
+        help='Override a Part.param() value (repeatable, e.g. --param boss_r=15mm)',
     )
 
     # ── kenforma draw ─────────────────────────────────────────────────────────
@@ -2383,6 +2411,13 @@ def main() -> None:
         '--out',
         required=True,
         help='Destination output file path',
+    )
+    export_parser.add_argument(
+        '--param',
+        action='append',
+        default=None,
+        metavar='KEY=VAL',
+        help='Override a Part.param() value (repeatable, e.g. --param boss_r=15mm)',
     )
 
     # ── kenforma analyze ──────────────────────────────────────────────────────
@@ -2448,18 +2483,31 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == 'check':
+        from kenforma.parameters import parse_param_overrides
+        try:
+            param_overrides = parse_param_overrides(getattr(args, 'param', None))
+        except ValueError as exc:
+            print(f"kenforma check: {exc}", file=sys.stderr)
+            sys.exit(2)
         exit_code = kenforma_check(
             paths         = args.paths,
             verbose       = args.verbose,
             no_solve      = args.no_solve,
             output_format = 'json' if args.json else 'text',
+            params        = param_overrides or None,
         )
         sys.exit(exit_code)
 
     elif args.command == 'run':
+        from kenforma.parameters import parse_param_overrides
+        try:
+            param_overrides = parse_param_overrides(getattr(args, 'param', None))
+        except ValueError as exc:
+            print(f"kenforma run: {exc}", file=sys.stderr)
+            sys.exit(2)
         runner = KenformaRunner(verbose=args.verbose)
         result = runner.run(
-            args.file, configuration=args.configuration)
+            args.file, configuration=args.configuration, params=param_overrides or None)
         print(fold_glyphs(result.summary()))
         if result.part:
             print()
