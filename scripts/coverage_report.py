@@ -95,6 +95,7 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/drawing/',                    'seat 3 (drawings)'),
     ('kenforma/ui/gl/',                      'seat 4 (GPU)'),
     ('kenforma/gpu/',                        'seat 4 (GPU)'),
+    ('kenforma/optimize/',                   'seat 4 (GPU)'),
     ('kenforma/bvh.py',                      'seat 4 (GPU)'),
     ('kenforma/color/',                      'seat 4 (GPU)'),
     ('kenforma/runner.py',                   'seat 5 (UI/CLI)'),
