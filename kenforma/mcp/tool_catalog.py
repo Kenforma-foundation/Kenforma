@@ -49,7 +49,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             'param_equations', 'datum_scheme', 'mate_graph', 'hole_bend_table',
             'unit_dimensional', 'family_table', 'exploded_view', 'interference_audit',
             'mesh_repair', 'spatial_hash_clash', 'geom_engine_bridge',
-            'canonical_engine_registry',
+            'canonical_engine_registry', 'diagnose_part', 'diagnose_assembly',
         ),
     ),
     (
