@@ -387,7 +387,8 @@ def inspect_part_visual(
             target = comp if comp is not None else (shapes[0] if shapes else None)
             if target is not None:
                 props = GProp_GProps()
-                brepgprop.VolumeProperties_s(target, props)
+                vol_fn = getattr(brepgprop, 'VolumeProperties', None) or brepgprop.VolumeProperties_s
+                vol_fn(target, props)
                 volume_mm3 = round(float(abs(props.Mass())), 4)
                 brep_valid = bool(BRepCheck_Analyzer(target).IsValid())
         except Exception:
