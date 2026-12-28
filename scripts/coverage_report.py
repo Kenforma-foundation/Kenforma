@@ -78,6 +78,7 @@ TIER_MARKERS = {
 SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/ai/',                         'seat 6 (AI)'),
     ('kenforma/collab/',                     'seat 6 (AI)'),
+    ('kenforma/diagnostics/',                'seat 6 (AI)'),
     ('kenforma/mcp/',                        'seat 6 (AI)'),
     ('kenforma/drawing/view/_hidden_line.py','seat 2 (OCC)'),
     ('kenforma/drawing/view/_section_cut.py','seat 2 (OCC)'),
