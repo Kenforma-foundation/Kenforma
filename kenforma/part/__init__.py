@@ -113,6 +113,7 @@ from kenforma.part._part_models import (  # noqa: F401
     _Axes,
 )
 from kenforma.part._part_convenience_api import PartConvenienceMixin
+from kenforma.parameters import PartParamMixin
 from kenforma.part._part_face_planes import (  # noqa: F401
     PartFacePlanesMixin,
     _as_context_handle,
@@ -682,7 +683,7 @@ class Part(ThreadingMixin,
            PartUndoCoreMixin, PartUndoGroupsMixin, PartRollbackCopyMixin,
            PartRefPlanesMixin, PartFacePlanesMixin, PartRefDatumsMixin,
            PartRefGeomIOMixin, PartLoftGuidesMixin, PartProfileChecksMixin,
-           PartSubdMixin, TurbomachineryMixin):
+           PartSubdMixin, TurbomachineryMixin, PartParamMixin):
     """
     Top-level container for a Kenforma parametric part.
 
