@@ -119,6 +119,7 @@ def test_already_satisfied_distinct_open_does_no_hierarchical_subset(
     polish-point rank), not twice. Copies stay at one prototype
     plus one returned Part per file, plus one per memo hit.
     """
+    monkeypatch.setenv('KENFORMA_DISABLE_SKETCH_CACHE', '1')
     reset_hierarchical_work()
     copies = {'n': 0}
     original = Part.independent_copy
