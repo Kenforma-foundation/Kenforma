@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
 import math
+import threading
 from typing import Any, Sequence
 
 import numpy as np
@@ -79,14 +80,17 @@ class ViewportOccMesh:
 
 
 _VIEWPORT_MESH_CACHE: OrderedDict[tuple[str, float], ViewportOccMesh] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
 
 
 def clear_viewport_occ_cache() -> None:
-    _VIEWPORT_MESH_CACHE.clear()
+    with _CACHE_LOCK:
+        _VIEWPORT_MESH_CACHE.clear()
 
 
 def viewport_occ_cache_size() -> int:
-    return len(_VIEWPORT_MESH_CACHE)
+    with _CACHE_LOCK:
+        return len(_VIEWPORT_MESH_CACHE)
 
 
 def _content_key_for_part(part: Any) -> str:
@@ -160,16 +164,18 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
     defl = adaptive_viewport_deflection_mm(part) if linear_deflection_mm is None else float(linear_deflection_mm)
     key = _content_key_for_part(part)
     cache_key = (key, round(defl, 4))
-    cached = _VIEWPORT_MESH_CACHE.get(cache_key)
-    if cached is not None:
-        _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
-        return cached
+    with _CACHE_LOCK:
+        cached = _VIEWPORT_MESH_CACHE.get(cache_key)
+        if cached is not None:
+            _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
+            return cached
     disk_mesh = load_viewport_mesh_from_disk(
         key, defl, mesh_cls=ViewportOccMesh,
         part_name=str(getattr(part, 'name', 'Part')), albedo=_part_albedo_rgb(part),
     )
     if disk_mesh is not None:
-        _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
+        with _CACHE_LOCK:
+            _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
         return disk_mesh
 
     mesh: ViewportOccMesh | None = None
@@ -196,9 +202,10 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
         mesh = _subd_fallback_mesh(part, key)
     if mesh is not None:
         save_viewport_mesh_to_disk(mesh, defl)
-        _VIEWPORT_MESH_CACHE[cache_key] = mesh
-        while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
-            _VIEWPORT_MESH_CACHE.popitem(last=False)
+        with _CACHE_LOCK:
+            _VIEWPORT_MESH_CACHE[cache_key] = mesh
+            while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
+                _VIEWPORT_MESH_CACHE.popitem(last=False)
     return mesh
 
 
@@ -303,29 +310,9 @@ def _instance_world_xform(inst: Any) -> np.ndarray:
         return np.eye(4, dtype=np.float64)
 
 
-def _iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
-    for inst in getattr(assembly, 'instances', ()) or ():
-        if inst is None or getattr(inst, 'part', None) is None:
-            continue
-        if bool(getattr(inst, 'suppressed', False)):
-            continue
-        if bool(getattr(inst, 'hidden', False)) or getattr(inst, 'visible', True) is False:
-            continue
-        raw = str(getattr(inst, 'name', '') or '')
-        if _prefix and raw and not raw.startswith(f'{_prefix}.'):
-            qual = f'{_prefix}.{raw}'
-        else:
-            qual = raw or _prefix
-        yield qual, inst
-    for nested in getattr(assembly, 'subassemblies', ()) or ():
-        if bool(getattr(nested, 'suppressed', False)):
-            continue
-        child = getattr(nested, 'assembly', None)
-        if child is None:
-            continue
-        sname = str(getattr(nested, 'name', '') or '')
-        nxt = f'{_prefix}.{sname}' if (_prefix and sname and not sname.startswith(f'{_prefix}.')) else (sname or _prefix)
-        yield from _iter_visible_assembly_leaves(child, nxt)
+from kenforma.ui.gl._occ_assembly_parallel import (
+    iter_visible_assembly_leaves as _iter_visible_assembly_leaves,
+)
 
 
 def filter_resolved_assembly_undrawn(
@@ -374,7 +361,9 @@ def collect_assembly_occ_fallback(
         name = str(row[0])
         (by_prefix.setdefault(name.rsplit('.', 1)[0], []) if '.' in name else unqualified).append(row)
 
-    meshes = []
+    from kenforma.ui.gl._occ_assembly_parallel import tessellate_unique_parts_parallel
+
+    work_items: list[tuple[str, Any, Any, str, float]] = []
     direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
     nested_probe_cache: dict[str, list[tuple[str, str, str]]] = {}
 
@@ -392,12 +381,11 @@ def collect_assembly_occ_fallback(
             if getattr(f, 'name', None)
         }
         candidate_rows = inst_rows + [r for r in unqualified if str(r[0]) in feat_names]
+        ck = _content_key_for_part(part)
         if not candidate_rows and id(inst) not in direct_ids:
-            ck = _content_key_for_part(part)
             if ck not in nested_probe_cache:
                 try:
                     from kenforma.ui.gl.compiler import GlslSdfCompiler
-
                     probe = GlslSdfCompiler(occ_fallback=False)
                     probe.compile(part)
                     nested_probe_cache[ck] = list(probe.last_undrawn)
@@ -408,11 +396,17 @@ def collect_assembly_occ_fallback(
                 or any(r[1] == 'loft' for r in candidate_rows)
                 or (len(leaves) > 1 and should_route_complex_leaf_to_occ(inst, part))):
             continue
+        defl = adaptive_viewport_deflection_mm(part) if linear_deflection_mm is None else float(linear_deflection_mm)
+        work_items.append((inst_name, inst, part, ck, defl))
 
-        occ_mesh = tessellate_part_for_viewport(part, linear_deflection_mm=linear_deflection_mm)
+    occ_by_key = tessellate_unique_parts_parallel(
+        work_items, tessellate_fn=tessellate_part_for_viewport
+    )
+    meshes = []
+    for inst_name, inst, _part, ck, defl in work_items:
+        occ_mesh = occ_by_key.get((ck, round(defl, 4)))
         if occ_mesh is None or occ_mesh.n_triangles == 0:
             continue
-
         xform = _instance_world_xform(inst)
         safe_part = occ_mesh.part_name.replace('.', '_')
         meshes.append(transform_occ_mesh(occ_mesh, xform, feature_name=f'{inst_name}.{safe_part}'))

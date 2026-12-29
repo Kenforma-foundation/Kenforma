@@ -1211,7 +1211,14 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         # assembly's notice on screen.
         self._show_undrawn_notice(())
         self._loft_fallback_meshes = None
-        self._sdf_glsl  = compiler.update_assembly(assembly)
+        from kenforma.ui.gl._occ_assembly_parallel import predict_assembly_occ_instances
+        pre_occ = predict_assembly_occ_instances(assembly)
+        if pre_occ:
+            self._sdf_glsl  = compiler.update_assembly(
+                assembly, skip_sdf_instances=pre_occ
+            )
+        else:
+            self._sdf_glsl  = compiler.update_assembly(assembly)
         self._dense_paint_cost = None
         from kenforma.ui.gl.imported_mesh import collect_assembly_imported_meshes
         self._imported_meshes, asm_undrawn = collect_assembly_imported_meshes(
@@ -1221,7 +1228,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             for m in (self._imported_meshes.meshes if self._imported_meshes else ())
             if '.' in str(getattr(m, 'feature_name', ''))
         )
-        if resolved_occ:
+        if resolved_occ != pre_occ:
             first_stats = compiler.last_compile_stats
             self._sdf_glsl = compiler.update_assembly(
                 assembly,
