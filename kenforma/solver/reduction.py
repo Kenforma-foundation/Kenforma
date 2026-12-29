@@ -105,8 +105,9 @@ class SympyReducer:
                         sol_dict = sol[0]
                         substitutions.update(sol_dict)
                         # Substitute into nonlinear residuals
+                        from kenforma.solver.hierarchical import _fast_subs
                         nonlinear = [
-                            r.subs(sol_dict) for r in nonlinear
+                            _fast_subs(r, sol_dict) for r in nonlinear
                         ]
                         eliminated += len(linear)
                         # Remove trivially satisfied residuals

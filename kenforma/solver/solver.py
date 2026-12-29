@@ -1773,6 +1773,7 @@ class ConstraintSolver:
                             positions     = self._extract_positions(
                                 var_reg, sketch,
                             ),
+                            warnings      = list(cached.get('warnings', ())),
                             warm_start    = False,
                             system_status = c_sys_status,
                             jacobian_rank = int(cached['jacobian_rank']),
@@ -2070,16 +2071,9 @@ class ConstraintSolver:
             solved_layers = tuple(
                 getattr(hier_report, 'layers_solved', ()) or ()
             )
-            moved = any(
-                abs(float(v.value) - initial_var_snapshot[v.name][0]) > 1e-12
-                for v in var_reg.all_vars
-                if v.name in initial_var_snapshot
-            )
             if (disk_active and disk_cache_key is not None
-                    and moved
                     and polish.status == SolveStatus.CONVERGED
-                    and not errors
-                    and not warnings):
+                    and not errors):
                 store_sketch_solve(
                     disk_cache_key,
                     [v.name for v in var_reg.all_vars],
@@ -2091,6 +2085,7 @@ class ConstraintSolver:
                     hinge_lock=_hinge_lock_for(sketch),
                     n_groups=int(getattr(hier_report, 'n_groups', 0)),
                     layers_solved=solved_layers,
+                    warnings=tuple(warnings),
                 )
         if (
             status == ConstraintSystemStatus.OVERCONSTRAINED

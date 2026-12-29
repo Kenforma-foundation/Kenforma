@@ -10,15 +10,21 @@ import pytest
 import sympy as sp
 
 from kenforma.color import ColorRegistry
-from kenforma.sketch import Sketch, SketchPlane
+from kenforma.sketch import ConstraintExpr, Sketch, SketchPlane
 from kenforma.solver import ConstraintSolver, SolverConfig
+from kenforma.solver.config import ConstraintSystemStatus
 from kenforma.solver._sketch_solve_cache import (
     _canon,
     clear_memory_cache,
     sketch_disk_cache_scope,
     sketch_solve_cache_key,
 )
-from kenforma.solver.hierarchical import ConstraintItem, _fast_subs, _seed_residual_rms
+from kenforma.solver.hierarchical import (
+    ConstraintItem,
+    HierarchicalLoop,
+    _fast_subs,
+    _seed_residual_rms,
+)
 from kenforma.solver.pcg import PCGSolver
 from kenforma.solver.reduction import SympyReducer
 from kenforma.solver.variables import VariableRegistry
@@ -89,49 +95,79 @@ def test_canon_supports_enum_numpy_scalars_sets_and_arrays():
     assert arr == ['arr', ['seq', [['f', '1.0'], ['f', '2.5']]]]
 
 
+def _make_seg(name: str, bx: float, by: float) -> tuple[Sketch, object, object]:
+    sk = Sketch(plane=SketchPlane.XY, units=UnitSystem('mm', 'degree'),
+                registry=ColorRegistry(), name=name)
+    a, b = sk.point(0.0 * mm, 0.0 * mm, name='A'), sk.point(bx * mm, by * mm, name='B')
+    return sk, a, sk.line(a, b, name='L1')
+
+
+def _forbid_solve(*_args, **_kwargs):
+    raise AssertionError('Solver must not run on disk cache hit')
+
+
 def test_disk_cache_hits_with_enum_and_numpy_constraint_params(tmp_path, monkeypatch):
     """Sketch with Enum, np.float64, and frozenset in constraint params hits disk cache."""
     monkeypatch.setenv('KENFORMA_SKETCH_CACHE_DIR', str(tmp_path))
     monkeypatch.delenv('KENFORMA_DISABLE_SKETCH_CACHE', raising=False)
     clear_memory_cache()
 
-    def _build_sketch() -> Sketch:
-        sk = Sketch(
-            plane=SketchPlane.XY,
-            units=UnitSystem('mm', 'degree'),
-            registry=ColorRegistry(),
-            name='enum_np_cached',
-        )
-        a = sk.point(0.0 * mm, 0.0 * mm, name='A')
-        b = sk.point(48.0 * mm, 2.0 * mm, name='B')
-        l1 = sk.line(a, b, name='L1')
+    def _build() -> Sketch:
+        sk, a, l1 = _make_seg('enum_np_cached', 48.0, 2.0)
         c_len = sk.length(l1) == float(np.float64(50.0)) * mm
-        c_len.params['tag'] = _ConstraintTag.PRIMARY
-        c_len.params['weight'] = np.float64(1.0)
-        c_len.params['flags'] = frozenset(('drive', 'axis'))
+        c_len.params.update(tag=_ConstraintTag.PRIMARY, weight=np.float64(1.0),
+                            flags=frozenset(('drive', 'axis')))
         sk.constrain(sk.coincident(a, sk.origin), sk.horizontal(l1), c_len)
         return sk
 
     solver = ConstraintSolver(SolverConfig(tol=1e-8))
-    sk1 = _build_sketch()
-    var_reg = solver._build_variable_registry(sk1)
-    assert sketch_solve_cache_key(sk1, var_reg, solver._config) is not None
-
+    sk1 = _build()
+    assert sketch_solve_cache_key(sk1, solver._build_variable_registry(sk1), solver._config)
     with sketch_disk_cache_scope():
         r1 = solver.solve(sk1)
     assert r1.converged and len(list(tmp_path.glob('*.json'))) == 1
 
-    # Fresh process simulation: clear in-memory LRU and forbid SymPy/PCG
+    clear_memory_cache()
+    monkeypatch.setattr(SympyReducer, 'reduce', _forbid_solve)
+    monkeypatch.setattr(PCGSolver, 'solve', _forbid_solve)
+    with sketch_disk_cache_scope():
+        r2 = solver.solve(_build())
+    assert r2.converged and r2.iterations == 0
+    assert r2.positions['B'] == pytest.approx((0.050, 0.0), abs=1e-9)
+
+
+def test_disk_cache_hits_already_solved_and_warning_sketches(tmp_path, monkeypatch):
+    """Already-solved (moved=False) and benign-warning sketches hit disk cache."""
+    monkeypatch.setenv('KENFORMA_SKETCH_CACHE_DIR', str(tmp_path))
+    monkeypatch.delenv('KENFORMA_DISABLE_SKETCH_CACHE', raising=False)
     clear_memory_cache()
 
-    def _forbid(*_args, **_kwargs):
-        raise AssertionError('Solver must not run on disk cache hit')
+    def _build_exact() -> Sketch:
+        sk, a, l1 = _make_seg('already_solved', 50.0, 0.0)
+        sk.constrain(sk.coincident(a, sk.origin), sk.horizontal(l1), sk.length(l1) == 50.0 * mm)
+        return sk
 
-    monkeypatch.setattr(SympyReducer, 'reduce', _forbid)
-    monkeypatch.setattr(PCGSolver, 'solve', _forbid)
+    def _build_warn() -> Sketch:
+        sk, a, l1 = _make_seg('warn_underconstrained', 50.0, 0.0)
+        sk.constrain(sk.coincident(a, sk.origin), sk.horizontal(l1),
+                     ConstraintExpr(kind='note_hint', lhs=None))
+        return sk
 
+    solver = ConstraintSolver(SolverConfig(tol=1e-8))
     with sketch_disk_cache_scope():
-        r2 = solver.solve(_build_sketch())
-    assert r2.converged and r2.iterations == 0
-    assert r2.positions['B'][0] == pytest.approx(0.050, abs=1e-9)
-    assert r2.positions['B'][1] == pytest.approx(0.0, abs=1e-9)
+        r1_exact, r1_warn = solver.solve(_build_exact()), solver.solve(_build_warn())
+    assert r1_exact.converged and r1_warn.converged
+    assert r1_warn.system_status == ConstraintSystemStatus.UNDERCONSTRAINED
+    assert len(r1_warn.warnings) == 1
+    assert len(list(tmp_path.glob('*.json'))) == 2
+
+    clear_memory_cache()
+    monkeypatch.setattr(HierarchicalLoop, 'run', _forbid_solve)
+    monkeypatch.setattr(PCGSolver, 'solve', _forbid_solve)
+    with sketch_disk_cache_scope():
+        r2_exact, r2_warn = solver.solve(_build_exact()), solver.solve(_build_warn())
+    assert r2_exact.converged and r2_exact.iterations == 0
+    assert r2_warn.converged and r2_warn.iterations == 0
+    assert r2_warn.warnings == r1_warn.warnings
+    assert r2_warn.dof_after == r1_warn.dof_after
+    assert r2_warn.system_status == r1_warn.system_status

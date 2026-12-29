@@ -122,13 +122,14 @@ class VariationalSystem:
     # ── numpy path ────────────────────────────────────────────────────────────
 
     def _build_residual_funcs_numpy(self) -> list:
+        from kenforma.solver.hierarchical import _fast_subs
         fixed_subs    = self._var_reg.substitution_dict()
         combined_subs = {**fixed_subs, **self._substitutions}
         np_mods = ['numpy', {'sqrt':np.sqrt,'Abs':np.abs,'tan':np.tan,'cos':np.cos,'sin':np.sin}]
 
         funcs = []
         for r in self._residuals:
-            r_sub = r.subs(combined_subs)
+            r_sub = _fast_subs(r, combined_subs)
             if r_sub in (sp.Integer(0), sp.Float(0.0)):
                 funcs.append(lambda *a: 0.0); continue
             if not r_sub.free_symbols:
@@ -177,9 +178,10 @@ class VariationalSystem:
                            'cos':jnp.cos,'sin':jnp.sin,'pi':float(sp.pi)}]
 
         # Build list of (fn, indices) where fn is a JAX-traceable callable
+        from kenforma.solver.hierarchical import _fast_subs
         terms = []
         for r in self._residuals:
-            r_sub = r.subs(combined_subs)
+            r_sub = _fast_subs(r, combined_subs)
             if r_sub in (sp.Integer(0), sp.Float(0.0)):
                 continue
             if not r_sub.free_symbols:

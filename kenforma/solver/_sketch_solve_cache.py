@@ -21,7 +21,7 @@ from typing import Any, Optional
 
 from kenforma.solver.constraints import _unwrap_sketch_geom
 
-_SCHEMA_VERSION = 3
+_SCHEMA_VERSION = 4
 _MEM_MAX_ENTRIES = 512
 _MEM_LOCK = threading.Lock()
 _MEM_CACHE: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -205,7 +205,8 @@ def lookup_sketch_solve(key: str, var_names: list[str]) -> Optional[dict[str, An
             or not isinstance(raw.get('values'), list)
             or len(raw['values']) != len(var_names)
             or not isinstance(raw.get('n_groups'), int)
-            or not isinstance(raw.get('layers_solved'), list)):
+            or not isinstance(raw.get('layers_solved'), list)
+            or not isinstance(raw.get('warnings'), list)):
         return None
     with _MEM_LOCK:
         _MEM_CACHE[key] = raw
@@ -220,6 +221,7 @@ def store_sketch_solve(
     system_status_value: str, jacobian_rank: int, dof_after: int,
     residual: float, hinge_lock: str, n_groups: int = 0,
     layers_solved: tuple[str, ...] = (),
+    warnings: tuple[str, ...] = (),
 ) -> None:
     """Persist a cleanly converged solve record atomically to memory + disk."""
     if not key or not cache_enabled():
@@ -230,6 +232,7 @@ def store_sketch_solve(
         'jacobian_rank': int(jacobian_rank), 'dof_after': int(dof_after),
         'residual': float(residual), 'hinge_lock': str(hinge_lock),
         'n_groups': int(n_groups), 'layers_solved': [str(x) for x in layers_solved],
+        'warnings': [str(w) for w in warnings],
     }
     with _MEM_LOCK:
         _MEM_CACHE[key] = record
