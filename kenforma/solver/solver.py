@@ -71,6 +71,7 @@ from kenforma.solver.hierarchical import (
     _regularized_diagnosis_jacobian,
     diagnose_constraint_status,
     _factor_jacobian,
+    _fast_subs,
     pin_eliminated_variables,
     _projected_nullspace_rank,
     _redundant_row_indices,
@@ -2353,7 +2354,7 @@ class ConstraintSolver:
                 items.append(ConstraintItem(expr, built))
             residuals.extend(built)
         fixed_subs = var_reg.substitution_dict()
-        residuals = [r.subs(fixed_subs) for r in residuals]
+        residuals = [_fast_subs(r, fixed_subs) for r in residuals]
         residuals = [r for r in residuals if not residual_is_trivial(r)]
         labeled = []
         rank_builder = None
@@ -2369,14 +2370,14 @@ class ConstraintSolver:
                     )
                 rows = rank_builder.build(item.expr) or rows
             for residual in rows:
-                residual = residual.subs(fixed_subs)
+                residual = _fast_subs(residual, fixed_subs)
                 if residual_is_trivial(residual):
                     continue
                 labeled.append((item.expr, residual))
         # Angle-rays are diagnosis-only: they colour fillet / split
         # leftover 0 without entering the numeric residual list.
         for expr, residual in self._implicit_arc_angle_labeled(builder):
-            residual = residual.subs(fixed_subs)
+            residual = _fast_subs(residual, fixed_subs)
             if residual_is_trivial(residual):
                 continue
             labeled.append((expr, residual))
@@ -2385,7 +2386,7 @@ class ConstraintSolver:
     def _eval_labeled_row(self, residual, subs):
         """Abs numeric value of a labeled residual, or 0 if not a float."""
         try:
-            raw = residual.subs(subs)
+            raw = _fast_subs(residual, subs)
         except (TypeError, ValueError):
             return 0.0
         try:
@@ -2569,12 +2570,12 @@ class ConstraintSolver:
         fixed_subs = var_reg.substitution_dict()
         labeled = []
         for expr, residual in self._implicit_arc_labeled(builder):
-            residual = residual.subs(fixed_subs)
+            residual = _fast_subs(residual, fixed_subs)
             if residual_is_trivial(residual):
                 continue
             labeled.append((expr, residual, 0))
         for expr, residual in self._implicit_parabola_labeled(builder):
-            residual = residual.subs(fixed_subs)
+            residual = _fast_subs(residual, fixed_subs)
             if residual_is_trivial(residual):
                 continue
             labeled.append((expr, residual, 0))
@@ -2582,7 +2583,7 @@ class ConstraintSolver:
             if constraint_has_unresolved_operand(expr):
                 continue
             for row_index, residual in enumerate(builder.build(expr)):
-                residual = residual.subs(fixed_subs)
+                residual = _fast_subs(residual, fixed_subs)
                 if residual_is_trivial(residual):
                     continue
                 labeled.append((expr, residual, row_index))

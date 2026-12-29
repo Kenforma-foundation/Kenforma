@@ -248,6 +248,29 @@ def _as_float(value) -> float:
     return number
 
 
+def _fast_subs(expr, values: dict):
+    """Substitute ``values`` via ``free_symbols``-filtered ``xreplace``.
+
+    Avoids SymPy's O(|values| * |expr|) full-dict ``.subs()`` walk and
+    ``is_same`` canonicalization when ``values`` holds every variable in a
+    sketch while ``expr`` references only a handful of symbols.
+    """
+    if not values or not hasattr(expr, 'free_symbols'):
+        return expr
+    free = expr.free_symbols
+    if not free:
+        return expr
+    if len(free) < len(values):
+        sub = {s: values[s] for s in free if s in values}
+    else:
+        sub = {s: values[s] for s in values if s in free}
+    if not sub:
+        return expr
+    if hasattr(expr, 'xreplace'):
+        return expr.xreplace(sub)
+    return expr.subs(sub)
+
+
 def _sympy_jacobian_row(
     expr,
     free,
@@ -263,7 +286,7 @@ def _sympy_jacobian_row(
     row = np.zeros(len(free), dtype=float)
     value_ok = True
     try:
-        numeric = expr.subs(values) if hasattr(expr, 'subs') else expr
+        numeric = _fast_subs(expr, values)
         value = float(numeric)
         if not np.isfinite(value):
             value = 0.0
@@ -273,7 +296,7 @@ def _sympy_jacobian_row(
     for column, var in enumerate(free):
         try:
             deriv = sp.diff(expr, var.sym)
-            row[column] = _eval_float(deriv.subs(values))
+            row[column] = _eval_float(_fast_subs(deriv, values))
         except (TypeError, ValueError, ZeroDivisionError):
             row[column] = 0.0
     return row, value, value_ok
@@ -339,7 +362,7 @@ def _evaluate_jacobian_rows(
         for i, residual in enumerate(rows):
             if i > 0 and should_stop is not None and should_stop():
                 raise DiagnosisStopped(i)
-            expr = residual.subs(fixed_subs) if hasattr(residual, 'subs') else residual
+            expr = _fast_subs(residual, fixed_subs)
             _row, value, value_ok = _sympy_jacobian_row(expr, free, values)
             row_values[i] = value
             evaluated[i] = value_ok
@@ -351,7 +374,7 @@ def _evaluate_jacobian_rows(
     for i, residual in enumerate(rows):
         if i > 0 and should_stop is not None and should_stop():
             raise DiagnosisStopped(i)
-        expr = residual.subs(fixed_subs) if hasattr(residual, 'subs') else residual
+        expr = _fast_subs(residual, fixed_subs)
         if residual_is_trivial(expr):
             continue
         closed = _collinear_closed_form_row(expr, free, values)
@@ -444,7 +467,7 @@ def _uses_collinear_eps2(expr) -> bool:
 def _subs_float(expr, values) -> float:
     """Evaluate a closed-form cell. Non-numeric → 0."""
     try:
-        numeric = expr.subs(values) if hasattr(expr, 'subs') else expr
+        numeric = _fast_subs(expr, values)
         return _as_float(numeric)
     except (TypeError, ValueError, ZeroDivisionError):
         return 0.0
@@ -581,7 +604,7 @@ def _hessian_factor_rows(residual, var_reg) -> np.ndarray:
             for j, vj in enumerate(free):
                 if j < i:
                     continue
-                hij = _eval_float(sp.diff(first, vj.sym).subs(values))
+                hij = _eval_float(_fast_subs(sp.diff(first, vj.sym), values))
                 hess[i, j] = hess[j, i] = hij
     except (TypeError, ValueError, ZeroDivisionError):
         return np.zeros((0, n))
@@ -1225,7 +1248,7 @@ def apply_substitutions(var_reg: 'VariableRegistry', substitutions: dict) -> Non
             if var is None:
                 continue
             try:
-                resolved = val.subs(current_vals) if hasattr(val, 'subs') else val
+                resolved = _fast_subs(val, current_vals)
                 new_val  = float(resolved)
                 if abs(new_val - var.value) > 1e-15:
                     var.value = new_val
@@ -1249,7 +1272,7 @@ def pin_eliminated_variables(
         if var is None:
             continue
         try:
-            resolved = val.subs(current) if hasattr(val, 'subs') else val
+            resolved = _fast_subs(val, current)
             float(resolved)
         except (TypeError, ValueError):
             continue
@@ -1383,7 +1406,7 @@ def _seed_residual_rms(
     acc = 0.0
     n = 0
     for residual in residuals:
-        expr = residual.subs(values) if hasattr(residual, 'subs') else residual
+        expr = _fast_subs(residual, values)
         if residual_is_trivial(expr):
             # Numerically-zero after full substitution. Dropped
             # before the RMS population so they do not dilute a
@@ -1453,7 +1476,7 @@ def solve_residual_subset(
     """Reduce + numeric-solve one residual subset. Mutates ``var_reg``."""
     _WORK['subset_solves'] += 1
     fixed_subs = var_reg.substitution_dict()
-    residuals  = [r.subs(fixed_subs) for r in residuals]
+    residuals  = [_fast_subs(r, fixed_subs) for r in residuals]
     residuals  = [r for r in residuals if not residual_is_trivial(r)]
 
     if not residuals:
@@ -1649,7 +1672,7 @@ class HierarchicalLoop:
                 else:
                     residuals = _flatten(accumulated)
                 if substitutions:
-                    residuals = [r.subs(substitutions) for r in residuals]
+                    residuals = [_fast_subs(r, substitutions) for r in residuals]
                 subset = solve_residual_subset(residuals, var_reg, self._config)
                 substitutions.update(subset.substitutions)
                 warnings.extend(subset.warnings)

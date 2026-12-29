@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import enum
 import hashlib
 import json
+import numbers
 import os
 import threading
 from collections import OrderedDict
@@ -101,7 +103,8 @@ def _build_entity_map(sketch) -> tuple[dict[int, str], list[Any]]:
             _pt(getattr(ar, 'end', None)), bool(getattr(ar, 'ccw', True)),
         ])
     for attr, prefix in (('_ellipses', 'el'), ('_parabolas', 'pb'),
-                         ('_splines', 'sp'), ('_polylines', 'pl')):
+                         ('_splines', 'sp'), ('_style_splines', 'ss'),
+                         ('_curves', 'cv'), ('_polylines', 'pl')):
         for name, obj in _items(attr):
             tag = f'{prefix}:{name}'
             emap[id(_unwrap_sketch_geom(obj))] = tag
@@ -114,7 +117,9 @@ def _canon(obj: Any, emap: dict[int, str]) -> Any:
         return None
     if isinstance(obj, bool):
         return ['b', obj]
-    if isinstance(obj, (int, float)):
+    if isinstance(obj, enum.Enum):
+        return ['enum', type(obj).__name__, _canon(obj.value, emap)]
+    if isinstance(obj, numbers.Real):
         return ['f', repr(float(obj))]
     if isinstance(obj, str):
         return ['s', obj]
@@ -124,11 +129,16 @@ def _canon(obj: Any, emap: dict[int, str]) -> Any:
             return ['q', repr(float(q.magnitude)), str(q.units)]
         except (TypeError, ValueError, AttributeError) as exc:
             raise _Uncacheable() from exc
-    uid = id(_unwrap_sketch_geom(obj))
+    unwrapped = _unwrap_sketch_geom(obj)
+    uid = id(unwrapped)
     if uid in emap:
         return ['e', emap[uid]]
     if isinstance(obj, (list, tuple)):
         return ['seq', [_canon(x, emap) for x in obj]]
+    if isinstance(obj, (set, frozenset)):
+        items = [_canon(x, emap) for x in obj]
+        items.sort(key=lambda item: json.dumps(item, separators=(',', ':'), sort_keys=True))
+        return ['set', items]
     if isinstance(obj, dict):
         return ['dict', [[str(k), _canon(v, emap)]
                          for k, v in sorted(obj.items()) if k != 'at']]
@@ -140,6 +150,11 @@ def _canon(obj: Any, emap: dict[int, str]) -> Any:
             _canon(getattr(obj, 'value', None), emap),
             _canon(getattr(obj, 'params', None) or {}, emap),
         ]
+    if hasattr(obj, 'tolist') and not isinstance(obj, (bytes, bytearray)):
+        try:
+            return ['arr', _canon(obj.tolist(), emap)]
+        except Exception as exc:
+            raise _Uncacheable() from exc
     raise _Uncacheable()
 
 
