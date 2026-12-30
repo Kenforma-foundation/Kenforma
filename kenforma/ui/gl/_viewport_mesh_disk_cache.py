@@ -165,6 +165,32 @@ def should_route_complex_leaf_to_occ(inst: Any, part: Any) -> bool:
     return _occ_available_cached()
 
 
+def has_angled_datum_cut_extrude(part: Any) -> bool:
+    """True when ``part`` has an active ``cut_extrude`` on an angled datum plane."""
+    features = list(getattr(part, '_features', None) or getattr(part, 'features', ()) or ())
+    angled_sketches: set[str] = set()
+    for feat in features:
+        if bool(getattr(feat, 'suppressed', False)):
+            continue
+        if str(getattr(feat, 'kind', '') or '') in ('sketch', 'derived_sketch'):
+            params = getattr(feat, 'params', None) or {}
+            plane = params.get('plane_obj') or params.get('plane')
+            if getattr(plane, 'placement', None) is not None:
+                sname = str(params.get('name') or getattr(feat, 'name', '') or '')
+                if sname:
+                    angled_sketches.add(sname)
+    if not angled_sketches:
+        return False
+    for feat in features:
+        if bool(getattr(feat, 'suppressed', False)):
+            continue
+        if str(getattr(feat, 'kind', '') or '') == 'cut_extrude':
+            params = getattr(feat, 'params', None) or {}
+            if str(params.get('sketch') or '') in angled_sketches:
+                return True
+    return False
+
+
 def is_preserved_undrawn_row(
     kind: Any,
     reason: Any,
@@ -183,8 +209,9 @@ def is_preserved_undrawn_row(
     notices for both ``extrude`` and ``cut_extrude`` are cleared (#206).
     """
     txt = str(reason)
+    kind_s = str(kind).strip().lower()
     if not assembly_mode and 'lines mixed with circles or arcs' in txt:
         return True
-    if 'angled datum plane' in txt and str(kind) != 'cut_extrude':
+    if 'angled datum plane' in txt and kind_s != 'cut_extrude':
         return True
     return False

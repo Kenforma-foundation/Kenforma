@@ -8,7 +8,11 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 from typing import Any, Callable, Sequence
 
-from kenforma.ui.gl._viewport_mesh_disk_cache import should_route_complex_leaf_to_occ
+from kenforma.ui.gl._viewport_mesh_disk_cache import (
+    _occ_available_cached,
+    has_angled_datum_cut_extrude,
+    should_route_complex_leaf_to_occ,
+)
 
 
 def iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
@@ -52,7 +56,11 @@ def predict_assembly_occ_instances(assembly: Any) -> frozenset[str]:
             and getattr(f, 'kind', None) in ('import_step', 'subd_hull')
             for f in (getattr(part, 'features', ()) or ())
         )
-        if has_native_mesh or (multi and should_route_complex_leaf_to_occ(inst, part)):
+        if (
+            has_native_mesh
+            or (multi and should_route_complex_leaf_to_occ(inst, part))
+            or (_occ_available_cached() and has_angled_datum_cut_extrude(part))
+        ):
             predicted.add(inst_name)
     return frozenset(predicted)
 
@@ -91,6 +99,12 @@ def tessellate_unique_parts_parallel(
             for ckey, fut in futures.items():
                 try:
                     results[ckey] = fut.result()
+                except Exception:
+                    results[ckey] = None
+        for ckey, (part, defl) in unique_jobs.items():
+            if results.get(ckey) is None:
+                try:
+                    results[ckey] = tessellate_fn(part, linear_deflection_mm=defl)
                 except Exception:
                     results[ckey] = None
     except Exception:
