@@ -3,8 +3,20 @@
 from __future__ import annotations
 
 import copy
+import enum
+import pathlib
+import sys
+import types
 from typing import TYPE_CHECKING, Optional
 
+import numpy as np
+
+from kenforma.part._part_history_containers import (
+    FrozenParamDict,
+    FrozenParamList,
+    _HistoryAwareChildren,
+    _HistoryAwareParams,
+)
 from kenforma.part._part_models import FeatureNode
 from kenforma.part._part_undo_core import _preserve_config_ids
 from kenforma.part.active import (
@@ -20,6 +32,165 @@ from kenforma.part.feature_names import (
 
 if TYPE_CHECKING:
     from kenforma.part import Part
+
+_ATOMIC_TYPES = frozenset({
+    int, float, str, bool, type(None), bytes, complex,
+    types.FunctionType, types.BuiltinFunctionType, type,
+})
+_IMMUTABLE_STATIC_BASES = (enum.Enum, pathlib.PurePath)
+_IMMUTABLE_CLS_CACHE: dict[type, bool] = {}
+_PLAIN_DICT_CLS_CACHE: dict[type, bool] = {}
+_DYNAMIC_IMMUTABLE_MODS = (
+    ('pint.facets.plain.unit', ('PlainUnit',)),
+    ('pint.facets.plain.quantity', ('PlainQuantity',)),
+    ('pint.util', ('UnitsContainer', 'udict')),
+    ('sympy.core.basic', ('Basic',)),
+    ('OCC.Core.TopoDS', ('TopoDS_Shape',)),
+)
+_PLAIN_DICT_TYPES = frozenset({dict, FrozenParamDict, _HistoryAwareParams})
+_PLAIN_LIST_TYPES = frozenset({list, FrozenParamList, _HistoryAwareChildren})
+_FEATURE_NODE_SKIP = frozenset({'_owning_part_ref', '_config_id'})
+_PART_DEEP_COPY_SKIP = frozenset({
+    '_undo_group_depth',
+    '_undo_group_label',
+    '_undo_group_dirty',
+    '_undo_group_tokens',
+    '_undo_group_savepoints',
+    '_feature_index',
+    '_history_changed_hooks',
+})
+
+
+def _is_immutable_type(cls: type) -> bool:
+    cached = _IMMUTABLE_CLS_CACHE.get(cls)
+    if cached is not None:
+        return cached
+    if issubclass(cls, _IMMUTABLE_STATIC_BASES):
+        _IMMUTABLE_CLS_CACHE[cls] = True
+        return True
+    for mod_name, attr_names in _DYNAMIC_IMMUTABLE_MODS:
+        mod = sys.modules.get(mod_name)
+        if mod is None:
+            continue
+        for attr in attr_names:
+            base = getattr(mod, attr, None)
+            if isinstance(base, type) and issubclass(cls, base):
+                _IMMUTABLE_CLS_CACHE[cls] = True
+                return True
+    _IMMUTABLE_CLS_CACHE[cls] = False
+    return False
+
+
+def _is_plain_dict_class(cls: type) -> bool:
+    cached = _PLAIN_DICT_CLS_CACHE.get(cls)
+    if cached is not None:
+        return cached
+    plain = (
+        not issubclass(cls, (dict, list, set, frozenset, tuple))
+        and cls.__reduce_ex__ is object.__reduce_ex__
+        and getattr(cls, '__deepcopy__', None) is None
+        and getattr(cls, '__getstate__', object.__getstate__) is object.__getstate__
+        and getattr(cls, '__setstate__', None) is None
+        and not any('__slots__' in base.__dict__ for base in cls.__mro__)
+    )
+    _PLAIN_DICT_CLS_CACHE[cls] = plain
+    return plain
+
+
+def _fast_deepcopy(obj, memo: dict):
+    """Fast deep copy for Part graphs: skips atomics, immutables, and BREP pickles."""
+    cls = type(obj)
+    if cls in _ATOMIC_TYPES:
+        return obj
+    if cls is tuple:
+        if not obj:
+            return obj
+        changed = False
+        out = []
+        for item in obj:
+            c = item if type(item) in _ATOMIC_TYPES else _fast_deepcopy(item, memo)
+            if c is not item:
+                changed = True
+            out.append(c)
+        if not changed:
+            return obj
+        res = tuple(out)
+        memo[id(obj)] = res
+        return res
+    oid = id(obj)
+    hit = memo.get(oid)
+    if hit is not None:
+        return hit
+    if cls in _PLAIN_DICT_TYPES:
+        res_dict: dict = {}
+        memo[oid] = res_dict
+        for k, v in obj.items():
+            ck = k if type(k) in _ATOMIC_TYPES else _fast_deepcopy(k, memo)
+            cv = v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo)
+            res_dict[ck] = cv
+        return res_dict
+    if cls in _PLAIN_LIST_TYPES:
+        res_list: list = []
+        memo[oid] = res_list
+        res_list.extend(
+            item if type(item) in _ATOMIC_TYPES else _fast_deepcopy(item, memo)
+            for item in obj
+        )
+        return res_list
+    imm = _IMMUTABLE_CLS_CACHE.get(cls)
+    if imm is None:
+        imm = _is_immutable_type(cls)
+    if imm:
+        # Guard Pint Quantity wrapping a mutable ndarray
+        mag = getattr(obj, '_magnitude', None)
+        if mag is None or type(mag) in _ATOMIC_TYPES:
+            return obj
+    if cls is set:
+        res_set = {
+            item if type(item) in _ATOMIC_TYPES else _fast_deepcopy(item, memo)
+            for item in obj
+        }
+        memo[oid] = res_set
+        return res_set
+    if cls is frozenset:
+        if all(type(item) in _ATOMIC_TYPES for item in obj):
+            return obj
+        res_fset = frozenset(_fast_deepcopy(item, memo) for item in obj)
+        memo[oid] = res_fset
+        return res_fset
+    if cls is np.ndarray:
+        res_arr = obj.copy()
+        memo[oid] = res_arr
+        return res_arr
+    if cls is FeatureNode:
+        clone = FeatureNode.__new__(FeatureNode)
+        memo[oid] = clone
+        clone.__dict__.update({
+            k: (v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo))
+            for k, v in obj.__dict__.items()
+            if k not in _FEATURE_NODE_SKIP
+        })
+        return clone
+    if cls.__name__ == 'Sketch' and cls.__module__ == 'kenforma.sketch._sketch':
+        clone = cls.__new__(cls)
+        memo[oid] = clone
+        clone.__dict__.update({
+            k: (v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo))
+            for k, v in obj.__getstate__().items()
+        })
+        return clone
+    plain = _PLAIN_DICT_CLS_CACHE.get(cls)
+    if plain is None:
+        plain = _is_plain_dict_class(cls)
+    if plain:
+        clone = cls.__new__(cls)
+        memo[oid] = clone
+        clone.__dict__.update({
+            k: (v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo))
+            for k, v in obj.__dict__.items()
+        })
+        return clone
+    return copy.deepcopy(obj, memo)
 
 
 class PartRollbackCopyMixin:
@@ -347,7 +518,7 @@ class PartRollbackCopyMixin:
         depth 0, with no label, not dirty, and empty savepoint and
         token stacks, so ``undo()`` on it records its own mutations.
         """
-        cloned = copy.deepcopy(self)
+        cloned = self.__deepcopy__({})
         cloned._prepare_independent_copy()
         return cloned
 
@@ -380,21 +551,21 @@ class PartRollbackCopyMixin:
         ``_feature_index`` is rebuilt from the copied features.
         Copying the index itself binds every name twice.
         """
-        skip = {
-            '_undo_group_depth',
-            '_undo_group_label',
-            '_undo_group_dirty',
-            '_undo_group_tokens',
-            '_undo_group_savepoints',
-            '_feature_index',
-            '_history_changed_hooks',
-        }
         clone = self.__class__.__new__(self.__class__)
         memo[id(self)] = clone
+        # Copy _features first so _undo_stack / _redo_stack snapshots reuse
+        # the cloned FeatureNode entries already registered in memo.
+        features = self.__dict__.get('_features')
+        if features is not None:
+            clone.__dict__['_features'] = _fast_deepcopy(features, memo)
         for key, value in self.__dict__.items():
-            if key in skip:
+            if (key == '_features' or key in _PART_DEEP_COPY_SKIP
+                    or key.startswith('_cached_')):
                 continue
-            clone.__dict__[key] = copy.deepcopy(value, memo)
+            clone.__dict__[key] = (
+                value if type(value) in _ATOMIC_TYPES
+                else _fast_deepcopy(value, memo)
+            )
         clone._feature_index = OccurrenceFeatureIndex(
             getattr(clone, '_features', ()))
         clone._history_changed_hooks = []
