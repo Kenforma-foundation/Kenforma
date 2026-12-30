@@ -367,27 +367,8 @@ def hash_step_bytes(data: bytes) -> str:
 
 
 def hash_step_file(path) -> str:
-    """Content hash of the file at ``path`` (stat-cached when cache enabled)."""
-    p = Path(path)
-    if _step_import_cache_enabled():
-        try:
-            st = os.stat(p)
-            hkey = (str(p.resolve()), st.st_mtime_ns, st.st_size)
-            with _STEP_COMPOUND_CACHE_LOCK:
-                hit = _STEP_HASH_CACHE.get(hkey)
-                if hit is not None:
-                    _STEP_HASH_CACHE.move_to_end(hkey)
-                    return hit
-            digest = hash_step_bytes(p.read_bytes())
-            with _STEP_COMPOUND_CACHE_LOCK:
-                _STEP_HASH_CACHE[hkey] = digest
-                _STEP_HASH_CACHE.move_to_end(hkey)
-                while len(_STEP_HASH_CACHE) > 256:
-                    _STEP_HASH_CACHE.popitem(last=False)
-            return digest
-        except OSError:
-            pass
-    return hash_step_bytes(p.read_bytes())
+    """Content hash of the file at ``path``."""
+    return hash_step_bytes(Path(path).read_bytes())
 
 
 def resolve_step_path(path, part=None) -> Path:
@@ -1391,9 +1372,21 @@ def read_step_compound(
         if progress_callback is not None:
             progress_callback(stage, current, total)
 
+    from OCC.Core.STEPControl import STEPControl_Reader
+
     cache_key = None
     if _step_import_cache_enabled():
-        cache_key = _step_stat_cache_key(path, bool(fast_import))
+        try:
+            digest = str(content_hash) if content_hash is not None else hash_step_file(path)
+            cache_key = (
+                str(Path(path).resolve()),
+                digest,
+                bool(fast_import),
+                id(STEPControl_Reader.ReadFile),
+                id(STEPControl_Reader.TransferRoot),
+            )
+        except OSError:
+            cache_key = None
     if cache_key is not None:
         with _STEP_COMPOUND_CACHE_LOCK:
             cached = _STEP_COMPOUND_CACHE.get(cache_key)
@@ -1411,7 +1404,6 @@ def read_step_compound(
 
     from OCC.Core.BRep import BRep_Builder
     from OCC.Core.IFSelect import IFSelect_RetDone
-    from OCC.Core.STEPControl import STEPControl_Reader
     from OCC.Core.TopoDS import TopoDS_Compound
 
     _emit('read_file', 0, 1)
@@ -4521,14 +4513,13 @@ def import_has_native_edits(part) -> bool:
 #: The content hash is re-checked on every call, so changed bytes
 #: miss. Bounded LRU; :func:`clear_import_face_cache` empties it.
 _IMPORT_FACE_MAPS: 'OrderedDict[tuple, dict]' = OrderedDict()
-_IMPORT_FACE_MAPS_MAX = 64
+_IMPORT_FACE_MAPS_MAX = 4
 _IMPORT_FACE_MAPS_LOCK = threading.Lock()
 
-#: ``(resolved path, mtime_ns, size, content_hash, fast_import)`` -> ``(shape, n_roots)``.
+#: ``(resolved path, content_hash, fast_import, reader_ids...)`` -> ``(shape, n_roots)``.
 _STEP_COMPOUND_CACHE: 'OrderedDict[tuple, tuple]' = OrderedDict()
 _STEP_COMPOUND_CACHE_MAX = 128
 _STEP_COMPOUND_CACHE_LOCK = threading.Lock()
-_STEP_HASH_CACHE: 'OrderedDict[tuple, str]' = OrderedDict()
 _STEP_BBOX_CACHE: 'OrderedDict[tuple, tuple | None]' = OrderedDict()
 _STEP_FACE_SUFFIX_CACHE: 'OrderedDict[tuple, tuple[str, ...]]' = OrderedDict()
 
@@ -4538,22 +4529,12 @@ def _step_import_cache_enabled() -> bool:
     return raw not in ('1', 'true', 'yes', 'on')
 
 
-def _step_stat_cache_key(path, *extra) -> tuple | None:
-    try:
-        resolved = Path(path).resolve()
-        st = os.stat(resolved)
-        return (str(resolved), st.st_mtime_ns, st.st_size, *extra)
-    except OSError:
-        return None
-
-
 def clear_step_import_cache() -> None:
-    """Forget every memoised STEP compound, hash, bbox, and face map."""
+    """Forget every memoised STEP compound, bbox, and face map."""
     with _IMPORT_FACE_MAPS_LOCK:
         _IMPORT_FACE_MAPS.clear()
     with _STEP_COMPOUND_CACHE_LOCK:
         _STEP_COMPOUND_CACHE.clear()
-        _STEP_HASH_CACHE.clear()
         _STEP_BBOX_CACHE.clear()
         _STEP_FACE_SUFFIX_CACHE.clear()
 
@@ -4869,7 +4850,7 @@ def imported_node_bbox_si(part, node):
         resolved, digest = _resolve_step_for_node(part, node)
     except StepImportError:
         return None
-    bkey = _step_stat_cache_key(resolved, digest) if _step_import_cache_enabled() else None
+    bkey = (str(resolved), str(digest)) if _step_import_cache_enabled() else None
     if bkey is not None:
         with _STEP_COMPOUND_CACHE_LOCK:
             if bkey in _STEP_BBOX_CACHE:
@@ -4965,7 +4946,7 @@ def propagate_import_faces(reg: 'FaceRegistry', node: 'FeatureNode',
     from kenforma.part.feature_names import face_stem
     stem = face_stem(node)
     resolved, digest = _resolve_step_for_node(part, node)
-    skey = _step_stat_cache_key(resolved, digest, import_s1_naming(node=node)) if _step_import_cache_enabled() else None
+    skey = (str(resolved), str(digest), import_s1_naming(node=node)) if _step_import_cache_enabled() else None
     suffixes = None
     if skey is not None:
         with _STEP_COMPOUND_CACHE_LOCK:

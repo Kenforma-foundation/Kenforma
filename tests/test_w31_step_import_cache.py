@@ -47,20 +47,20 @@ def test_step_import_cache_env_opt_out_and_hash_invalidation(
     d1 = step_import.hash_step_file(f)
     assert d1 == step_import.hash_step_file(f)
 
-    # Modify file content & size -> cache invalidates automatically
-    f.write_text('ISO-10303-21;\n/* version 2 longer */\nEND-ISO-10303-21;\n', encoding='utf-8')
+    # Modify file content -> hash changes even when size and mtime are identical
+    f.write_text('ISO-10303-21;\n/* v2 */\nEND-ISO-10303-21;\n', encoding='utf-8')
     d2 = step_import.hash_step_file(f)
     assert d2 != d1
 
     # Clear empties all internal caches
     step_import.clear_step_import_cache()
-    assert len(step_import._STEP_HASH_CACHE) == 0
+    assert len(step_import._STEP_COMPOUND_CACHE) == 0
 
     # Env opt-out disables caching
     monkeypatch.setenv('KENFORMA_DISABLE_STEP_IMPORT_CACHE', '1')
     assert step_import._step_import_cache_enabled() is False
     assert step_import.hash_step_file(f) == d2
-    assert len(step_import._STEP_HASH_CACHE) == 0
+    assert len(step_import._STEP_COMPOUND_CACHE) == 0
 
 
 @pytest.mark.occ
