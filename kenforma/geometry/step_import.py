@@ -182,6 +182,7 @@ from __future__ import annotations
 
 import inspect
 import math
+import os
 import sys
 import threading
 import warnings
@@ -366,8 +367,27 @@ def hash_step_bytes(data: bytes) -> str:
 
 
 def hash_step_file(path) -> str:
-    """Content hash of the file at ``path``."""
-    return hash_step_bytes(Path(path).read_bytes())
+    """Content hash of the file at ``path`` (stat-cached when cache enabled)."""
+    p = Path(path)
+    if _step_import_cache_enabled():
+        try:
+            st = os.stat(p)
+            hkey = (str(p.resolve()), st.st_mtime_ns, st.st_size)
+            with _STEP_COMPOUND_CACHE_LOCK:
+                hit = _STEP_HASH_CACHE.get(hkey)
+                if hit is not None:
+                    _STEP_HASH_CACHE.move_to_end(hkey)
+                    return hit
+            digest = hash_step_bytes(p.read_bytes())
+            with _STEP_COMPOUND_CACHE_LOCK:
+                _STEP_HASH_CACHE[hkey] = digest
+                _STEP_HASH_CACHE.move_to_end(hkey)
+                while len(_STEP_HASH_CACHE) > 256:
+                    _STEP_HASH_CACHE.popitem(last=False)
+            return digest
+        except OSError:
+            pass
+    return hash_step_bytes(p.read_bytes())
 
 
 def resolve_step_path(path, part=None) -> Path:
@@ -1372,8 +1392,9 @@ def read_step_compound(
             progress_callback(stage, current, total)
 
     cache_key = None
-    if content_hash is not None:
-        cache_key = (str(path), str(content_hash), bool(fast_import))
+    if _step_import_cache_enabled():
+        cache_key = _step_stat_cache_key(path, bool(fast_import))
+    if cache_key is not None:
         with _STEP_COMPOUND_CACHE_LOCK:
             cached = _STEP_COMPOUND_CACHE.get(cache_key)
             if cached is not None:
@@ -4500,23 +4521,46 @@ def import_has_native_edits(part) -> bool:
 #: The content hash is re-checked on every call, so changed bytes
 #: miss. Bounded LRU; :func:`clear_import_face_cache` empties it.
 _IMPORT_FACE_MAPS: 'OrderedDict[tuple, dict]' = OrderedDict()
-_IMPORT_FACE_MAPS_MAX = 4
+_IMPORT_FACE_MAPS_MAX = 64
 _IMPORT_FACE_MAPS_LOCK = threading.Lock()
 
-#: ``(resolved path, content hash, fast_import)`` -> ``(shape, n_roots)``.
-#: Prevents reading and transferring the same STEP bytes multiple times
-#: across ``import_step``, ``propagate_import_faces``, and ``StepEvaluator`` (#4810).
+#: ``(resolved path, mtime_ns, size, content_hash, fast_import)`` -> ``(shape, n_roots)``.
 _STEP_COMPOUND_CACHE: 'OrderedDict[tuple, tuple]' = OrderedDict()
-_STEP_COMPOUND_CACHE_MAX = 16
+_STEP_COMPOUND_CACHE_MAX = 128
 _STEP_COMPOUND_CACHE_LOCK = threading.Lock()
+_STEP_HASH_CACHE: 'OrderedDict[tuple, str]' = OrderedDict()
+_STEP_BBOX_CACHE: 'OrderedDict[tuple, tuple | None]' = OrderedDict()
+_STEP_FACE_SUFFIX_CACHE: 'OrderedDict[tuple, tuple[str, ...]]' = OrderedDict()
 
 
-def clear_import_face_cache() -> None:
-    """Forget every memoised imported-face map and STEP compound."""
+def _step_import_cache_enabled() -> bool:
+    raw = os.environ.get('KENFORMA_DISABLE_STEP_IMPORT_CACHE', '').strip().lower()
+    return raw not in ('1', 'true', 'yes', 'on')
+
+
+def _step_stat_cache_key(path, *extra) -> tuple | None:
+    try:
+        resolved = Path(path).resolve()
+        st = os.stat(resolved)
+        return (str(resolved), st.st_mtime_ns, st.st_size, *extra)
+    except OSError:
+        return None
+
+
+def clear_step_import_cache() -> None:
+    """Forget every memoised STEP compound, hash, bbox, and face map."""
     with _IMPORT_FACE_MAPS_LOCK:
         _IMPORT_FACE_MAPS.clear()
     with _STEP_COMPOUND_CACHE_LOCK:
         _STEP_COMPOUND_CACHE.clear()
+        _STEP_HASH_CACHE.clear()
+        _STEP_BBOX_CACHE.clear()
+        _STEP_FACE_SUFFIX_CACHE.clear()
+
+
+def clear_import_face_cache() -> None:
+    """Forget every memoised imported-face map and STEP compound."""
+    clear_step_import_cache()
 
 
 def occ_face_for_import_suffix(part, node, suffix: str):
@@ -4818,18 +4862,32 @@ def identity_import_assignments(part, compound=None, occ_faces=None) -> dict:
 
 
 def imported_node_bbox_si(part, node):
-    """AABB of one ``import_step`` node, SI metres, or ``None``.
-
-    Needs OpenCASCADE and a readable file. A miss is silent: the
-    camera already has a fallback for a zero box.
-    """
+    """AABB of one ``import_step`` node, SI metres, or ``None``."""
     if not occ_available():
         return None
     try:
-        shape, _n_roots, _path, _digest = read_step_for_node(part, node)
+        resolved, digest = _resolve_step_for_node(part, node)
     except StepImportError:
         return None
-    return shape_bbox_si(shape)
+    bkey = _step_stat_cache_key(resolved, digest) if _step_import_cache_enabled() else None
+    if bkey is not None:
+        with _STEP_COMPOUND_CACHE_LOCK:
+            if bkey in _STEP_BBOX_CACHE:
+                _STEP_BBOX_CACHE.move_to_end(bkey)
+                return _STEP_BBOX_CACHE[bkey]
+    try:
+        params = getattr(node, 'params', None) or {}
+        shape, _n_roots = read_step_compound(resolved, fast_import=bool(params.get('fast_import', False)), content_hash=digest)
+    except StepImportError:
+        return None
+    bbox = shape_bbox_si(shape)
+    if bkey is not None:
+        with _STEP_COMPOUND_CACHE_LOCK:
+            _STEP_BBOX_CACHE[bkey] = bbox
+            _STEP_BBOX_CACHE.move_to_end(bkey)
+            while len(_STEP_BBOX_CACHE) > _STEP_COMPOUND_CACHE_MAX:
+                _STEP_BBOX_CACHE.popitem(last=False)
+    return bbox
 
 
 def shape_bbox_si(shape):
@@ -4904,22 +4962,31 @@ def propagate_import_faces(reg: 'FaceRegistry', node: 'FeatureNode',
         # SurfaceProperties/Bnd_Box classification across tens of thousands of faces.
         return
 
-    try:
-        shape, _n_roots, _path, _digest = read_step_for_node(part, node)
-    except StepImportError:
-        raise
-
-    # The stem is the feature name when that name is unique, so an
-    # import's ``Housing.plane_0`` ids are unchanged. A later
-    # import with the same name is ``Housing.occ_2.plane_0``.
     from kenforma.part.feature_names import face_stem
     stem = face_stem(node)
-    for identifier in named_import_identifiers(shape, stem, node=node):
-        reg.add(NamedFace(
-            identifier=identifier,
-            status=FaceStatus.ACTIVE,
-            created_by=node.name,
-        ))
+    resolved, digest = _resolve_step_for_node(part, node)
+    skey = _step_stat_cache_key(resolved, digest, import_s1_naming(node=node)) if _step_import_cache_enabled() else None
+    suffixes = None
+    if skey is not None:
+        with _STEP_COMPOUND_CACHE_LOCK:
+            suffixes = _STEP_FACE_SUFFIX_CACHE.get(skey)
+            if suffixes is not None:
+                _STEP_FACE_SUFFIX_CACHE.move_to_end(skey)
+    if suffixes is None:
+        shape, _n_roots = read_step_compound(resolved, fast_import=False, content_hash=digest)
+        prefix = f'{stem}.'
+        suffixes = tuple(
+            ident[len(prefix):] if ident.startswith(prefix) else ident
+            for ident in named_import_identifiers(shape, stem, node=node)
+        )
+        if skey is not None:
+            with _STEP_COMPOUND_CACHE_LOCK:
+                _STEP_FACE_SUFFIX_CACHE[skey] = suffixes
+                _STEP_FACE_SUFFIX_CACHE.move_to_end(skey)
+                while len(_STEP_FACE_SUFFIX_CACHE) > _STEP_COMPOUND_CACHE_MAX:
+                    _STEP_FACE_SUFFIX_CACHE.popitem(last=False)
+    for suf in suffixes:
+        reg.add(NamedFace(identifier=f'{stem}.{suf}', status=FaceStatus.ACTIVE, created_by=node.name))
 
 
 def imported_feature_nodes(part) -> list:
