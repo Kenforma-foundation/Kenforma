@@ -2,11 +2,95 @@
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import math
 from typing import Optional
 
 from kenforma.part._part_models import FeatureNode
 from kenforma.sketch import SketchPlane
+
+_BOUNDED_FEATURE_KINDS = frozenset({
+    'subd_hull', 'extrude', 'cut_extrude', 'sweep', 'revolve',
+    'loft', 'boundary', 'pattern_circular', 'pattern_linear',
+    'mirror', 'import_step', 'import_iges',
+})
+_MISSING = object()
+_BBOX_MEMO: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar(
+    '_kenforma_feature_bbox_memo', default=None,
+)
+
+
+@contextlib.contextmanager
+def feature_bbox_memo_scope(part):
+    """Memoize per-feature bboxes, sketch lookup, and plane frames for ``part``."""
+    cur = _BBOX_MEMO.get()
+    if cur is not None and cur['part_id'] == id(part):
+        yield cur
+        return
+    memo = {'part_id': id(part), 'sk_lookup': None, 'bboxes': {}, 'frames': {}}
+    token = _BBOX_MEMO.set(memo)
+    try:
+        yield memo
+    finally:
+        _BBOX_MEMO.reset(token)
+
+
+def _get_sketch_lookup(part, memo: Optional[dict]) -> dict:
+    """Return ``sketch_name -> (sketch, plane_obj)`` with O(1) append updates."""
+    if memo is not None and memo['sk_lookup'] is not None:
+        return memo['sk_lookup']
+    from kenforma.part._derived_sketch import PROFILE_SKETCH_KINDS
+    features = getattr(part, '_features', None) or ()
+    n = len(features)
+    cached = getattr(part, '_cached_bbox_sketch_lookup', None)
+    sk_lookup = None
+    if cached is not None and cached[0] == id(features):
+        prev_len, prev_first, prev_last, prev_map = (
+            cached[1], cached[2], cached[3], cached[4],
+        )
+        if n == prev_len and (
+            n == 0 or (features[0] is prev_first and features[-1] is prev_last)
+        ):
+            sk_lookup = prev_map
+        elif n > prev_len and (
+            prev_len == 0
+            or (features[0] is prev_first and features[prev_len - 1] is prev_last)
+        ):
+            for f in features[prev_len:]:
+                if f.kind in PROFILE_SKETCH_KINDS:
+                    sk_obj = f.params.get('sketch')
+                    pl_obj = f.params.get('plane_obj')
+                    if sk_obj is not None:
+                        prev_map[sk_obj.name] = (sk_obj, pl_obj)
+                    prev_map[f.name] = (sk_obj, pl_obj)
+            sk_lookup = prev_map
+            try:
+                part._cached_bbox_sketch_lookup = (
+                    id(features), n, features[0], features[-1], sk_lookup,
+                )
+            except AttributeError:
+                pass
+    if sk_lookup is None:
+        sk_lookup = {}
+        for f in features:
+            if f.kind in PROFILE_SKETCH_KINDS:
+                sk_obj = f.params.get('sketch')
+                pl_obj = f.params.get('plane_obj')
+                if sk_obj is not None:
+                    sk_lookup[sk_obj.name] = (sk_obj, pl_obj)
+                sk_lookup[f.name] = (sk_obj, pl_obj)
+        try:
+            part._cached_bbox_sketch_lookup = (
+                id(features), n,
+                features[0] if n else None, features[-1] if n else None,
+                sk_lookup,
+            )
+        except AttributeError:
+            pass
+    if memo is not None:
+        memo['sk_lookup'] = sk_lookup
+    return sk_lookup
 
 def compute_feature_bbox_si(
     self,
@@ -47,29 +131,65 @@ def compute_feature_bbox_si(
     grows by the tube radius. Without a spine it stays the
     straight +Z frustum at the origin.
     """
-    if getattr(feature, 'kind', None) == 'subd_hull':
+    kind = getattr(feature, 'kind', None)
+    if kind not in _BOUNDED_FEATURE_KINDS:
+        return None
+    if kind == 'subd_hull':
         return (getattr(feature, 'params', None) or {}).get('bbox_si')
 
-    # ── Sketch lookup (same as bbox_si's older logic) ─────────────────────
-    from kenforma.part._derived_sketch import PROFILE_SKETCH_KINDS
+    cur_memo = _BBOX_MEMO.get()
+    active_memo = (
+        cur_memo if (cur_memo is not None and cur_memo['part_id'] == id(self))
+        else None
+    )
+    if active_memo is not None:
+        mkey = (id(feature), bool(include_subtractive))
+        hit = active_memo['bboxes'].get(mkey, _MISSING)
+        if hit is not _MISSING:
+            return hit
 
-    sk_lookup = {}
-    for f in self._features:
-        if f.kind in PROFILE_SKETCH_KINDS:
-            sk_obj = f.params.get('sketch')
-            pl_obj = f.params.get('plane_obj')
-            if sk_obj is not None:
-                sk_lookup[sk_obj.name] = (sk_obj, pl_obj)
-            sk_lookup[f.name] = (sk_obj, pl_obj)
+    result = _compute_feature_bbox_uncached(
+        self, feature, include_subtractive=include_subtractive, memo=active_memo,
+    )
+    if active_memo is not None:
+        active_memo['bboxes'][mkey] = result
+    return result
+
+
+def _compute_feature_bbox_uncached(
+    self,
+    feature: 'FeatureNode',
+    *,
+    include_subtractive: bool = True,
+    memo: Optional[dict] = None,
+) -> Optional[tuple[tuple[float, float, float],
+                     tuple[float, float, float]]]:
+    sk_lookup = None
 
     def _resolve_sketch(ref):
+        nonlocal sk_lookup
         if ref is None: return None, None
-        if isinstance(ref, str): return sk_lookup.get(ref, (None, None))
+        if isinstance(ref, str):
+            if sk_lookup is None:
+                sk_lookup = _get_sketch_lookup(self, memo)
+            return sk_lookup.get(ref, (None, None))
         return ref, None
 
+    frames = memo['frames'] if memo is not None else {}
+
+    def _frame_for(plane_obj):
+        if plane_obj is None:
+            return None
+        pid = id(plane_obj)
+        frame = frames.get(pid, _MISSING)
+        if frame is _MISSING:
+            from kenforma.geometry.sketch_frame import sketch_plane_frame
+            frame = sketch_plane_frame(plane_obj)
+            frames[pid] = frame
+        return frame
+
     def _project(plane_obj, x, y):
-        from kenforma.geometry.sketch_frame import sketch_plane_frame
-        frame = sketch_plane_frame(plane_obj) if plane_obj is not None else None
+        frame = _frame_for(plane_obj)
         if frame is not None:
             o, ax, ay = frame.origin, frame.ax_x, frame.ax_y
             return (o[0] + x * ax[0] + y * ay[0],
@@ -82,8 +202,7 @@ def compute_feature_bbox_si(
         return (x, y, offset)
 
     def _normal(plane_obj):
-        from kenforma.geometry.sketch_frame import sketch_plane_frame
-        frame = sketch_plane_frame(plane_obj) if plane_obj is not None else None
+        frame = _frame_for(plane_obj)
         if frame is not None:
             return frame.normal
         plane = getattr(plane_obj, 'plane', SketchPlane.XY) if plane_obj else SketchPlane.XY

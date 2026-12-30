@@ -212,6 +212,127 @@ def split_selector(selector) -> tuple[str, str]:
     return head, tail
 
 
+def _get_sketch_map(part, features, index) -> dict:
+    """Return ``name -> first sketch node``, cached across unpinned appends."""
+    token = getattr(part, '_pinned_tree_token', None)
+    cached = getattr(part, '_cached_sketch_map', None)
+    if token is not None:
+        if cached is not None and cached[0] == ('pin', token):
+            return cached[1]
+        smap: dict = {}
+        for feat in features:
+            if getattr(feat, 'kind', None) in ('sketch', 'derived_sketch'):
+                fname = getattr(feat, 'name', None)
+                if fname not in smap:
+                    smap[fname] = feat
+        try:
+            part._cached_sketch_map = (('pin', token), smap)
+        except AttributeError:
+            pass
+        return smap
+    n = len(features)
+    rev = getattr(index, '_mutation_rev', 0)
+    if (cached is not None and cached[0] == 'live'
+            and cached[1] == id(features) and cached[2] == rev):
+        prev_len, prev_first, prev_last, smap = (
+            cached[3], cached[4], cached[5], cached[6],
+        )
+        if n == prev_len and (
+            n == 0 or (features[0] is prev_first and features[-1] is prev_last)
+        ):
+            return smap
+        if n > prev_len and (
+            prev_len == 0
+            or (features[0] is prev_first and features[prev_len - 1] is prev_last)
+        ):
+            for feat in features[prev_len:]:
+                if getattr(feat, 'kind', None) in ('sketch', 'derived_sketch'):
+                    fname = getattr(feat, 'name', None)
+                    if fname not in smap:
+                        smap[fname] = feat
+            try:
+                part._cached_sketch_map = (
+                    'live', id(features), rev, n, features[0], features[-1], smap,
+                )
+            except AttributeError:
+                pass
+            return smap
+    smap = {}
+    for feat in features:
+        if getattr(feat, 'kind', None) in ('sketch', 'derived_sketch'):
+            fname = getattr(feat, 'name', None)
+            if fname not in smap:
+                smap[fname] = feat
+    try:
+        part._cached_sketch_map = (
+            'live', id(features), rev, n,
+            features[0] if n else None, features[-1] if n else None, smap,
+        )
+    except AttributeError:
+        pass
+    return smap
+
+
+def _get_stem_map(part, features, index) -> dict:
+    """Return ``stem -> feature node``, cached across unpinned appends."""
+    token = getattr(part, '_pinned_tree_token', None)
+    cached = getattr(part, '_cached_stem_map', None)
+    if token is not None:
+        if cached is not None and cached[0] == ('pin', token):
+            return cached[1]
+        fmap = {ranked: feat for feat, ranked in ranked_face_stems(features)}
+        try:
+            part._cached_stem_map = (('pin', token), fmap)
+        except AttributeError:
+            pass
+        return fmap
+    n = len(features)
+    rev = getattr(index, '_mutation_rev', 0)
+    if (cached is not None and cached[0] == 'live'
+            and cached[1] == id(features) and cached[2] == rev):
+        prev_len, prev_first, prev_last, fmap, ranks = (
+            cached[3], cached[4], cached[5], cached[6], cached[7],
+        )
+        if n == prev_len and (
+            n == 0 or (features[0] is prev_first and features[-1] is prev_last)
+        ):
+            return fmap
+        if n > prev_len and (
+            prev_len == 0
+            or (features[0] is prev_first and features[prev_len - 1] is prev_last)
+        ):
+            for feat in features[prev_len:]:
+                if not counts_toward_face_stem(feat):
+                    continue
+                fname = _node_name(feat)
+                ranks[fname] = ranks.get(fname, 0) + 1
+                fmap[stem_for_rank(fname, ranks[fname])] = feat
+            try:
+                part._cached_stem_map = (
+                    'live', id(features), rev, n,
+                    features[0], features[-1], fmap, ranks,
+                )
+            except AttributeError:
+                pass
+            return fmap
+    fmap = {}
+    ranks: dict[str, int] = {}
+    for feat in features:
+        if not counts_toward_face_stem(feat):
+            continue
+        fname = _node_name(feat)
+        ranks[fname] = ranks.get(fname, 0) + 1
+        fmap[stem_for_rank(fname, ranks[fname])] = feat
+    try:
+        part._cached_stem_map = (
+            'live', id(features), rev, n,
+            features[0] if n else None, features[-1] if n else None, fmap, ranks,
+        )
+    except AttributeError:
+        pass
+    return fmap
+
+
 def lookup_sketch(part, name):
     """The sketch named ``name``. Never raises.
 
@@ -226,27 +347,7 @@ def lookup_sketch(part, name):
     index = getattr(part, '_feature_index', None)
     features = getattr(part, '_features', None)
     if isinstance(index, OccurrenceFeatureIndex) and features is not None:
-        token = getattr(part, '_pinned_tree_token', None)
-        if token is not None:
-            cached = getattr(part, '_cached_sketch_map', None)
-            if cached is not None and cached[0] == token:
-                return cached[1].get(name)
-            smap: dict = {}
-            for feat in features:
-                if getattr(feat, 'kind', None) in ('sketch', 'derived_sketch'):
-                    fname = getattr(feat, 'name', None)
-                    if fname not in smap:
-                        smap[fname] = feat
-            try:
-                part._cached_sketch_map = (token, smap)
-            except AttributeError:
-                pass
-            return smap.get(name)
-        for feat in features:
-            if (getattr(feat, 'kind', None) in ('sketch', 'derived_sketch')
-                    and getattr(feat, 'name', None) == name):
-                return feat
-        return None
+        return _get_sketch_map(part, features, index).get(name)
     if index is None:
         return None
     try:
@@ -269,20 +370,7 @@ def lookup_face_source(part, stem):
     index = getattr(part, '_feature_index', None)
     features = getattr(part, '_features', None)
     if isinstance(index, OccurrenceFeatureIndex) and features is not None:
-        token = getattr(part, '_pinned_tree_token', None)
-        if token is not None:
-            cached = getattr(part, '_cached_stem_map', None)
-            if cached is not None and cached[0] == token:
-                found = cached[1].get(stem)
-            else:
-                fmap = {ranked: feat for feat, ranked in ranked_face_stems(features)}
-                try:
-                    part._cached_stem_map = (token, fmap)
-                except AttributeError:
-                    pass
-                found = fmap.get(stem)
-        else:
-            found = feature_for_stem(features, stem)
+        found = _get_stem_map(part, features, index).get(stem)
         if found is not None:
             return found
         overrides = getattr(index, '_overrides', None) or {}
@@ -422,6 +510,7 @@ class OccurrenceFeatureIndex(dict):
         super().__init__()
         self._by_name: dict[str, list[int]] = {}
         self._overrides: dict = {}
+        self._mutation_rev: int = 0
         for index, node in enumerate(features):
             self._bind(index, node)
 
@@ -473,6 +562,7 @@ class OccurrenceFeatureIndex(dict):
 
     def _forget(self, occurrence: int):
         node = dict.pop(self, occurrence)
+        self._mutation_rev += 1
         name = getattr(node, 'name', '')
         if not isinstance(name, str):
             name = ''
@@ -616,6 +706,7 @@ class OccurrenceFeatureIndex(dict):
             # that slot so a test that replaces index[i] does not
             # leave the old name pointing at it.
             if dict.__contains__(self, key):
+                self._mutation_rev += 1
                 old = dict.__getitem__(self, key)
                 old_name = getattr(old, 'name', '')
                 slots = self._by_name.get(old_name, [])

@@ -167,6 +167,7 @@ def check_build_order(part: 'Part') -> list[str]:
     difference/intersection) since their semantics depend on the
     source feature.
     """
+    from kenforma.part._part_bbox_helpers import feature_bbox_memo_scope
     from kenforma.part.feature_names import duplicate_feature_name_messages
 
     # Repeated names are legal. They are still a finding: each name,
@@ -175,49 +176,50 @@ def check_build_order(part: 'Part') -> list[str]:
     # this function returns for those parts is unchanged.
     warnings: list[str] = list(duplicate_feature_name_messages(part))
 
-    # Pre-compute bboxes once per feature so we don't recompute O(n) times.
-    feats = list(part.active_features)
-    bboxes: list[Optional[tuple]] = []
-    for f in feats:
-        try:
-            bb = part.feature_bbox_si(f, include_subtractive=True)
-        except (AttributeError, ValueError, TypeError):
-            # If bbox computation fails for any reason, conservatively
-            # treat the feature as having no bbox — no warnings can be
-            # made about it, but the check continues for other features.
-            bb = None
-        bboxes.append(bb)
+    with feature_bbox_memo_scope(part):
+        # Pre-compute bboxes once per feature so we don't recompute O(n) times.
+        feats = list(part.active_features)
+        bboxes: list[Optional[tuple]] = []
+        for f in feats:
+            try:
+                bb = part.feature_bbox_si(f, include_subtractive=True)
+            except (AttributeError, ValueError, TypeError):
+                # If bbox computation fails for any reason, conservatively
+                # treat the feature as having no bbox — no warnings can be
+                # made about it, but the check continues for other features.
+                bb = None
+            bboxes.append(bb)
 
-    # One sketch index and one profile read per feature. Doing that
-    # inside the pair loop re-scans the tree for every cut/add pair.
-    sketch_index = _sketch_index(part)
-    shapes = [_analyze_feature(f, sketch_index) for f in feats]
+        # One sketch index and one profile read per feature. Doing that
+        # inside the pair loop re-scans the tree for every cut/add pair.
+        sketch_index = _sketch_index(part)
+        shapes = [_analyze_feature(f, sketch_index) for f in feats]
 
-    for i, fi in enumerate(feats):
-        if not _is_subtractive(fi):
-            continue
-        bi = bboxes[i]
-        if bi is None:
-            continue
-
-        # Scan later features in list order
-        for j in range(i + 1, len(feats)):
-            fj = feats[j]
-            if not _is_additive(fj):
+        for i, fi in enumerate(feats):
+            if not _is_subtractive(fi):
                 continue
-            bj = bboxes[j]
-            if bj is None:
+            bi = bboxes[i]
+            if bi is None:
                 continue
-            if _refills_cut(shapes[i], shapes[j], bi, bj):
-                warnings.append(
-                    f"Build order: '{fi.name}' (cut) is followed by "
-                    f"'{fj.name}' (additive) whose volume intersects the "
-                    f"cut. The additive feature will fill the cavity. "
-                    f"Move '{fj.name}' before '{fi.name}' if the cut "
-                    f"should remain open."
-                )
 
-    warnings.extend(_check_rounding_is_last(part, feats))
+            # Scan later features in list order
+            for j in range(i + 1, len(feats)):
+                fj = feats[j]
+                if not _is_additive(fj):
+                    continue
+                bj = bboxes[j]
+                if bj is None:
+                    continue
+                if _refills_cut(shapes[i], shapes[j], bi, bj):
+                    warnings.append(
+                        f"Build order: '{fi.name}' (cut) is followed by "
+                        f"'{fj.name}' (additive) whose volume intersects the "
+                        f"cut. The additive feature will fill the cavity. "
+                        f"Move '{fj.name}' before '{fi.name}' if the cut "
+                        f"should remain open."
+                    )
+
+        warnings.extend(_check_rounding_is_last(part, feats))
     return warnings
 
 
