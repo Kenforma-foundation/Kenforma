@@ -21,6 +21,7 @@ import numpy as np
 
 from kenforma.ui.gl._viewport_mesh_disk_cache import (
     ASSEMBLY_OCC_COMPLEXITY_THRESHOLD,
+    has_angled_datum_cut_extrude,
     is_preserved_undrawn_row,
     load_viewport_mesh_from_disk,
     save_viewport_mesh_to_disk,
@@ -219,7 +220,7 @@ def has_occ_resolvable_undrawn(
     for feat in getattr(part, 'features', ()) or ():
         if getattr(feat, 'kind', None) in ('import_step', 'subd_hull'):
             return True
-    return False
+    return has_angled_datum_cut_extrude(part)
 
 
 def resolve_part_occ_fallback(
@@ -343,7 +344,16 @@ def filter_resolved_assembly_undrawn(
         row for row in undrawn_list
         if not (
             not is_preserved_undrawn_row(row[1], row[2], assembly_mode=True)
-            and (('.' in str(row[0]) and str(row[0]).rsplit('.', 1)[0] in resolved_prefixes) or str(row[0]) in resolved_unqual)
+            and (
+                (
+                    '.' in str(row[0])
+                    and (
+                        str(row[0]).rsplit('.', 1)[0] in resolved_prefixes
+                        or str(row[0]).rsplit('.', 1)[0].rsplit('.', 1)[-1] in resolved_prefixes
+                    )
+                )
+                or str(row[0]) in resolved_unqual
+            )
         )
     ]
 
