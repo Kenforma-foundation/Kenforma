@@ -196,6 +196,13 @@ from kenforma.collab._cache import (
     cache_root,
 )
 from kenforma.collab._remote import source_file_hash
+from kenforma.geometry._step_meta_disk_cache import (
+    load_step_meta_from_disk,
+    parse_cached_bbox_si,
+    parse_cached_face_suffixes,
+    save_step_meta_to_disk,
+    step_reader_is_monkeypatched,
+)
 
 if TYPE_CHECKING:
     from kenforma.geometry.registry import FaceRegistry
@@ -4856,6 +4863,13 @@ def imported_node_bbox_si(part, node):
             if bkey in _STEP_BBOX_CACHE:
                 _STEP_BBOX_CACHE.move_to_end(bkey)
                 return _STEP_BBOX_CACHE[bkey]
+        if not step_reader_is_monkeypatched():
+            disk_bbox = parse_cached_bbox_si(load_step_meta_from_disk(digest))
+            if disk_bbox is not None:
+                with _STEP_COMPOUND_CACHE_LOCK:
+                    _STEP_BBOX_CACHE[bkey] = disk_bbox
+                    _STEP_BBOX_CACHE.move_to_end(bkey)
+                return disk_bbox
     try:
         params = getattr(node, 'params', None) or {}
         shape, _n_roots = read_step_compound(resolved, fast_import=bool(params.get('fast_import', False)), content_hash=digest)
@@ -4868,6 +4882,8 @@ def imported_node_bbox_si(part, node):
             _STEP_BBOX_CACHE.move_to_end(bkey)
             while len(_STEP_BBOX_CACHE) > _STEP_COMPOUND_CACHE_MAX:
                 _STEP_BBOX_CACHE.popitem(last=False)
+        if bbox is not None and not step_reader_is_monkeypatched():
+            save_step_meta_to_disk(digest, bbox_si=bbox)
     return bbox
 
 
@@ -4946,13 +4962,21 @@ def propagate_import_faces(reg: 'FaceRegistry', node: 'FeatureNode',
     from kenforma.part.feature_names import face_stem
     stem = face_stem(node)
     resolved, digest = _resolve_step_for_node(part, node)
-    skey = (str(resolved), str(digest), import_s1_naming(node=node)) if _step_import_cache_enabled() else None
+    s1_ver = import_s1_naming(node=node)
+    skey = (str(resolved), str(digest), s1_ver) if _step_import_cache_enabled() else None
     suffixes = None
     if skey is not None:
         with _STEP_COMPOUND_CACHE_LOCK:
             suffixes = _STEP_FACE_SUFFIX_CACHE.get(skey)
             if suffixes is not None:
                 _STEP_FACE_SUFFIX_CACHE.move_to_end(skey)
+        if suffixes is None and not step_reader_is_monkeypatched():
+            disk_suf = parse_cached_face_suffixes(load_step_meta_from_disk(digest), s1_ver)
+            if disk_suf is not None:
+                suffixes = disk_suf
+                with _STEP_COMPOUND_CACHE_LOCK:
+                    _STEP_FACE_SUFFIX_CACHE[skey] = suffixes
+                    _STEP_FACE_SUFFIX_CACHE.move_to_end(skey)
     if suffixes is None:
         shape, _n_roots = read_step_compound(resolved, fast_import=False, content_hash=digest)
         prefix = f'{stem}.'
@@ -4966,6 +4990,8 @@ def propagate_import_faces(reg: 'FaceRegistry', node: 'FeatureNode',
                 _STEP_FACE_SUFFIX_CACHE.move_to_end(skey)
                 while len(_STEP_FACE_SUFFIX_CACHE) > _STEP_COMPOUND_CACHE_MAX:
                     _STEP_FACE_SUFFIX_CACHE.popitem(last=False)
+            if not step_reader_is_monkeypatched():
+                save_step_meta_to_disk(digest, bbox_si=shape_bbox_si(shape), s1_ver=s1_ver, face_suffixes=suffixes)
     for suf in suffixes:
         reg.add(NamedFace(identifier=f'{stem}.{suf}', status=FaceStatus.ACTIVE, created_by=node.name))
 
