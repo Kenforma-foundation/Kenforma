@@ -1399,32 +1399,51 @@ from kenforma.solver.config import (
     SolverConfig, SolveMethod, SolveStatus, SolveResult,
     ConstraintSystemStatus, EntityDof, EntityDofFinding, EntityDofReport,
 )
-from kenforma.solver.variables import VariableRegistry, SolverVariable
-from kenforma.solver.constraints import ConstraintBuilder
-from kenforma.solver.reduction import SympyReducer, ReductionResult
-from kenforma.solver.variational import VariationalSystem
-from kenforma.solver.pcg import PCGSolver
-from kenforma.solver.hierarchical import (
-    ConstraintItem,
-    HierarchicalLoop,
-    DiagnosisStopped,
-    constraint_jacobian,
-    diagnose_constraint_status,
-    diagnose_residuals,
-    jacobian_rank,
-    layer_of,
-    partition_components,
-)
-from kenforma.solver.aidl import (
-    emit_aidl,
-    parse_aidl,
-    sketch_from_aidl,
-    assembly_from_aidl,
-    solve_aidl,
-)
-from kenforma.solver.solver import (
-    ConstraintSolver, diagnose_sketch, entity_dof, redundant_constraints,
-)
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    'VariableRegistry': ('kenforma.solver.variables', 'VariableRegistry'),
+    'SolverVariable': ('kenforma.solver.variables', 'SolverVariable'),
+    'ConstraintBuilder': ('kenforma.solver.constraints', 'ConstraintBuilder'),
+    'SympyReducer': ('kenforma.solver.reduction', 'SympyReducer'),
+    'ReductionResult': ('kenforma.solver.reduction', 'ReductionResult'),
+    'VariationalSystem': ('kenforma.solver.variational', 'VariationalSystem'),
+    'PCGSolver': ('kenforma.solver.pcg', 'PCGSolver'),
+    'ConstraintItem': ('kenforma.solver.hierarchical', 'ConstraintItem'),
+    'HierarchicalLoop': ('kenforma.solver.hierarchical', 'HierarchicalLoop'),
+    'DiagnosisStopped': ('kenforma.solver.hierarchical', 'DiagnosisStopped'),
+    'constraint_jacobian': ('kenforma.solver.hierarchical', 'constraint_jacobian'),
+    'diagnose_constraint_status': ('kenforma.solver.hierarchical', 'diagnose_constraint_status'),
+    'diagnose_residuals': ('kenforma.solver.hierarchical', 'diagnose_residuals'),
+    'jacobian_rank': ('kenforma.solver.hierarchical', 'jacobian_rank'),
+    'layer_of': ('kenforma.solver.hierarchical', 'layer_of'),
+    'partition_components': ('kenforma.solver.hierarchical', 'partition_components'),
+    'emit_aidl': ('kenforma.solver.aidl', 'emit_aidl'),
+    'parse_aidl': ('kenforma.solver.aidl', 'parse_aidl'),
+    'sketch_from_aidl': ('kenforma.solver.aidl', 'sketch_from_aidl'),
+    'assembly_from_aidl': ('kenforma.solver.aidl', 'assembly_from_aidl'),
+    'solve_aidl': ('kenforma.solver.aidl', 'solve_aidl'),
+    'ConstraintSolver': ('kenforma.solver.solver', 'ConstraintSolver'),
+    'diagnose_sketch': ('kenforma.solver.solver', 'diagnose_sketch'),
+    'entity_dof': ('kenforma.solver.solver', 'entity_dof'),
+    'redundant_constraints': ('kenforma.solver.solver', 'redundant_constraints'),
+}
+
+
+def __getattr__(name: str):
+    """Lazily import SymPy-backed solver symbols on first access."""
+    target = _LAZY_EXPORTS.get(name)
+    if target is not None:
+        import importlib
+        mod_name, attr = target
+        val = getattr(importlib.import_module(mod_name), attr)
+        globals()[name] = val
+        return val
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+
+
+def __dir__():
+    return sorted((*globals(), *_LAZY_EXPORTS))
+
 
 __all__ = [
     'SolverConfig', 'SolveMethod', 'SolveStatus', 'SolveResult',

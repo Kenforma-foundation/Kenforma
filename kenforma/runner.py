@@ -53,9 +53,8 @@ from kenforma.assembly import Assembly, apply_host_follow
 from kenforma.config import searching_from
 from kenforma.assembly.solver import solve_assembly, MateSolveResult
 from kenforma.sketch import Sketch, SketchPlane
-from kenforma.solver import (
-    ConstraintSolver, ConstraintSystemStatus, SolverConfig, SolveMethod,
-    entity_dof,
+from kenforma.solver.config import (
+    ConstraintSystemStatus, SolverConfig, SolveMethod,
 )
 from kenforma.units import (
     UnitSystem, execute_kenforma_source,
@@ -1487,6 +1486,7 @@ class KenformaRunner:
         # Reuse that solve when it already has a leftover count, or
         # when the sketch is not underconstrained. A second
         # ``entity_dof`` would re-rank every well-constrained file.
+        from kenforma.solver import ConstraintSolver, entity_dof
         solver = ConstraintSolver(self._solver_config)
         result = solver.solve(sketch)
 
