@@ -123,6 +123,7 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/polygon_validation.py',       'seat 1 (kernel)'),
     ('kenforma/build_order.py',              'seat 1 (kernel)'),
     ('kenforma/parameters.py',               'seat 1 (kernel)'),
+    ('kenforma/utils/',                      'seat 1 (kernel)'),
     # Process-start XLA preallocate gate. Kernel owns JAX.
     ('kenforma/_jax_env.py',                 'seat 1 (kernel)'),
     # The top-level catalogue modules. Assigned by the coordinator in
