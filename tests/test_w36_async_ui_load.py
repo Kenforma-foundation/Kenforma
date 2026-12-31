@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import subprocess
 import sys
 import threading
 from types import SimpleNamespace
 
 import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 SAMPLE_PART = """# Classification: UNCONTROLLED
 from kenforma.color import ColorRegistry
@@ -56,11 +59,23 @@ def _pump_until(app, predicate, max_iters: int = 5000) -> None:
 
 
 def test_async_worker_module_has_zero_eager_occ_or_pyqt_imports() -> None:
-    import kenforma.ui._async_load_worker as mod
-
-    assert hasattr(mod, 'BackgroundLoadWorker')
-    assert hasattr(mod, 'attach_async_load_progress')
-    assert 'OCC' not in sys.modules
+    proc = subprocess.run(
+        [
+            sys.executable,
+            '-c',
+            (
+                "import sys, kenforma.ui._async_load_worker as mod\n"
+                "assert hasattr(mod, 'BackgroundLoadWorker')\n"
+                "assert hasattr(mod, 'attach_async_load_progress')\n"
+                "assert 'OCC' not in sys.modules and 'PyQt6' not in sys.modules\n"
+            ),
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
 
 
 def test_background_load_worker_runs_off_thread_and_emits_progress_and_result(tmp_path: Path) -> None:
