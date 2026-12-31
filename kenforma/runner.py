@@ -812,7 +812,7 @@ class KenformaRunner:
                 and result.part is not None
                 and result.assembly is None
             ):
-                nested_cache[cache_key] = clone_cached_run_result(result)
+                nested_cache[cache_key] = result
             if (
                 source is None
                 and configuration is None
