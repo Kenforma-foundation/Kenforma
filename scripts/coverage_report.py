@@ -116,6 +116,7 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/features/',                   'seat 1 (kernel)'),
     ('kenforma/geometry/',                   'seat 1 (kernel)'),
     ('kenforma/solver/',                     'seat 1 (kernel)'),
+    ('kenforma/_native/solver_bridge.py',    'seat 1 (kernel)'),
     ('kenforma/assembly/',                   'seat 1 (kernel)'),
     # Minimal ISO fastener catalogue + insert_fastener (#4486 G4b).
     ('kenforma/fasteners/',                  'seat 1 (kernel)'),

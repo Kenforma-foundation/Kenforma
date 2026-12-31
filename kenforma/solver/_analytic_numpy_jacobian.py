@@ -423,6 +423,158 @@ class AnalyticConstraintSystem:
             n += 1
         return 0.0 if n == 0 else math.sqrt(acc / n)
 
+    def pack_native_arrays(self) -> Optional[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+        """Pack rows and index maps into contiguous C-ABI arrays for ``solver_bridge``."""
+        from kenforma._native.solver_bridge import pack_analytic_rows
+        packed = pack_analytic_rows(self._rows)
+        if packed is None:
+            return None
+        ops, idx, consts = packed
+        return (
+            ops,
+            idx,
+            consts,
+            np.ascontiguousarray(self._base_values, dtype=np.float64),
+            np.ascontiguousarray(self._free_to_all, dtype=np.int32),
+            np.ascontiguousarray(self._all_to_free, dtype=np.int32),
+        )
+
+    def _solve_lm_numpy(
+        self,
+        x_init: np.ndarray,
+        *,
+        max_iter: int = 100,
+        tol: float = 1e-10,
+        damping_init: float = 1e-6,
+    ) -> tuple[np.ndarray, float, int, bool]:
+        """Pure-NumPy damped Levenberg-Marquardt fallback."""
+        x = np.array(x_init, dtype=np.float64, copy=True)
+        r, J = self.eval_residuals_and_jacobian(x, need_jacobian=True)
+        m = r.size
+        n = x.size
+        cost = float(np.dot(r, r)) if m > 0 else 0.0
+        rms = math.sqrt(cost / m) if m > 0 else 0.0
+        lam = damping_init if damping_init > 0.0 else 1e-6
+        iters = 0
+        if n > 0 and m > 0 and math.isfinite(rms):
+            for _ in range(max_iter):
+                if rms <= tol:
+                    break
+                A = J.T @ J
+                g = -(J.T @ r)
+                diag = np.maximum(np.diag(A), 1e-8)
+                accepted = False
+                for _sub in range(12):
+                    A_d = A.copy()
+                    A_d[np.diag_indices(n)] += lam * diag
+                    try:
+                        dx = np.linalg.solve(A_d, g)
+                    except np.linalg.LinAlgError:
+                        lam = min(lam * 4.0, 1e12)
+                        continue
+                    if not np.isfinite(dx).all():
+                        lam = min(lam * 4.0, 1e12)
+                        continue
+                    x_trial = x + dx
+                    r_trial = self.eval_residuals(x_trial)
+                    trial_cost = float(np.dot(r_trial, r_trial))
+                    if math.isfinite(trial_cost) and trial_cost < cost:
+                        x = x_trial
+                        cost = trial_cost
+                        rms = math.sqrt(cost / m)
+                        lam = max(lam * 0.3, 1e-12)
+                        accepted = True
+                        r, J = self.eval_residuals_and_jacobian(x, need_jacobian=True)
+                        iters += 1
+                        if float(np.linalg.norm(dx)) <= 1e-14 * (1.0 + float(np.linalg.norm(x))):
+                            return x, rms, iters, bool(math.isfinite(rms) and rms <= tol)
+                        break
+                    lam = min(lam * 4.0, 1e12)
+                if not accepted:
+                    break
+        return x, rms, iters, bool(math.isfinite(rms) and rms <= tol)
+
+    def solve_lm_fast(
+        self,
+        x_init: Optional[np.ndarray] = None,
+        *,
+        max_iter: int = 100,
+        tol: float = 1e-10,
+        damping_init: float = 1e-6,
+        lib_path: Any = None,
+    ) -> tuple[np.ndarray, float, int, bool]:
+        """Solve via native C++20/OpenMP/Eigen LM kernel when available, else NumPy."""
+        x0 = (
+            np.asarray(x_init, dtype=np.float64)
+            if x_init is not None
+            else self._var_reg.initial_values()
+        )
+        from kenforma._native.solver_bridge import is_solver_native_available, solve_lm_native
+        if is_solver_native_available(lib_path):
+            packed = self.pack_native_arrays()
+            if packed is not None:
+                ops, idx, consts, bv, f2a, a2f = packed
+                res = solve_lm_native(
+                    ops, idx, consts, bv, f2a, a2f, x0,
+                    max_iter=max_iter, tol=tol, damping_init=damping_init,
+                    lib_path=lib_path,
+                )
+                if res is not None:
+                    return res
+        return self._solve_lm_numpy(
+            x0, max_iter=max_iter, tol=tol, damping_init=damping_init,
+        )
+
+    def batch_solve_fast(
+        self,
+        x_init_batch: np.ndarray,
+        consts_batch: Optional[np.ndarray] = None,
+        *,
+        max_iter: int = 100,
+        tol: float = 1e-10,
+        damping_init: float = 1e-6,
+        lib_path: Any = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Solve a batch of initial guesses / parameter targets (OpenMP when available)."""
+        x0_b = np.ascontiguousarray(x_init_batch, dtype=np.float64)
+        n_batch = int(x0_b.shape[0])
+        from kenforma._native.solver_bridge import batch_solve_lm_native, is_solver_native_available
+        if is_solver_native_available(lib_path):
+            packed = self.pack_native_arrays()
+            if packed is not None:
+                ops, idx, consts, bv, f2a, a2f = packed
+                cb = consts if consts_batch is None else np.ascontiguousarray(consts_batch, dtype=np.float64)
+                res = batch_solve_lm_native(
+                    ops, idx, cb, bv, f2a, a2f, x0_b,
+                    max_iter=max_iter, tol=tol, damping_init=damping_init,
+                    lib_path=lib_path,
+                )
+                if res is not None:
+                    return res
+        # Pure-NumPy fallback
+        out_x = np.empty_like(x0_b)
+        out_rms = np.empty(n_batch, dtype=np.float64)
+        out_iters = np.empty(n_batch, dtype=np.int32)
+        out_conv = np.empty(n_batch, dtype=bool)
+        orig_rows = self._rows
+        try:
+            for b in range(n_batch):
+                if consts_batch is not None and consts_batch.ndim == 3:
+                    self._rows = [
+                        _AnalyticRow(r.op, r.idx, tuple(float(v) for v in consts_batch[b, k, :len(r.c)]))
+                        for k, r in enumerate(orig_rows)
+                    ]
+                xb, rmsb, itb, cvb = self._solve_lm_numpy(
+                    x0_b[b], max_iter=max_iter, tol=tol, damping_init=damping_init,
+                )
+                out_x[b] = xb
+                out_rms[b] = rmsb
+                out_iters[b] = itb
+                out_conv[b] = cvb
+        finally:
+            self._rows = orig_rows
+        return out_x, out_rms, out_iters, out_conv
+
 
 class AnalyticVariationalSystem:
     """Drop-in replacement for ``VariationalSystem`` backed by analytic NumPy."""
