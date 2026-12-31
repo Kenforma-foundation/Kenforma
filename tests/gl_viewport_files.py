@@ -163,6 +163,33 @@ EXCLUDED_GL_WIDGET_IMPORTERS: dict[str, str] = {
     'tests/test_assembly_explode.py':
         'builds the viewport with __new__ to pin live placement sync; '
         'QOpenGLWidget is not constructed',
+    'tests/test_issue160_assembly_viewport_occ.py':
+        'calls unbound load_part/load_assembly on a stub host; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue164_viewport_nested_subassemblies.py':
+        'calls unbound load_assembly/_draw_imported_meshes on a stub host; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue168_imported_frag_depth.py':
+        'calls unbound _fallback_frag on a stub/__new__ viewport; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue186_assembly_overlay_clean.py':
+        'inspects load_assembly source via inspect.getsource; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue191_skip_occ_sdf_fps.py':
+        'calls unbound viewport methods on a stub host; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue201_203_mesh_cache_and_angled_cut.py':
+        'calls unbound load_assembly on a stub host; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue207_orbit_60fps_and_fast_load.py':
+        'calls unbound _upload_material_texture/_material_rows on a stub; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_issue216_asm_undrawn_filter.py':
+        'calls unbound load_assembly/_part_pose_inverse on a stub host; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_orbit_zoom_no_internal_box_impostors.py':
+        'calls unbound _lod_cut_pack on a stub; '
+        'QOpenGLWidget is not constructed',
     'tests/test_part_set_pose.py':
         'builds the viewport with __new__ and calls unbound methods; '
         'QOpenGLWidget is not constructed',
@@ -216,6 +243,9 @@ EXCLUDED_GL_WIDGET_IMPORTERS: dict[str, str] = {
         'StubGL + without_gl; does not construct QOpenGLWidget',
     'tests/test_ui_triad.py':
         'builds the viewport with __new__ and calls unbound methods; '
+        'QOpenGLWidget is not constructed',
+    'tests/test_w30_assembly_load_speed.py':
+        'calls unbound load_assembly on a stub host; '
         'QOpenGLWidget is not constructed',
 }
 

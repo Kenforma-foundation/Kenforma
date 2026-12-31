@@ -663,7 +663,7 @@ jobs:
         # cpu-runner display tier native segfault (Qt/llvmpipe).
         # Non-blocking on CPU runners only. Pure-Python and other
         # tiers stay required. GPU/laptop display paths are unchanged.
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.record.outcome == 'success' && steps.xvfb.outputs.ready == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.record.outcome == 'success' && steps.xvfb.outputs.ready == 'true' && matrix.shard == 0 }}
         continue-on-error: ${{ runner.name == 'kf-runner-cpu-1' || runner.name == 'kf-runner-cpu-2' || runner.name == 'kf-runner-gate-3' || runner.name == 'kf-runner-gate-4' || runner.name == 'kf-runner-quick-5' }}
         timeout-minutes: 25
         shell: bash

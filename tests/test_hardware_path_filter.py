@@ -536,7 +536,12 @@ def assert_hardware_display(text: str, doc: dict) -> None:
         else:
             assert probe.get('if') == _STEP3_IF
         xvfb = _named_step(job, 'Quick display tier (xvfb, llvmpipe)')
-        assert xvfb.get('if') == _XVFB_IF
+        expected_xvfb_if = (
+            _XVFB_IF.replace(' }}', ' && matrix.shard == 0 }}')
+            if job_name == 'quick-shard'
+            else _XVFB_IF
+        )
+        assert xvfb.get('if') == expected_xvfb_if
         xvfb_code = _shell_code(xvfb['run'])
         assert 'xvfb-run -a' in xvfb_code
         assert '-p no:xdist' in xvfb_code

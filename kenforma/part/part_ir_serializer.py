@@ -117,6 +117,16 @@ def canonicalize_sketch_geometry(sketch: Any) -> dict[str, Any]:
     }
 
 
+def _canonical_unit_str(unit: Any) -> str:
+    """Format Pint units consistently regardless of registry default_format."""
+    if hasattr(unit, "_REGISTRY"):
+        try:
+            return format(unit, "~P")
+        except (TypeError, ValueError):
+            pass
+    return str(unit)
+
+
 def normalize_param_value(val: Any) -> Any:
     """Recursively convert Part feature parameters into canonical JSON types."""
     if val is None or isinstance(val, (bool, int, str)):
@@ -130,7 +140,7 @@ def normalize_param_value(val: Any) -> Any:
         mag = val.magnitude
         if isinstance(mag, float):
             mag = round(mag, 12)
-        return {"__qty__": mag, "unit": str(val.units)}
+        return {"__qty__": mag, "unit": _canonical_unit_str(val.units)}
     # Sketch / Sketch3D geometry canonicalization
     if _is_sketch_object(val):
         return canonicalize_sketch_geometry(val)
@@ -244,8 +254,8 @@ def serialize_part_to_ir(
     """Serialize a Kenforma Part (or duck-typed part) to a canonical PartIrDocument."""
     part_name = str(getattr(part, "name", "unnamed_part"))
     units = getattr(part, "units", None)
-    unit_length = str(getattr(units, "length_unit", getattr(units, "length", "mm")))
-    unit_angle = str(getattr(units, "angle_unit", getattr(units, "angle", "degree")))
+    unit_length = _canonical_unit_str(getattr(units, "length_unit", getattr(units, "length", "mm")))
+    unit_angle = _canonical_unit_str(getattr(units, "angle_unit", getattr(units, "angle", "degree")))
     material = getattr(part, "material", None)
     material_name = str(getattr(material, "name", "default"))
 
