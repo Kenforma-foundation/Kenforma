@@ -289,6 +289,7 @@ class ImportedMeshDrawer:
         self._upload_key = None
         self._gpu_key = None
         self._packed = None
+        self._instanced = None
         self.pack_count = 0
 
     def ensure_packed(self, meshes: ImportedMeshSet):
@@ -314,6 +315,23 @@ class ImportedMeshDrawer:
         explicit_albedo = albedo is not None
         if albedo is None:
             albedo = default_face_albedo()
+        from kenforma.ui.gl._instanced_mesh_drawer import (
+            InstancedMeshDrawer, should_use_instanced_draw, supports_instancing,
+        )
+        if should_use_instanced_draw(meshes) and supports_instancing(gl):
+            self._instanced = self._instanced or InstancedMeshDrawer()
+            prev_depth = _set_imported_depth(gl, depth_test)
+            try:
+                if depth_test:
+                    if getattr(gl, 'glDepthFunc', None) is not None: gl.glDepthFunc(getattr(gl, 'GL_LEQUAL', 0x0203))
+                    gl.glDepthMask(gl.GL_TRUE)
+                inst_res = self._instanced.draw(
+                    gl, meshes, camera, look_at_mvp(camera, width, height) if mvp is None else mvp,
+                    albedo=albedo, use_override_albedo=explicit_albedo, clip_plane=clip_plane, flat_color=flat_color)
+            finally:
+                _restore_imported_depth(gl, prev_depth)
+            if inst_res is not None and not inst_res[1]:
+                return inst_res[0]
         packed = self.ensure_packed(meshes)
         if packed is None:
             return 0
