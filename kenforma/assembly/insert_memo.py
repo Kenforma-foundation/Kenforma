@@ -16,6 +16,7 @@ faces so a later load of the same file can warn when names drifted.
 from __future__ import annotations
 
 import contextvars
+import dataclasses
 import hashlib
 import os
 from collections import OrderedDict
@@ -26,6 +27,7 @@ from typing import Iterator, Optional
 
 
 INSERT_MEMO_ENV = 'KENFORMA_INSERT_MEMO'
+RUN_MEMO_DISABLE_ENV = 'KENFORMA_DISABLE_RUN_MEMO'
 
 #: Sentinel for a parameter value that cannot be part of a memo key.
 UNCACHEABLE = object()
@@ -42,6 +44,12 @@ _STEP_DIGESTS: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar(
     default=None,
 )
 
+#: Nested ``KenformaRunner.run()`` part-result memo for the active ``run_memo_scope``.
+_NESTED_RUN_RESULTS: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar(
+    'kenforma_nested_run_results',
+    default=None,
+)
+
 
 def memo_enabled() -> bool:
     """True unless ``KENFORMA_INSERT_MEMO`` disables memo and B-rep reuse.
@@ -50,6 +58,21 @@ def memo_enabled() -> bool:
     """
     raw = os.environ.get(INSERT_MEMO_ENV, '1')
     return raw.strip().lower() not in {'0', 'false', 'no', 'off'}
+
+
+def run_memo_enabled() -> bool:
+    """True unless ``KENFORMA_DISABLE_RUN_MEMO=1`` or ``KENFORMA_INSERT_MEMO=0``."""
+    if not memo_enabled():
+        return False
+    raw = os.environ.get(RUN_MEMO_DISABLE_ENV, '')
+    return raw.strip().lower() not in {'1', 'true', 'yes', 'on'}
+
+
+def current_nested_run_cache() -> Optional[dict]:
+    """Return the active nested-run result memo dict, or ``None`` outside a scope."""
+    if not run_memo_enabled():
+        return None
+    return _NESTED_RUN_RESULTS.get()
 
 
 def current_run_memo() -> Optional[dict]:
@@ -92,11 +115,65 @@ def run_memo_scope() -> Iterator[Optional[dict]]:
     memo: dict = {}
     token = _RUN_MEMO.set(memo)
     digest_token = _STEP_DIGESTS.set({})
+    nested_token = _NESTED_RUN_RESULTS.set({})
     try:
         yield memo
     finally:
+        _NESTED_RUN_RESULTS.reset(nested_token)
         _STEP_DIGESTS.reset(digest_token)
         _RUN_MEMO.reset(token)
+
+
+def nested_run_cache_key(
+    runner,
+    file_path: str,
+    *,
+    parameters=None,
+    params=None,
+    configuration: Optional[str] = None,
+) -> Optional[tuple]:
+    """Build a stat + parameter + solver fingerprint key for nested ``KenformaRunner.run()``."""
+    from kenforma.parameters import current_param_overrides
+
+    effective_params = current_param_overrides()
+    if params:
+        effective_params.update(params)
+    params_key = freeze_parameters(effective_params or None)
+    parameters_key = freeze_parameters(parameters)
+    if params_key is UNCACHEABLE or parameters_key is UNCACHEABLE:
+        return None
+    try:
+        resolved = Path(file_path).resolve()
+        st = resolved.stat()
+    except OSError:
+        return None
+    return (
+        str(resolved),
+        st.st_mtime_ns,
+        st.st_size,
+        params_key,
+        parameters_key,
+        configuration,
+        runner_fingerprint(runner),
+    )
+
+
+def clone_cached_run_result(cached):
+    """Return a fresh ``RunResult`` with an independent deep-copied ``Part``."""
+    part_copy = cached.part.independent_copy()
+    ns_copy = dict(cached.namespace)
+    for k, v in list(ns_copy.items()):
+        if v is cached.part:
+            ns_copy[k] = part_copy
+    return dataclasses.replace(
+        cached,
+        part=part_copy,
+        namespace=ns_copy,
+        sketch_results=list(cached.sketch_results),
+        idle_sketches=dict(cached.idle_sketches),
+        warnings=list(cached.warnings),
+        errors=list(cached.errors),
+    )
 
 
 def freeze_parameters(parameters) -> object:
