@@ -87,6 +87,7 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/export/step.py',              'seat 2 (OCC)'),
     ('kenforma/export/_step/',               'seat 2 (OCC)'),
     ('kenforma/analysis/',                   'seat 2 (OCC)'),
+    ('kenforma/_native/occ_bridge.py',       'seat 2 (OCC)'),
     ('kenforma/drawing/autodim/_rules.py',   'seat 3 (drawings)'),
     ('kenforma/drawing/annotation/',         'seat 3 (drawings)'),
     ('kenforma/drawing/backend/',            'seat 3 (drawings)'),
