@@ -8,7 +8,7 @@ methods and the undo / factory hooks.
 
 from __future__ import annotations
 
-import copy
+from kenforma.part._part_rollback_copy import fast_deepcopy
 from contextlib import AbstractContextManager
 from typing import Optional
 
@@ -282,7 +282,7 @@ class ConfigurationMixin:
             cfg.mate_suppress_overrides[key] = bool(value)
             return
         bag = cfg.mate_overrides.setdefault(key, {})
-        bag[field] = copy.deepcopy(value)
+        bag[field] = fast_deepcopy(value)
 
     def _record_active_part_configuration(self, part, name: str) -> None:
         """Record a direct ``Part.activate_configuration`` on a component."""
@@ -341,7 +341,7 @@ class ConfigurationMixin:
                 or default_configuration_table()),
             'active_configuration': getattr(
                 self, '_active_configuration', DEFAULT_CONFIGURATION_NAME),
-            'config_factory': copy.deepcopy(
+            'config_factory': fast_deepcopy(
                 getattr(self, '_config_factory', None) or {}),
             'next_config_id': int(
                 getattr(self, '_next_config_id', 1) or 1),
@@ -367,7 +367,7 @@ class ConfigurationMixin:
                 'part_configuration': str(part_cfg),
                 'transform': (
                     None if transform is None
-                    else copy.deepcopy(transform)
+                    else fast_deepcopy(transform)
                 ),
             }
         return out
@@ -413,7 +413,7 @@ class ConfigurationMixin:
             or default_configuration_table())
         self._active_configuration = snapshot.get(
             'active_configuration', DEFAULT_CONFIGURATION_NAME)
-        self._config_factory = copy.deepcopy(
+        self._config_factory = fast_deepcopy(
             snapshot.get('config_factory') or {})
         self._next_config_id = int(snapshot.get('next_config_id') or 1)
         was = getattr(self, '_applying_configuration', False)
@@ -431,7 +431,7 @@ class ConfigurationMixin:
                 inst.suppressed = bool(rec.get('suppressed', False))
                 transform = rec.get('transform')
                 if transform is not None:
-                    inst.transform = copy.deepcopy(transform)
+                    inst.transform = fast_deepcopy(transform)
             mate_live = snapshot.get('mate_live') or {}
             for mate in list(getattr(self, '_mates', ()) or ()):
                 key = mate_config_key(self, mate)
@@ -627,7 +627,7 @@ class ConfigurationMixin:
         clone._configurations = snapshot_configurations(
             getattr(self, '_configurations', None)
             or default_configuration_table())
-        clone._config_factory = copy.deepcopy(
+        clone._config_factory = fast_deepcopy(
             getattr(self, '_config_factory', None) or {})
         clone._undo_stack = []
         clone._redo_stack = []
@@ -664,7 +664,7 @@ class ConfigurationMixin:
         return {
             'components': dict(cfg.component_configs),
             'suppress': dict(cfg.suppress_overrides),
-            'mates': copy.deepcopy(cfg.mate_overrides),
+            'mates': fast_deepcopy(cfg.mate_overrides),
             'mate_suppress': dict(cfg.mate_suppress_overrides),
         }
 

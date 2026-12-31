@@ -40,6 +40,8 @@ _ATOMIC_TYPES = frozenset({
 _IMMUTABLE_STATIC_BASES = (enum.Enum, pathlib.PurePath)
 _IMMUTABLE_CLS_CACHE: dict[type, bool] = {}
 _PLAIN_DICT_CLS_CACHE: dict[type, bool] = {}
+_PLAIN_DICT_SUBCLS_CACHE: dict[type, bool] = {}
+_SLOTS_CLS_CACHE: dict[type, Optional[tuple[tuple[str, ...], bool]]] = {}
 _DYNAMIC_IMMUTABLE_MODS = (
     ('pint.facets.plain.unit', ('PlainUnit',)),
     ('pint.facets.plain.quantity', ('PlainQuantity',)),
@@ -86,15 +88,64 @@ def _is_plain_dict_class(cls: type) -> bool:
     if cached is not None:
         return cached
     plain = (
-        not issubclass(cls, (dict, list, set, frozenset, tuple))
+        getattr(cls, '__dictoffset__', 0) != 0
+        and not issubclass(cls, (dict, list, set, frozenset, tuple))
         and cls.__reduce_ex__ is object.__reduce_ex__
         and getattr(cls, '__deepcopy__', None) is None
         and getattr(cls, '__getstate__', object.__getstate__) is object.__getstate__
         and getattr(cls, '__setstate__', None) is None
-        and not any('__slots__' in base.__dict__ for base in cls.__mro__)
+        and not any(base.__dict__.get('__slots__') for base in cls.__mro__)
     )
     _PLAIN_DICT_CLS_CACHE[cls] = plain
     return plain
+
+
+def _is_plain_dict_subclass(cls: type) -> bool:
+    cached = _PLAIN_DICT_SUBCLS_CACHE.get(cls)
+    if cached is not None:
+        return cached
+    plain = (
+        issubclass(cls, dict)
+        and cls.__reduce_ex__ is object.__reduce_ex__
+        and getattr(cls, '__deepcopy__', None) is None
+        and getattr(cls, '__getstate__', object.__getstate__) is object.__getstate__
+        and getattr(cls, '__setstate__', None) is None
+    )
+    _PLAIN_DICT_SUBCLS_CACHE[cls] = plain
+    return plain
+
+
+def _slots_spec(cls: type) -> Optional[tuple[tuple[str, ...], bool]]:
+    cached = _SLOTS_CLS_CACHE.get(cls, False)
+    if cached is not False:
+        return cached
+    if (issubclass(cls, (dict, list, set, frozenset, tuple))
+            or cls.__reduce_ex__ is not object.__reduce_ex__
+            or getattr(cls, '__deepcopy__', None) is not None
+            or getattr(cls, '__getstate__', object.__getstate__) is not object.__getstate__
+            or getattr(cls, '__setstate__', None) is not None):
+        _SLOTS_CLS_CACHE[cls] = None
+        return None
+    slot_names: list[str] = []
+    has_dict = False
+    for base in cls.__mro__:
+        raw = base.__dict__.get('__slots__')
+        if not raw:
+            continue
+        items = (raw,) if isinstance(raw, str) else raw
+        for name in items:
+            if name == '__dict__':
+                has_dict = True
+            elif name != '__weakref__' and name not in slot_names:
+                slot_names.append(name)
+    spec = (tuple(slot_names), has_dict) if slot_names else None
+    _SLOTS_CLS_CACHE[cls] = spec
+    return spec
+
+
+def fast_deepcopy(obj):
+    """Deep-copy ``obj`` via :func:`_fast_deepcopy` with a fresh memo dict."""
+    return obj if type(obj) in _ATOMIC_TYPES else _fast_deepcopy(obj, {})
 
 
 def _fast_deepcopy(obj, memo: dict):
@@ -158,6 +209,12 @@ def _fast_deepcopy(obj, memo: dict):
         res_fset = frozenset(_fast_deepcopy(item, memo) for item in obj)
         memo[oid] = res_fset
         return res_fset
+    if cls is types.MethodType:
+        res_m = types.MethodType(
+            obj.__func__, _fast_deepcopy(obj.__self__, memo),
+        )
+        memo[oid] = res_m
+        return res_m
     if cls is np.ndarray:
         res_arr = obj.copy()
         memo[oid] = res_arr
@@ -189,6 +246,57 @@ def _fast_deepcopy(obj, memo: dict):
             k: (v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo))
             for k, v in obj.__dict__.items()
         })
+        return clone
+    if isinstance(obj, tuple) and hasattr(cls, '_fields'):
+        changed = False
+        out = []
+        for item in obj:
+            c = item if type(item) in _ATOMIC_TYPES else _fast_deepcopy(item, memo)
+            if c is not item:
+                changed = True
+            out.append(c)
+        if not changed:
+            return obj
+        res_nt = cls(*out)
+        memo[oid] = res_nt
+        return res_nt
+    plain_dsub = _PLAIN_DICT_SUBCLS_CACHE.get(cls)
+    if plain_dsub is None:
+        plain_dsub = _is_plain_dict_subclass(cls)
+    if plain_dsub:
+        clone = cls.__new__(cls)
+        memo[oid] = clone
+        for k, v in dict.items(obj):
+            ck = k if type(k) in _ATOMIC_TYPES else _fast_deepcopy(k, memo)
+            cv = v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo)
+            dict.__setitem__(clone, ck, cv)
+        if hasattr(obj, '__dict__'):
+            clone.__dict__.update({
+                k: (v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo))
+                for k, v in obj.__dict__.items()
+            })
+        return clone
+    slots_info = _SLOTS_CLS_CACHE.get(cls, False)
+    if slots_info is False:
+        slots_info = _slots_spec(cls)
+    if slots_info is not None:
+        slot_names, has_dict = slots_info
+        clone = cls.__new__(cls)
+        memo[oid] = clone
+        for name in slot_names:
+            try:
+                val = getattr(obj, name)
+            except AttributeError:
+                continue
+            object.__setattr__(
+                clone, name,
+                val if type(val) in _ATOMIC_TYPES else _fast_deepcopy(val, memo),
+            )
+        if has_dict and hasattr(obj, '__dict__'):
+            clone.__dict__.update({
+                k: (v if type(v) in _ATOMIC_TYPES else _fast_deepcopy(v, memo))
+                for k, v in obj.__dict__.items()
+            })
         return clone
     return copy.deepcopy(obj, memo)
 
