@@ -71,13 +71,14 @@ class ViewportOccMesh:
     def n_triangles(self) -> int: return int(self.indices.shape[0])
 
     def to_tessellation_mesh(self):
-        """Convert to ``kenforma.geometry.step_tessellate.TessellationMesh`` for GL overlay."""
+        """Convert to ``TessellationMesh`` (zero-copy NumPy arrays)."""
         from kenforma.geometry.step_tessellate import TessellationMesh
         return TessellationMesh(
-            feature_name=self.part_name, positions=self.vertices_m.tolist(),
-            indices=self.indices.tolist(), normals=self.normals.tolist(),
-            bbox_si=self.bbox_si, albedo=self.albedo,
-        )
+            feature_name=self.part_name,
+            positions=np.ascontiguousarray(self.vertices_m, dtype=np.float32),
+            indices=np.ascontiguousarray(self.indices, dtype=np.int32),
+            normals=np.ascontiguousarray(self.normals, dtype=np.float32),
+            bbox_si=self.bbox_si, albedo=self.albedo)
 
 
 _VIEWPORT_MESH_CACHE: OrderedDict[tuple[str, float], ViewportOccMesh] = OrderedDict()
@@ -262,13 +263,17 @@ def filter_resolved_part_undrawn(
 
 
 def transform_occ_mesh(mesh: ViewportOccMesh, transform_si: Any, *, feature_name: str | None = None):
-    """Place ``mesh`` into world space via a 4x4 SI transform and return a ``TessellationMesh``."""
+    """Place ``mesh`` into world space via a 4x4 SI transform (zero-copy shared indices)."""
     from kenforma.geometry.step_tessellate import TessellationMesh
     mat = np.asarray(transform_si, dtype=np.float64)
-    if mat.shape != (4, 4):
-        mat = np.eye(4, dtype=np.float64)
+    if mat.shape != (4, 4) or np.array_equal(mat, np.eye(4, dtype=np.float64)):
+        return TessellationMesh(
+            feature_name=feature_name or mesh.part_name,
+            positions=np.ascontiguousarray(mesh.vertices_m, dtype=np.float32),
+            indices=mesh.indices, normals=np.ascontiguousarray(mesh.normals, dtype=np.float32),
+            bbox_si=mesh.bbox_si, albedo=mesh.albedo)
     rot, trans = mat[:3, :3], mat[:3, 3]
-    verts_w = (mesh.vertices_m.astype(np.float64) @ rot.T + trans).astype(np.float32)
+    verts_w = np.ascontiguousarray(mesh.vertices_m.astype(np.float64) @ rot.T + trans, dtype=np.float32)
     try:
         nrm_mat = np.linalg.inv(rot).T
     except np.linalg.LinAlgError:
@@ -276,14 +281,11 @@ def transform_occ_mesh(mesh: ViewportOccMesh, transform_si: Any, *, feature_name
     nrm_w = mesh.normals.astype(np.float64) @ nrm_mat.T
     norms = np.linalg.norm(nrm_w, axis=1, keepdims=True)
     safe = np.where(norms > 1e-12, norms, 1.0)
-    nrm_w = np.where(norms > 1e-12, nrm_w / safe, np.array([[0.0, 0.0, 1.0]], dtype=np.float64)).astype(np.float32)
-    bmin = tuple(float(x) for x in np.min(verts_w, axis=0))
-    bmax = tuple(float(x) for x in np.max(verts_w, axis=0))
+    nrm_w = np.ascontiguousarray(np.where(norms > 1e-12, nrm_w / safe, [[0.0, 0.0, 1.0]]), dtype=np.float32)
+    bmin, bmax = tuple(float(x) for x in np.min(verts_w, axis=0)), tuple(float(x) for x in np.max(verts_w, axis=0))
     return TessellationMesh(
-        feature_name=feature_name or mesh.part_name, positions=verts_w.tolist(),
-        indices=mesh.indices.tolist(), normals=nrm_w.tolist(),
-        bbox_si=(bmin, bmax), albedo=mesh.albedo,
-    )
+        feature_name=feature_name or mesh.part_name, positions=verts_w,
+        indices=mesh.indices, normals=nrm_w, bbox_si=(bmin, bmax), albedo=mesh.albedo)
 
 
 def _instance_world_xform(inst: Any) -> np.ndarray:

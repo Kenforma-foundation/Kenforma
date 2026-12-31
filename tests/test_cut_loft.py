@@ -756,8 +756,8 @@ class TestCutLoftViewportMesh:
         r10 = _viewport_meshes(cube_with_cut_loft(radius_mm=10.0))
         r15 = _viewport_meshes(cube_with_cut_loft(radius_mm=15.0))
         assert not r10.is_empty() and not r15.is_empty()
-        pos10 = tuple(r10.meshes[0].positions)
-        pos15 = tuple(r15.meshes[0].positions)
+        pos10 = tuple(tuple(float(v) for v in p) for p in r10.meshes[0].positions)
+        pos15 = tuple(tuple(float(v) for v in p) for p in r15.meshes[0].positions)
         assert pos10 != pos15
         assert r10.n_triangles != r15.n_triangles or pos10 != pos15
 
