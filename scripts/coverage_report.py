@@ -126,6 +126,8 @@ SEAT_BY_PREFIX: list[tuple[str, str]] = [
     ('kenforma/utils/',                      'seat 1 (kernel)'),
     # Process-start XLA preallocate gate. Kernel owns JAX.
     ('kenforma/_jax_env.py',                 'seat 1 (kernel)'),
+    # Optional C++20 + OpenMP native accelerator foundation.
+    ('kenforma/_native/',                    'seat 1 (kernel)'),
     # The top-level catalogue modules. Assigned by the coordinator in
     # round eight; they had been landing in `unassigned` since the map
     # was written, which the 2026-09-06 round-seven baseline §5 flagged.
