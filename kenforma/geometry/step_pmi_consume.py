@@ -461,8 +461,25 @@ def consume_imported_pmi(part, node) -> int:
         return 0
     if not caf_pmi_available():
         return 0
+    from kenforma.geometry._step_meta_disk_cache import (
+        load_step_meta_from_disk,
+        parse_cached_bool,
+        save_step_meta_to_disk,
+        step_reader_is_monkeypatched,
+    )
+    from kenforma.geometry.step_import import _resolve_step_for_node
+
     try:
-        step_shape, _n_roots, resolved, _digest = read_step_for_node(
+        resolved, digest = _resolve_step_for_node(part, node)
+    except (StepImportError, *_pmi_unwrapped_errors()):
+        return 0
+    except Exception:                              # noqa: BLE001
+        return 0
+    monkeypatched = step_reader_is_monkeypatched()
+    if not monkeypatched and parse_cached_bool(load_step_meta_from_disk(digest), 'has_pmi') is False:
+        return 0
+    try:
+        step_shape, _n_roots, resolved, digest = read_step_for_node(
             part, node)
     except (StepImportError, *_pmi_unwrapped_errors()):
         return 0
@@ -506,6 +523,8 @@ def consume_imported_pmi(part, node) -> int:
         return attached
     except Exception:                              # noqa: BLE001
         return attached
+    if not monkeypatched and getattr(_read_caf_document, '__module__', '') == __name__:
+        save_step_meta_to_disk(digest, has_pmi=bool(attached > 0))
     return attached
 
 
