@@ -777,18 +777,27 @@ class KenformaRunner:
         ``Assembly.insert(..., context=)`` is the call that passes
         the handles through.
         """
+        from kenforma.assembly._part_disk_cache import (
+            compute_part_disk_cache_key,
+            load_part_snapshot,
+            part_disk_cache_enabled,
+            save_part_snapshot,
+            sha256_file,
+        )
         from kenforma.assembly.insert_memo import (
             clone_cached_run_result,
             current_nested_run_cache,
             nested_run_cache_key,
             run_memo_scope,
+            runner_fingerprint,
         )
-        from kenforma.parameters import param_override_scope
+        from kenforma.parameters import current_param_overrides, param_override_scope
         from kenforma.solver._sketch_solve_cache import sketch_disk_cache_scope
         is_nested = current_nested_run_cache() is not None
         with run_memo_scope(), sketch_disk_cache_scope(), param_override_scope(params):
             nested_cache = current_nested_run_cache() if is_nested else None
             cache_key = None
+            disk_key = None
             if (
                 nested_cache is not None
                 and source is None
@@ -801,18 +810,61 @@ class KenformaRunner:
                 )
                 if cache_key is not None and cache_key in nested_cache:
                     return clone_cached_run_result(nested_cache[cache_key])
+            if (
+                is_nested
+                and source is None
+                and context is None
+                and part_disk_cache_enabled()
+            ):
+                src_sha = sha256_file(Path(file_path))
+                disk_key = compute_part_disk_cache_key(
+                    file_path,
+                    source_sha256=src_sha,
+                    parameters=parameters,
+                    params=current_param_overrides() or None,
+                    configuration=configuration,
+                    runner_fp=runner_fingerprint(self),
+                )
+                snap = load_part_snapshot(disk_key)
+                if snap is not None:
+                    snap_part = snap['part']
+                    hit_res = RunResult(
+                        file_path=str(file_path),
+                        classification=snap.get('classification') or Classification.UNCONTROLLED,
+                        success=True,
+                        run_time=0.0,
+                        namespace={'part': snap_part},
+                        part=snap_part,
+                        sketch_results=list(snap.get('sketch_results') or ()),
+                        idle_sketches=dict(snap.get('idle_sketches') or {}),
+                        warnings=list(snap.get('warnings') or ()),
+                        errors=list(snap.get('errors') or ()),
+                    )
+                    if cache_key is not None and nested_cache is not None:
+                        nested_cache[cache_key] = hit_res
+                    return hit_res
             result = self._run_body(
                 file_path, source=source, parameters=parameters,
                 context=context, configuration=configuration,
             )
             if (
-                cache_key is not None
-                and nested_cache is not None
-                and result.success
+                result.success
                 and result.part is not None
                 and result.assembly is None
             ):
-                nested_cache[cache_key] = result
+                if cache_key is not None and nested_cache is not None:
+                    nested_cache[cache_key] = result
+                if disk_key is not None and not result.errors:
+                    save_part_snapshot(
+                        disk_key,
+                        result.part,
+                        file_path,
+                        errors=tuple(result.errors),
+                        warnings=tuple(result.warnings),
+                        classification=result.classification,
+                        sketch_results=tuple(result.sketch_results),
+                        idle_sketches=dict(result.idle_sketches),
+                    )
             if (
                 source is None
                 and configuration is None
