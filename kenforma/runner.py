@@ -777,14 +777,42 @@ class KenformaRunner:
         ``Assembly.insert(..., context=)`` is the call that passes
         the handles through.
         """
-        from kenforma.assembly.insert_memo import run_memo_scope
+        from kenforma.assembly.insert_memo import (
+            clone_cached_run_result,
+            current_nested_run_cache,
+            nested_run_cache_key,
+            run_memo_scope,
+        )
         from kenforma.parameters import param_override_scope
         from kenforma.solver._sketch_solve_cache import sketch_disk_cache_scope
+        is_nested = current_nested_run_cache() is not None
         with run_memo_scope(), sketch_disk_cache_scope(), param_override_scope(params):
+            nested_cache = current_nested_run_cache() if is_nested else None
+            cache_key = None
+            if (
+                nested_cache is not None
+                and source is None
+                and context is None
+            ):
+                cache_key = nested_run_cache_key(
+                    self, file_path,
+                    parameters=parameters, params=params,
+                    configuration=configuration,
+                )
+                if cache_key is not None and cache_key in nested_cache:
+                    return clone_cached_run_result(nested_cache[cache_key])
             result = self._run_body(
                 file_path, source=source, parameters=parameters,
                 context=context, configuration=configuration,
             )
+            if (
+                cache_key is not None
+                and nested_cache is not None
+                and result.success
+                and result.part is not None
+                and result.assembly is None
+            ):
+                nested_cache[cache_key] = result
             if (
                 source is None
                 and configuration is None
