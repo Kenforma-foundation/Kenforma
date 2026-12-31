@@ -14,6 +14,13 @@ from kenforma.units import UnitSystem, degree, mm
 pytestmark = pytest.mark.occ
 
 
+@pytest.fixture(autouse=True)
+def _isolated_brep_cache(tmp_path, monkeypatch):
+    from kenforma.geometry.disk_cache import CACHE_DIR_ENV, reset_stats
+    monkeypatch.setenv(CACHE_DIR_ENV, str(tmp_path / 'brep'))
+    reset_stats()
+
+
 def _evaluate(part, *, stop_after=None, use_cache=True):
     pytest.importorskip('OCC.Core', reason='pythonocc-core required for the B-rep')
     from kenforma.export.step import FeatureEvaluator

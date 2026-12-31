@@ -96,11 +96,13 @@ class FreezeMixin:
     def _init_freeze(self) -> None:
         self._freeze_after = None
         self._frozen_geometry_ready = False
+        self._freeze_force_rebuild = False
 
     def _migrate_freeze(self) -> None:
         data = self.__dict__
         data.setdefault('_freeze_after', None)
         data.setdefault('_frozen_geometry_ready', False)
+        data.setdefault('_freeze_force_rebuild', False)
 
     def _snapshot_freeze(self) -> dict:
         return {
@@ -209,7 +211,9 @@ class FreezeMixin:
 
     def _invalidate_frozen_cache(self) -> None:
         """Drop the in-memory prefix solid. The bar itself is unchanged."""
-        _FROZEN_SOLIDS.pop(self, None)
+        had = _FROZEN_SOLIDS.pop(self, None) is not None
+        if had or getattr(self, '_frozen_geometry_ready', False):
+            self._freeze_force_rebuild = True
 
     def _frozen_cache_key(self):
         """``(through_index, prefix_hash)`` for the current bar, or ``None``.
@@ -251,6 +255,7 @@ class FreezeMixin:
             return
         _FROZEN_SOLIDS[self] = (key[0], key[1], stored)
         self._frozen_geometry_ready = True
+        self._freeze_force_rebuild = False
 
     def _frozen_cache_entry(self):
         entry = _FROZEN_SOLIDS.get(self)
