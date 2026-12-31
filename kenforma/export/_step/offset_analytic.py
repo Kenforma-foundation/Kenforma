@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import logging
+
+logger = logging.getLogger(__name__)
+_OCC_STEP_ERRORS = (RuntimeError, AttributeError, TypeError, ValueError, IndexError, KeyError, ArithmeticError)
+
 from kenforma.export._step.offset_common import _stored_is_unsafe_offset_or_bspline
 
 
@@ -87,8 +92,8 @@ def _rebuild_face_on_surface(face, geom):
     try:
         if wire.IsNull():
             return None
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     maker = None
     try:
         maker = BRepBuilderAPI_MakeFace(geom, wire)
@@ -110,8 +115,8 @@ def _rebuild_face_on_surface(face, geom):
     try:
         if face.Orientation() == TopAbs_REVERSED:
             new_face.Reverse()
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     return new_face
 
 
@@ -1262,8 +1267,8 @@ def _orient_fresh_meridians_to_leftover(fresh, leftover_planes):
             if _sphere_planes_same_infinite(left, attrs):
                 try:
                     pairs.append((face, face.Reversed()))
-                except Exception:
-                    pass
+                except _OCC_STEP_ERRORS as exc:
+                    logger.debug('offset_analytic fallback: %s', exc)
                 break
     if not pairs:
         return fresh
@@ -1278,8 +1283,8 @@ def _sphere_same_parameter(solid):
     try:
         from OCC.Core.BRepLib import breplib
         breplib.SameParameter(solid, 1e-6, True)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     return solid
 
 
@@ -1352,8 +1357,8 @@ def _sew_fresh_wall_and_original_planes(wall, planes):
     try:
         from OCC.Core.BRepLib import breplib
         breplib.SameParameter(result, 1e-6, True)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     return result
 
 
@@ -1439,20 +1444,20 @@ def _reshape_replaced_faces(solid, pairs):
     try:
         if result.IsNull():
             return None
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         from OCC.Core.TopAbs import TopAbs_SOLID
         from OCC.Core.TopoDS import topods
         if result.ShapeType() == TopAbs_SOLID:
             result = topods.Solid(result)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         from OCC.Core.BRepLib import breplib
         breplib.SameParameter(result, 1e-6, True)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     return result
 
 
@@ -1511,8 +1516,8 @@ def _sew_replaced_faces_keeping_planes(solid, pairs):
     try:
         from OCC.Core.BRepLib import breplib
         breplib.SameParameter(result, 1e-6, True)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     return result
 
 
@@ -1554,14 +1559,14 @@ def _make_sphere_solid(center, radius, angle, axis, x_dir):
             return BRepPrimAPI_MakeSphere(axes, float(radius), float(angle)).Solid()
     except TypeError:
         pass
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         return BRepPrimAPI_MakeSphere(origin, float(radius), float(angle)).Solid()
     except TypeError:
         pass
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     # Do not fall through to MakeSphere(R) — a full sphere has
     # no rims and drops the meridian leftovers.
     return None
@@ -2369,8 +2374,8 @@ def _first_wire(shape):
     try:
         if shape.ShapeType() == TopAbs_WIRE:
             return topods.Wire(shape)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         walk = TopExp_Explorer(shape, TopAbs_WIRE)
         if walk.More():
@@ -2426,8 +2431,8 @@ def _offset_closed_wire(wire, offset_mm):
     try:
         if hasattr(mk, 'IsDone') and not mk.IsDone():
             return None
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         return _first_wire(mk.Shape())
     except Exception:
@@ -2449,8 +2454,8 @@ def _make_prism_solid_from_face(face, vec):
     try:
         if hasattr(prism, 'IsDone') and not prism.IsDone():
             return None
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         shape = prism.Shape()
     except Exception:
@@ -2498,8 +2503,8 @@ def _face_from_plane_wire(plane, wire):
     try:
         if not wire.Closed():
             wire.Closed(True)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     candidates = []
     if plane is not None:
         candidates.append((plane, wire))
@@ -2514,8 +2519,8 @@ def _face_from_plane_wire(plane, wire):
         try:
             if hasattr(mk, 'IsDone') and not mk.IsDone():
                 continue
-        except Exception:
-            pass
+        except _OCC_STEP_ERRORS as exc:
+            logger.debug('offset_analytic fallback: %s', exc)
         try:
             return mk.Face()
         except Exception:
@@ -2545,8 +2550,8 @@ def _make_revol_solid_from_face(face, ax1, angle):
     try:
         if hasattr(revol, 'IsDone') and not revol.IsDone():
             return None
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     try:
         shape = revol.Shape()
     except Exception:
@@ -3157,6 +3162,6 @@ def _canonicalize_offset_revolution_faces(solid):
     try:
         from OCC.Core.BRepLib import breplib
         breplib.SameParameter(solid, 1e-6, True)
-    except Exception:
-        pass
+    except _OCC_STEP_ERRORS as exc:
+        logger.debug('offset_analytic fallback: %s', exc)
     return solid

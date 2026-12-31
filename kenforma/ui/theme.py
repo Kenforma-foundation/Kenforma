@@ -15,6 +15,11 @@ Luminance: https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
 
 from __future__ import annotations
 
+import logging
+
+logger = logging.getLogger(__name__)
+_THEME_SYNC_ERRORS = (ImportError, AttributeError, TypeError, ValueError, RuntimeError, KeyError, OSError)
+
 from dataclasses import dataclass, fields
 from typing import Iterable, Optional
 
@@ -201,8 +206,8 @@ def set_current_theme(name, settings=None) -> Theme:
             if callable(sync):
                 try:
                     sync()
-                except Exception:
-                    pass
+                except _THEME_SYNC_ERRORS as exc:
+                    logger.debug('theme sync skipped: %s', exc)
     # Same palette: persist only. Re-styling every QWidget (and
     # update() on every GL viewport) on MainWindow construction is
     # what pushed the display tier past 10 minutes when QSettings
@@ -356,19 +361,19 @@ def _refresh_aliases(theme: Theme) -> None:
         if isinstance(table, dict) and callable(builder):
             table.clear()
             table.update(builder(theme))
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
     try:
         from kenforma.ui import sketch_entity_feedback as feedback
         feedback.HOVER_STROKE_RGBA = theme.rgba8('hover')
         feedback.CONSTRUCTION_STROKE_RGBA = theme.rgba8('construction', 255)
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
     try:
         from kenforma.ui import sketch_trim_preview as trim_preview
         trim_preview.REMOVE_STROKE_RGBA = theme.rgba8('error')
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
     try:
         from kenforma.ui import sketch_dimension as dimension
         dimension.SELECTED_RGBA = theme.rgba8('selection', 230)
@@ -376,15 +381,15 @@ def _refresh_aliases(theme: Theme) -> None:
             'dimension_driven', dimension.REFERENCE_ALPHA)
         dimension.DRIVING_RGBA = theme.rgba8('dimension_driving')
         dimension.VIEWPORT_BG = theme.gradient_top
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
     try:
         from kenforma.ui import sketch_dimension_paint as dim_paint
         refresh = getattr(dim_paint, 'refresh_preview_colours', None)
         if callable(refresh):
             refresh()
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
     try:
         from kenforma.ui import emphasis as emphasis_mod
         live = getattr(emphasis_mod, 'DEFAULT_EMPHASIS_RGB', None)
@@ -393,15 +398,15 @@ def _refresh_aliases(theme: Theme) -> None:
             live[emphasis_mod.SELECTION_TINT] = mapped['selected_face']
             live[emphasis_mod.HIGHLIGHT_TINT] = mapped['hover_face']
             live[emphasis_mod.PART_TINT] = mapped['selected_part']
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
     try:
         from kenforma.ui.gl.viewport import KenformaGLViewport
         defaults = getattr(KenformaGLViewport, 'DEFAULT_EMPHASIS_COLORS', None)
         if isinstance(defaults, dict):
             defaults.update(emphasis_rgb(theme))
-    except Exception:
-        pass
+    except _THEME_SYNC_ERRORS as exc:
+        logger.debug('theme sync skipped: %s', exc)
 
 
 _THEMED_WIDGETS = ('KenformaViewport', 'BoxSelectFilterBar', 'SketchPreviewWidget')
@@ -421,8 +426,8 @@ def _repaint_application(theme: Theme) -> None:
         try:
             from kenforma.ui.app import application_stylesheet
             setter(application_stylesheet(theme))
-        except Exception:
-            pass
+        except _THEME_SYNC_ERRORS as exc:
+            logger.debug('theme sync skipped: %s', exc)
     # QSS polish covers Qt chrome. Viewport header / box filter /
     # sketch preview keep their own stylesheets; apply_theme rebuilds
     # those. Only the GL viewport reads sky / grid uniforms, so do
@@ -442,15 +447,15 @@ def _repaint_application(theme: Theme) -> None:
                 apply = getattr(widget, 'apply_theme', None)
                 if callable(apply):
                     apply(theme)
-            except Exception:
-                pass
+            except _THEME_SYNC_ERRORS as exc:
+                logger.debug('theme sync skipped: %s', exc)
             continue
         try:
             update = getattr(widget, 'update', None)
             if callable(update):
                 update()
-        except Exception:
-            pass
+        except _THEME_SYNC_ERRORS as exc:
+            logger.debug('theme sync skipped: %s', exc)
 
 
 def contrast_pairs(theme: Theme) -> Iterable[tuple[str, str, str, float]]:

@@ -20,6 +20,13 @@ OrbitCamera all live in sibling modules (shaders, compiler, camera).
 from __future__ import annotations
 
 import logging
+
+_LOG = logging.getLogger('kenforma.viewport')
+try:
+    from OpenGL.error import Error as _GLError
+except ImportError:
+    _GLError = RuntimeError
+_GL_CLEANUP_ERRORS = (_GLError, RuntimeError, AttributeError, TypeError, ValueError, OSError)
 import math
 import os
 import time
@@ -2164,8 +2171,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if glFinish is not None:
             try:
                 glFinish()
-            except Exception:
-                pass
+            except _GL_CLEANUP_ERRORS as exc:
+                _LOG.debug('GL cleanup/state skipped: %s', exc)
         self._poll_ready_queries(block=True)
 
     @staticmethod
@@ -2379,8 +2386,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 setter = getattr(self, 'setFormat', None)
                 if setter is not None and fmt is not None:
                     setter(fmt)
-            except Exception:
-                pass
+            except _GL_CLEANUP_ERRORS as exc:
+                _LOG.debug('GL cleanup/state skipped: %s', exc)
         return 0
 
     def _effective_swap_interval(self):
@@ -2392,8 +2399,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if ctx is not None:
             try:
                 return int(ctx.format().swapInterval())
-            except Exception:
-                pass
+            except _GL_CLEANUP_ERRORS as exc:
+                _LOG.debug('GL cleanup/state skipped: %s', exc)
         try:
             return int(self.format().swapInterval())
         except Exception:
@@ -2946,8 +2953,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 KenformaGLViewport._release_scale_target(self)
             try:
                 glBindFramebuffer(GL_FRAMEBUFFER, prev)
-            except Exception:
-                pass
+            except _GL_CLEANUP_ERRORS as exc:
+                _LOG.debug('GL cleanup/state skipped: %s', exc)
 
     def _forget_scale_target(self) -> None:
         """Drop scale-target names without deleting them.
@@ -2970,18 +2977,18 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         try:
             if fbo:
                 glDeleteFramebuffers(1, [int(fbo)])
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         try:
             if tex:
                 glDeleteTextures(1, [int(tex)])
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         try:
             if depth:
                 glDeleteRenderbuffers(1, [int(depth)])
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         KenformaGLViewport._forget_scale_target(self)
 
     def _release_scale_target_if_unused(self) -> None:
@@ -3025,8 +3032,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         except Exception:
             try:
                 glBindFramebuffer(GL_FRAMEBUFFER, int(prev))
-            except Exception:
-                pass
+            except _GL_CLEANUP_ERRORS as exc:
+                _LOG.debug('GL cleanup/state skipped: %s', exc)
         self._scale_prev_fbo = None
 
     def _widget_framebuffer(self) -> int:
@@ -3063,18 +3070,18 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         try:
             if fbo:
                 glDeleteFramebuffers(1, [int(fbo)])
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         try:
             if tex:
                 glDeleteTextures(1, [int(tex)])
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         try:
             if depth:
                 glDeleteRenderbuffers(1, [int(depth)])
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         KenformaGLViewport._forget_pick_target(self)
 
     def _alloc_pick_target(self, width: int, height: int) -> bool:
@@ -3132,8 +3139,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 KenformaGLViewport._release_pick_target(self)
             try:
                 glBindFramebuffer(GL_FRAMEBUFFER, prev)
-            except Exception:
-                pass
+            except _GL_CLEANUP_ERRORS as exc:
+                _LOG.debug('GL cleanup/state skipped: %s', exc)
 
     def _begin_pick_target(self, width: int, height: int) -> bool:
         """Bind the pick FBO of ``width`` × ``height``.
@@ -3169,8 +3176,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             glBindFramebuffer(GL_FRAMEBUFFER, int(prev))
             w, h = self.framebuffer_size()
             glViewport(0, 0, int(w), int(h))
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         self._pick_prev_fbo = None
 
     def hover_stats(self) -> dict:
@@ -3367,12 +3374,12 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         try:
             fbo = KenformaGLViewport._widget_framebuffer(self)
             glBindFramebuffer(GL_FRAMEBUFFER, int(fbo))
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         try:
             glViewport(0, 0, int(w), int(h))
-        except Exception:
-            pass
+        except _GL_CLEANUP_ERRORS as exc:
+            _LOG.debug('GL cleanup/state skipped: %s', exc)
         from kenforma.ui.gl.triad_draw import draw_triad_gl
         draw_triad_gl(self)
 
@@ -4399,8 +4406,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             finally:
                 try:
                     glDisable(GL_SCISSOR_TEST)
-                except Exception:
-                    pass
+                except _GL_CLEANUP_ERRORS as exc:
+                    _LOG.debug('GL cleanup/state skipped: %s', exc)
                 self._pick_mode = False
                 glClearColor(*self.BACKGROUND_RGBA)
                 if offscreen:
