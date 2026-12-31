@@ -852,6 +852,7 @@ class Part(ThreadingMixin,
         # stores so every reader flushes first.
         from kenforma.geometry import FaceRegistry as _FaceRegistry
         self._face_registry_dirty: bool = False
+        self._pending_append_only: bool = False
         self._face_registry_store: _FaceRegistry = _FaceRegistry()
         # Back-reference so NamedFace.edges can walk to the OCC compound
         # via face._registry._part. The registry's _part stays None when
@@ -1432,9 +1433,12 @@ class Part(ThreadingMixin,
         # test-only force_full_registry_rebuild switch, and any
         # call outside a file, keep the old per-register rebuild.
         if force_full_registry_rebuild_enabled() or not in_source_run():
+            self._pending_append_only = (
+                before is None and not force_full_registry_rebuild_enabled()
+            )
             self._rebuild_face_registry()
         else:
-            self._mark_face_registry_dirty()
+            self._mark_face_registry_dirty(append_only=(before is None))
         self._watch_node(node)
         self._record_config_factory(node)
         return node
@@ -1492,8 +1496,13 @@ class Part(ThreadingMixin,
         from kenforma.sketch._close_to_model import rebuild_close_to_model
         rebuild_close_to_model(sketch)
 
-    def _mark_face_registry_dirty(self) -> None:
+    def _mark_face_registry_dirty(self, *, append_only: bool = False) -> None:
         """Note that published / registration registries are stale."""
+        if append_only:
+            if not getattr(self, '_face_registry_dirty', False):
+                self._pending_append_only = True
+        else:
+            self._pending_append_only = False
         self._face_registry_dirty = True
         note_dirty_part(self)
 
@@ -1513,7 +1522,11 @@ class Part(ThreadingMixin,
         reapplied. A retired alias is carried in
         ``_inactive_face_aliases`` until its identifier returns.
         """
-        from kenforma.geometry._propagation import propagate_all
+        from kenforma.geometry._propagation import (
+            clone_unaliased_registry,
+            propagate_all,
+            try_propagate_incremental,
+        )
         if getattr(self, '_rebuilding_face_registry', False):
             return
         # Nested ensure (hash / named-face during propagate) must not
@@ -1522,6 +1535,8 @@ class Part(ThreadingMixin,
         # readable. Linked-curve refusal sets dirty again.
         self._rebuilding_face_registry = True
         try:
+            append_only = bool(getattr(self, '_pending_append_only', False))
+            self._pending_append_only = False
             self._face_registry_dirty = False
             # Read the raw store. The public property would ensure, and
             # a snapshot / rebuild must not depend on that.
@@ -1529,39 +1544,63 @@ class Part(ThreadingMixin,
             old_aliases = dict(store.aliases()) if store is not None else {}
             old_colors = dict(store.colors()) if store is not None else {}
 
-            # Fresh propagation. Published faces skip suppressed and
-            # skipped features. Registration still sees every feature,
-            # so a fillet after a suppress line can name a skipped face.
-            self._face_registry = propagate_all(self)
-            self._bump_face_registry_token()
-            self._registration_registry = propagate_all(
-                self, include_inactive=True)
+            prior_inactive = dict(getattr(self, '_inactive_face_aliases', {}) or {})
+            has_aliases = bool(old_aliases or prior_inactive)
+
+            # Fast path: O(1) incremental propagation for clean appends with
+            # unique stems and no suppressed/skipped/rolled-back features.
+            incremental_ok = (
+                append_only
+                and store is not None
+                and not force_full_registry_rebuild_enabled()
+                and try_propagate_incremental(store, self)
+            )
+            if incremental_ok:
+                self._face_registry = store
+                self._bump_face_registry_token()
+                self._registration_registry = (
+                    clone_unaliased_registry(store) if has_aliases else store
+                )
+            else:
+                # Fresh propagation. Published faces skip suppressed and
+                # skipped features. Registration still sees every feature,
+                # so a fillet after a suppress line can name a skipped face.
+                self._face_registry = propagate_all(self)
+                self._bump_face_registry_token()
+                if getattr(
+                    self._face_registry_store, '_propagated_all_active', False,
+                ):
+                    self._registration_registry = (
+                        clone_unaliased_registry(self._face_registry)
+                        if has_aliases else self._face_registry
+                    )
+                else:
+                    self._registration_registry = propagate_all(
+                        self, include_inactive=True)
 
             # Reapply aliases that still point to live identifiers.
             # Seed from the previous retired map so a second rebuild
             # (suppress Boss1, then Pad1) still names the owner. Call
             # set_alias again when the identifier returns (unsuppress).
-            inactive_aliases = {}
-            prior_inactive = dict(getattr(self, '_inactive_face_aliases', {}) or {})
-            for alias, identifier in {**prior_inactive, **old_aliases}.items():
-                if identifier in self._face_registry:
-                    try:
-                        self._face_registry.set_alias(identifier, alias)
-                    except Exception:
-                        # If the alias is no longer valid (shouldn't happen
-                        # since we just verified the identifier is in the
-                        # registry), drop it silently.
+            if not incremental_ok or prior_inactive:
+                inactive_aliases = {}
+                for alias, identifier in {**prior_inactive, **old_aliases}.items():
+                    if identifier in self._face_registry:
+                        try:
+                            self._face_registry.set_alias(identifier, alias)
+                        except Exception:
+                            inactive_aliases[alias] = identifier
+                    else:
                         inactive_aliases[alias] = identifier
-                else:
-                    inactive_aliases[alias] = identifier
-            self._inactive_face_aliases = inactive_aliases
+                self._inactive_face_aliases = inactive_aliases
 
-            for identifier, rgb in old_colors.items():
-                if identifier in self._face_registry:
-                    try:
-                        self._face_registry.set_color(identifier, rgb)
-                    except Exception:
-                        pass
+            if not incremental_ok:
+                for identifier, rgb in old_colors.items():
+                    if identifier in self._face_registry:
+                        try:
+                            self._face_registry.set_color(identifier, rgb)
+                        except Exception:
+                            pass
 
             # Declared datums are re-checked, never re-applied and never
             # dropped (design doc D5-4, D5-5). If the feature just added
@@ -1988,6 +2027,12 @@ class Part(ThreadingMixin,
         if signature is None:
             from kenforma.geometry.step_import import imported_face_signature
             signature = imported_face_signature(self, identifier)
+        self._ensure_face_registry()
+        if self._registration_registry_store is self._face_registry_store:
+            from kenforma.geometry._propagation import clone_unaliased_registry
+            self._registration_registry_store = clone_unaliased_registry(
+                self._face_registry_store,
+            )
         self._face_registry.set_alias(identifier, alias, signature=signature)
         if explicit_sig and signature is not None:
             from kenforma.geometry.step_import import imported_feature_face_signatures
