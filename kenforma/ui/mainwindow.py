@@ -5531,50 +5531,12 @@ class KenformaMainWindow(QMainWindow):
         self._async_load_worker = None
 
     def run_file_async(self, path, *, prewarm_occ: bool = False) -> int:
-        """Run ``path`` on a background QThread with status-bar progress updates."""
-        from kenforma.ui._async_load_worker import BackgroundLoadWorker
-        worker = self.__dict__.get('_async_load_worker')
-        if worker is None:
-            worker = BackgroundLoadWorker(self)
-            worker.progress.connect(self._on_async_load_progress)
-            worker.finished.connect(self._on_async_load_finished)
-            worker.failed.connect(self._on_async_load_failed)
-            self._async_load_worker = worker
-        prog = self.__dict__.get('_async_load_progress')
-        if prog is not None:
-            prog.set_stage(f'Loading {Path(path).name}\u2026')
-        return worker.start(path, prewarm_occ=prewarm_occ)
+        from kenforma.ui._async_load_worker import run_window_file_async
+        return run_window_file_async(self, path, prewarm_occ=prewarm_occ)
 
     def open_file_async(self, path, *, prewarm_occ: bool = False) -> int:
-        """Open ``path`` and evaluate it off the GUI thread."""
         self._current_file = Path(path)
         return self.run_file_async(path, prewarm_occ=prewarm_occ)
-
-    def _on_async_load_progress(self, stage: str) -> None:
-        prog = self.__dict__.get('_async_load_progress')
-        if prog is not None:
-            prog.set_stage(stage)
-
-    def _on_async_load_finished(self, _gen: int, result) -> None:
-        prog = self.__dict__.get('_async_load_progress')
-        if prog is not None:
-            prog.clear()
-        if getattr(self, '_closing', False) or result is None or not getattr(result, 'success', False):
-            return
-        vp = self.__dict__.get('_viewport')
-        if vp is not None:
-            if getattr(result, 'assembly', None) is not None:
-                vp.load_assembly(result.assembly)
-            elif getattr(result, 'part', None) is not None:
-                vp.load_part(result.part)
-
-    def _on_async_load_failed(self, _gen: int, message: str) -> None:
-        prog = self.__dict__.get('_async_load_progress')
-        if prog is not None:
-            prog.clear()
-        sb = self.__dict__.get('_statusbar')
-        if sb is not None and hasattr(sb, 'show_message'):
-            sb.show_message(f'Async load failed: {message}')
 
     # ── Section view ──────────────────────────────────────────────────────────
     #
@@ -23109,9 +23071,8 @@ class KenformaMainWindow(QMainWindow):
                 shutdown_preview_rebuild,
             )
             shutdown_preview_rebuild(self)
-            async_worker = self.__dict__.get('_async_load_worker')
-            if async_worker is not None:
-                async_worker.shutdown()
+            from kenforma.ui._async_load_worker import shutdown_window_async_load
+            shutdown_window_async_load(self)
             # Clean close, including Discard. The recovery file has
             # done its job. Cancel leaves it, so the work is still
             # on disk if the process dies before the next close.

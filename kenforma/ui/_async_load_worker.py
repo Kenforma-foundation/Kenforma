@@ -216,3 +216,53 @@ def attach_async_load_progress(statusbar: Any) -> Any:
     if hasattr(statusbar, 'addPermanentWidget'):
         statusbar.addPermanentWidget(container)
     return container
+
+
+def run_window_file_async(win: Any, path: str | Path, *, prewarm_occ: bool = False) -> int:
+    """Start an off-thread load for ``win`` and update its status bar and viewport."""
+    worker = win.__dict__.get('_async_load_worker')
+    if worker is None:
+        worker = BackgroundLoadWorker(win)
+
+        def _on_prog(stage: str) -> None:
+            prog = win.__dict__.get('_async_load_progress')
+            if prog is not None:
+                prog.set_stage(stage)
+
+        def _on_done(_gen: int, result: Any) -> None:
+            prog = win.__dict__.get('_async_load_progress')
+            if prog is not None:
+                prog.clear()
+            if getattr(win, '_closing', False) or result is None or not getattr(result, 'success', False):
+                return
+            vp = win.__dict__.get('_viewport')
+            if vp is not None:
+                if getattr(result, 'assembly', None) is not None:
+                    vp.load_assembly(result.assembly)
+                elif getattr(result, 'part', None) is not None:
+                    vp.load_part(result.part)
+
+        def _on_fail(_gen: int, message: str) -> None:
+            prog = win.__dict__.get('_async_load_progress')
+            if prog is not None:
+                prog.clear()
+            sb = win.__dict__.get('_statusbar')
+            if sb is not None and hasattr(sb, 'show_message'):
+                sb.show_message(f'Async load failed: {message}')
+
+        worker.progress.connect(_on_prog)
+        worker.finished.connect(_on_done)
+        worker.failed.connect(_on_fail)
+        win._async_load_worker = worker
+
+    prog = win.__dict__.get('_async_load_progress')
+    if prog is not None:
+        prog.set_stage(f'Loading {Path(path).name}\u2026')
+    return worker.start(path, prewarm_occ=prewarm_occ)
+
+
+def shutdown_window_async_load(win: Any) -> None:
+    """Cleanly stop any active async load worker owned by ``win``."""
+    worker = win.__dict__.get('_async_load_worker')
+    if worker is not None:
+        worker.shutdown()
