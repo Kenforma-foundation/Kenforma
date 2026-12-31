@@ -103,6 +103,7 @@ def save_step_meta_to_disk(
     s1_ver: int | None = None,
     face_suffixes: Sequence[str] | None = None,
     validated: bool | None = None,
+    validated_fast: bool | None = None,
     has_pmi: bool | None = None,
     has_colors: bool | None = None,
 ) -> Path | None:
@@ -125,7 +126,12 @@ def save_step_meta_to_disk(
         payload['face_suffixes'] = existing['face_suffixes']
     if by_ver:
         payload['face_suffixes_by_ver'] = by_ver
-    for flag_key, flag_val in (('validated', validated), ('has_pmi', has_pmi), ('has_colors', has_colors)):
+    for flag_key, flag_val in (
+        ('validated', validated),
+        ('validated_fast', validated_fast),
+        ('has_pmi', has_pmi),
+        ('has_colors', has_colors),
+    ):
         if flag_val is not None:
             payload[flag_key] = bool(flag_val)
         elif isinstance(existing.get(flag_key), bool):

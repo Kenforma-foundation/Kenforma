@@ -61,11 +61,14 @@ def import_step(
             step_reader_is_monkeypatched,
         )
 
-        skip_read = (
-            progress_callback is None
-            and not step_reader_is_monkeypatched()
-            and parse_cached_bool(load_step_meta_from_disk(digest), 'validated') is True
+        cached_meta = (
+            load_step_meta_from_disk(digest)
+            if (progress_callback is None and not step_reader_is_monkeypatched())
+            else None
         )
+        is_validated = parse_cached_bool(cached_meta, 'validated') is True
+        is_validated_fast = parse_cached_bool(cached_meta, 'validated_fast') is True
+        skip_read = is_validated or (bool(fast_import) and is_validated_fast)
         if not skip_read:
             read_step_compound(
                 resolved,
@@ -73,8 +76,11 @@ def import_step(
                 progress_callback=progress_callback,
                 content_hash=digest,
             )
-            if not fast_import and not step_reader_is_monkeypatched():
-                save_step_meta_to_disk(digest, validated=True)
+            if not step_reader_is_monkeypatched():
+                if fast_import:
+                    save_step_meta_to_disk(digest, validated_fast=True)
+                else:
+                    save_step_meta_to_disk(digest, validated=True)
 
     params = {
         'path': _author_path(path),
