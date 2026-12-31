@@ -13,7 +13,7 @@ Zero OCC, PyQt6, or OpenGL imports at module load.
 
 from __future__ import annotations
 
-import copy
+from kenforma.part._part_rollback_copy import fast_deepcopy
 from dataclasses import dataclass
 import hashlib
 import json
@@ -54,9 +54,9 @@ def _diff_recursive(old: Any, new: Any, path: Tuple[PathKey, ...], out: List[Del
         old_keys = set(old.keys())
         new_keys = set(new.keys())
         for k in sorted(old_keys - new_keys):
-            out.append(DeltaOp("remove", path + (k,), old_value=copy.deepcopy(old[k]), new_value=None))
+            out.append(DeltaOp("remove", path + (k,), old_value=fast_deepcopy(old[k]), new_value=None))
         for k in sorted(new_keys - old_keys):
-            out.append(DeltaOp("add", path + (k,), old_value=None, new_value=copy.deepcopy(new[k])))
+            out.append(DeltaOp("add", path + (k,), old_value=None, new_value=fast_deepcopy(new[k])))
         for k in sorted(old_keys & new_keys):
             _diff_recursive(old[k], new[k], path + (k,), out)
         return
@@ -64,7 +64,7 @@ def _diff_recursive(old: Any, new: Any, path: Tuple[PathKey, ...], out: List[Del
         for i in range(len(old)):
             _diff_recursive(old[i], new[i], path + (i,), out)
         return
-    out.append(DeltaOp("set", path, old_value=copy.deepcopy(old), new_value=copy.deepcopy(new)))
+    out.append(DeltaOp("set", path, old_value=fast_deepcopy(old), new_value=fast_deepcopy(new)))
 
 
 def compute_ir_delta(old_state: Mapping[str, Any], new_state: Mapping[str, Any]) -> IrDeltaPatch:
@@ -83,11 +83,11 @@ def invert_ir_patch(patch: IrDeltaPatch) -> IrDeltaPatch:
     inv_ops: List[DeltaOp] = []
     for op in reversed(patch.ops):
         if op.op == "set":
-            inv_ops.append(DeltaOp("set", op.path, old_value=copy.deepcopy(op.new_value), new_value=copy.deepcopy(op.old_value)))
+            inv_ops.append(DeltaOp("set", op.path, old_value=fast_deepcopy(op.new_value), new_value=fast_deepcopy(op.old_value)))
         elif op.op == "add":
-            inv_ops.append(DeltaOp("remove", op.path, old_value=copy.deepcopy(op.new_value), new_value=None))
+            inv_ops.append(DeltaOp("remove", op.path, old_value=fast_deepcopy(op.new_value), new_value=None))
         elif op.op == "remove":
-            inv_ops.append(DeltaOp("add", op.path, old_value=None, new_value=copy.deepcopy(op.old_value)))
+            inv_ops.append(DeltaOp("add", op.path, old_value=None, new_value=fast_deepcopy(op.old_value)))
         else:
             raise ValueError(f"Unsupported DeltaOp {op.op!r}")
     return IrDeltaPatch(ops=tuple(inv_ops), before_sha256=patch.after_sha256, after_sha256=patch.before_sha256)
@@ -103,18 +103,18 @@ def apply_ir_patch(
     if verify_hash and hash_ir_state(state) != patch.before_sha256:
         raise ValueError("State hash does not match patch.before_sha256")
 
-    root: Any = copy.deepcopy(dict(state))
+    root: Any = fast_deepcopy(dict(state))
     for op in patch.ops:
         if not op.path:
             if op.op == "set":
-                root = copy.deepcopy(op.new_value)
+                root = fast_deepcopy(op.new_value)
             continue
         parent = root
         for key in op.path[:-1]:
             parent = parent[key]
         leaf = op.path[-1]
         if op.op in ("set", "add"):
-            parent[leaf] = copy.deepcopy(op.new_value)
+            parent[leaf] = fast_deepcopy(op.new_value)
         elif op.op == "remove":
             del parent[leaf]
         else:
@@ -129,13 +129,13 @@ class IrUndoRedoStack:
     """Delta-based undo/redo history stack storing only minimal patches."""
 
     def __init__(self, initial_state: Mapping[str, Any]) -> None:
-        self._state: Dict[str, Any] = copy.deepcopy(dict(initial_state))
+        self._state: Dict[str, Any] = fast_deepcopy(dict(initial_state))
         self._undo: List[IrDeltaPatch] = []
         self._redo: List[IrDeltaPatch] = []
 
     @property
     def current_state(self) -> Dict[str, Any]:
-        return copy.deepcopy(self._state)
+        return fast_deepcopy(self._state)
 
     @property
     def can_undo(self) -> bool:

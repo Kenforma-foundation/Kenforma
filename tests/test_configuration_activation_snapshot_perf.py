@@ -324,25 +324,37 @@ def _assert_owner_picture(asm, seed, clone, expected):
 
 @contextmanager
 def _counting_feature_deepcopy():
-    """Count ``FeatureNode.__deepcopy__``, including list-deep copies.
+    """Count ``FeatureNode`` deep-clones (via ``__deepcopy__`` or ``_fast_deepcopy``).
 
     Patching ``copy.deepcopy`` misses ``copy.deepcopy(list(features))``
     because ``_deepcopy_list`` binds the original ``deepcopy``. The old
     forced-deep checkpoint takes that path, so this hook is the one
     that fails when that snapshot comes back.
     """
+    from kenforma.part import _part_undo_core
+
     orig = FeatureNode.__deepcopy__
+    orig_fast = _part_undo_core._fast_deepcopy
     counted = {'n': 0}
 
     def wrapped(self, memo=None):
         counted['n'] += 1
         return orig(self, memo)
 
+    def wrapped_fast(obj):
+        if isinstance(obj, FeatureNode):
+            counted['n'] += 1
+        elif isinstance(obj, list):
+            counted['n'] += sum(1 for item in obj if isinstance(item, FeatureNode))
+        return orig_fast(obj)
+
     FeatureNode.__deepcopy__ = wrapped
+    _part_undo_core._fast_deepcopy = wrapped_fast
     try:
         yield counted
     finally:
         FeatureNode.__deepcopy__ = orig
+        _part_undo_core._fast_deepcopy = orig_fast
 
 
 def _count_feature_node_deepcopies(fn):
