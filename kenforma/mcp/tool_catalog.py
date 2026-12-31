@@ -50,6 +50,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             'unit_dimensional', 'family_table', 'exploded_view', 'interference_audit',
             'mesh_repair', 'spatial_hash_clash', 'geom_engine_bridge',
             'canonical_engine_registry', 'diagnose_part', 'diagnose_assembly',
+            'inspect_part', 'render_annotated_views',
         ),
     ),
     (
@@ -60,7 +61,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
             'block_pcg', 'constraint_graph', 'gpu_', 'sdf_', 'morton_', 'rle_voxel',
             'sparse_octree', 'route_', 'harness_', 'pid_pipe', 'pipe_spool',
             'flexible_hose', 'hv_busbar', 'live_cad_loop', 'cad_session_replay',
-            'design_optimize', 'delta_state_patch', 'req_to_cad', 'trade_study',
+            'design_optimize', 'optimize_part', 'delta_state_patch', 'req_to_cad', 'trade_study',
             'digital_thread', 'pipeline_profile', 'silhouette_overlay',
         ),
     ),
