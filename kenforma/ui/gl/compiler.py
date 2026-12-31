@@ -4910,18 +4910,6 @@ class GlslSdfCompiler:
     def update_part(self, part: 'Part', *, orbit_vertices=None,
                     force_rebuild: bool = False) -> str:
         """Cache-aware entry point for part SDF GLSL compilation."""
-        return self.compile(
-            part, orbit_vertices=orbit_vertices, force_rebuild=force_rebuild,
-        )
-
-    def compile(self, part: 'Part', orbit_vertices=None, *,
-                force_rebuild: bool = False) -> str:
-        """Return GLSL sdf_scene(vec3 p) for the part's feature tree.
-
-        ``orbit_vertices`` decimates loft polylines to that many
-        stations' vertices (the orbit program). The idle program
-        leaves it unset and keeps every vertex.
-        """
         from kenforma.ui.gl._sdf_glsl_cache import (
             load_sdf_cache_entry,
             part_sdf_cache_key,
@@ -4944,6 +4932,23 @@ class GlslSdfCompiler:
                 self.last_curvature_overlay = None
                 return str(cached_part['glsl'])
 
+        final_glsl = self.compile(part, orbit_vertices=orbit_vertices)
+        if part_cache_key is not None:
+            save_sdf_cache_entry(part_cache_key, {
+                'glsl': final_glsl,
+                'last_undrawn': [[str(a), str(b), str(c)] for a, b, c in (self.last_undrawn or ())],
+                'last_orbit_sagitta': float(getattr(self, 'last_orbit_sagitta', 0.0)),
+                'bool_cull_on': bool(getattr(self, '_bool_cull_on', False)),
+            })
+        return final_glsl
+
+    def compile(self, part: 'Part', orbit_vertices=None) -> str:
+        """Return GLSL sdf_scene(vec3 p) for the part's feature tree.
+
+        ``orbit_vertices`` decimates loft polylines to that many
+        stations' vertices (the orbit program). The idle program
+        leaves it unset and keeps every vertex.
+        """
         sketch_map, feature_map = self._build_maps(part)
 
         ops         = []
@@ -6167,16 +6172,8 @@ float sdf_scene(vec3 p) {{
                 self.last_occ_fallback_mesh = occ_mesh
                 self.last_undrawn = remaining_undrawn
 
-        final_glsl = self._with_curvature_overlay(
+        return self._with_curvature_overlay(
             self._with_draft_overlay(glsl, part), part)
-        if part_cache_key is not None:
-            save_sdf_cache_entry(part_cache_key, {
-                'glsl': final_glsl,
-                'last_undrawn': [[str(a), str(b), str(c)] for a, b, c in (self.last_undrawn or ())],
-                'last_orbit_sagitta': float(getattr(self, 'last_orbit_sagitta', 0.0)),
-                'bool_cull_on': bool(getattr(self, '_bool_cull_on', False)),
-            })
-        return final_glsl
 
     def _with_draft_overlay(self, glsl: str, part) -> str:
         """Append the draft-analysis colour overlay, or return ``glsl``.
