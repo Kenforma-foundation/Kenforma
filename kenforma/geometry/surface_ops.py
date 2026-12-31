@@ -70,7 +70,9 @@ def _to_wire_or_edge_shapes(curve_or_wire) -> list:
         return out
     if isinstance(curve_or_wire, Geom_Curve):
         return [BRepBuilderAPI_MakeEdge(curve_or_wire).Edge()]
-    if isinstance(curve_or_wire, TopoDS_Shape):
+    if isinstance(curve_or_wire, TopoDS_Shape) or (
+        hasattr(curve_or_wire, 'ShapeType') and hasattr(curve_or_wire, 'IsNull')
+    ):
         if curve_or_wire.IsNull():
             raise SurfaceOpsError("Null curve/wire shape passed to surface_ops.")
         stype = curve_or_wire.ShapeType()

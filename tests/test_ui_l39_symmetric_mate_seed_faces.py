@@ -33,7 +33,10 @@ from __future__ import annotations
 
 import os
 
+import pytest
+
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+pytest.importorskip('PyQt6')
 
 from PyQt6.QtCore import QRect  # noqa: E402
 from PyQt6.QtGui import QScreen  # noqa: E402

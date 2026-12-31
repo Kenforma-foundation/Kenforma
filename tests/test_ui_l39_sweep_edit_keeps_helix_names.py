@@ -2,8 +2,10 @@
 rewrite a radius / pitch the form could not read (``radius=R``)."""
 import pytest
 
-from kenforma.ui.feature_edit import _apply_sweep_edit, sweep_edit_from_source
-from kenforma.ui.sweep_dialog import SweepPlaceDialog
+pytest.importorskip('PyQt6')
+
+from kenforma.ui.feature_edit import _apply_sweep_edit, sweep_edit_from_source  # noqa: E402
+from kenforma.ui.sweep_dialog import SweepPlaceDialog  # noqa: E402
 
 HDR = ("from kenforma.units import mm\nfrom kenforma.part import Part\n\n"
        "part = Part(name='coil')\nR = 5 * mm\nP = 3 * mm\n")
