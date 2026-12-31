@@ -4907,6 +4907,41 @@ class GlslSdfCompiler:
         self._last_shell_seed = None
         self._last_draft_planes = []
 
+    def update_part(self, part: 'Part', *, orbit_vertices=None,
+                    force_rebuild: bool = False) -> str:
+        """Cache-aware entry point for part SDF GLSL compilation."""
+        from kenforma.ui.gl._sdf_glsl_cache import (
+            load_sdf_cache_entry,
+            part_sdf_cache_key,
+            save_sdf_cache_entry,
+        )
+        part_cache_key = (
+            None if force_rebuild
+            else part_sdf_cache_key(self, part, orbit_vertices=orbit_vertices)
+        )
+        if part_cache_key is not None:
+            cached_part = load_sdf_cache_entry(part_cache_key)
+            if cached_part is not None:
+                self.last_undrawn = [
+                    (str(r[0]), str(r[1]), str(r[2]))
+                    for r in (cached_part.get('last_undrawn') or ())
+                ]
+                self.last_orbit_sagitta = float(cached_part.get('last_orbit_sagitta', 0.0))
+                self._bool_cull_on = bool(cached_part.get('bool_cull_on', False))
+                self.last_draft_overlay = None
+                self.last_curvature_overlay = None
+                return str(cached_part['glsl'])
+
+        final_glsl = self.compile(part, orbit_vertices=orbit_vertices)
+        if part_cache_key is not None:
+            save_sdf_cache_entry(part_cache_key, {
+                'glsl': final_glsl,
+                'last_undrawn': [[str(a), str(b), str(c)] for a, b, c in (self.last_undrawn or ())],
+                'last_orbit_sagitta': float(getattr(self, 'last_orbit_sagitta', 0.0)),
+                'bool_cull_on': bool(getattr(self, '_bool_cull_on', False)),
+            })
+        return final_glsl
+
     def compile(self, part: 'Part', orbit_vertices=None) -> str:
         """Return GLSL sdf_scene(vec3 p) for the part's feature tree.
 
@@ -6350,8 +6385,92 @@ float sdf_scene(vec3 p) {{
             return src
 
         if not self._can_try_incremental(keys):
-            return self.compile_assembly(
+            from kenforma.ui.gl._sdf_glsl_cache import (
+                assembly_sdf_cache_key,
+                deserialize_bvh_nodes,
+                deserialize_instance_transforms,
+                load_sdf_cache_entry,
+                save_sdf_cache_entry,
+                serialize_bvh_nodes,
+                serialize_instance_transforms,
+            )
+            asm_cache_key = assembly_sdf_cache_key(
+                self, assembly, keys, xforms,
+                skip_sdf_instances=skip_sdf_instances,
+            )
+            if asm_cache_key is not None:
+                cached_asm = load_sdf_cache_entry(asm_cache_key)
+                if cached_asm is not None:
+                    src = str(cached_asm['glsl'])
+                    self.last_sdf_glsl = src
+                    self.last_undrawn = [
+                        (str(r[0]), str(r[1]), str(r[2]))
+                        for r in (cached_asm.get('last_undrawn') or ())
+                    ]
+                    self._undrawn_by_key = {
+                        str(k): [(str(r[0]), str(r[1]), str(r[2])) for r in rows]
+                        for k, rows in (cached_asm.get('undrawn_by_key') or {}).items()
+                    }
+                    self.last_instance_transforms = deserialize_instance_transforms(
+                        cached_asm.get('last_instance_transforms'),
+                    )
+                    self.last_bvh_nodes = deserialize_bvh_nodes(
+                        cached_asm.get('last_bvh_nodes'),
+                    )
+                    self._last_blas_bodies = (
+                        list(cached_asm['blas_bodies'])
+                        if cached_asm.get('blas_bodies') is not None else None
+                    )
+                    self._last_tail_glsl = cached_asm.get('tail_glsl')
+                    self._last_slot_shapes = (
+                        tuple(cached_asm['slot_shapes'])
+                        if cached_asm.get('slot_shapes') is not None else None
+                    )
+                    self._last_key_to_shape = (
+                        dict(cached_asm['key_to_shape'])
+                        if cached_asm.get('key_to_shape') is not None else None
+                    )
+                    self._remember_snapshot(keys, xforms)
+                    self._record_compile_stats(
+                        instance_count=int(cached_asm.get('instance_count', 0)),
+                        distinct_shapes=int(cached_asm.get('distinct_shapes', 0)),
+                        bvh_node_count=len(self.last_bvh_nodes or ()),
+                        sdf_chars=len(src),
+                        compile_ms=_elapsed_ms(t0),
+                        bvh_build_ms=0.0,
+                        update=REBUILD,
+                        emitted=True,
+                        rebuilt_shapes=0,
+                    )
+                    return src
+            src = self.compile_assembly(
                 assembly, skip_sdf_instances=skip_sdf_instances)
+            if asm_cache_key is not None:
+                stats = getattr(self, 'last_compile_stats', None)
+                save_sdf_cache_entry(asm_cache_key, {
+                    'glsl': src,
+                    'last_undrawn': [[str(a), str(b), str(c)] for a, b, c in (self.last_undrawn or ())],
+                    'undrawn_by_key': {
+                        str(k): [[str(a), str(b), str(c)] for a, b, c in rows]
+                        for k, rows in (getattr(self, '_undrawn_by_key', None) or {}).items()
+                    },
+                    'last_instance_transforms': serialize_instance_transforms(
+                        getattr(self, 'last_instance_transforms', None),
+                    ),
+                    'last_bvh_nodes': serialize_bvh_nodes(
+                        getattr(self, 'last_bvh_nodes', None),
+                    ),
+                    'blas_bodies': getattr(self, '_last_blas_bodies', None),
+                    'tail_glsl': getattr(self, '_last_tail_glsl', None),
+                    'slot_shapes': (
+                        list(self._last_slot_shapes)
+                        if getattr(self, '_last_slot_shapes', None) is not None else None
+                    ),
+                    'key_to_shape': getattr(self, '_last_key_to_shape', None),
+                    'instance_count': int(getattr(stats, 'instance_count', 0) if stats else 0),
+                    'distinct_shapes': int(getattr(stats, 'distinct_shapes', 0) if stats else 0),
+                })
+            return src
 
         n_after = sum(1 for k in keys if k != 'empty')
         n_before = sum(1 for k in self._last_keys if k != 'empty')
