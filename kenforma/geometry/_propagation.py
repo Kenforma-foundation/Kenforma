@@ -482,7 +482,223 @@ def propagate_all(part: 'Part', *, include_inactive: bool = False) -> FaceRegist
     if skipped:
         reg._skipped_kinds = skipped
 
+    if not include_inactive:
+        feats = part._features
+        all_active = (
+            len(publishing) == len(feats)
+            and getattr(part, '_rollback_index', None) is None
+        )
+        _stamp_propagated_state(reg, part, all_active=all_active)
+
     return reg
+
+
+def _stamp_propagated_state(
+    reg: FaceRegistry, part: 'Part', *, all_active: bool,
+) -> None:
+    """Record the feature-list prefix already propagated into ``reg``."""
+    from kenforma.part.feature_names import counts_toward_face_stem
+    feats = part._features
+    n = len(feats)
+    reg._propagated_all_active = bool(all_active)
+    reg._propagated_count = n
+    reg._propagated_list_id = id(feats)
+    reg._propagated_first = feats[0] if n else None
+    reg._propagated_last = feats[-1] if n else None
+    reg._propagated_names = {
+        getattr(f, 'name', '') for f in feats if counts_toward_face_stem(f)
+    }
+
+
+def _dispatch_single_node(reg: FaceRegistry, node, part: 'Part') -> None:
+    """Run the registered propagator for one ``FeatureNode`` onto ``reg``."""
+    propagator = _PROPAGATORS.get(node.kind)
+    if propagator is None:
+        from kenforma.features.registry import get_feature
+        spec = get_feature(node.kind)
+        if spec is not None:
+            propagator = spec.propagate
+    if propagator is None:
+        skipped = getattr(reg, '_skipped_kinds', None)
+        if skipped is None:
+            skipped = set()
+            reg._skipped_kinds = skipped
+        skipped.add(node.kind)
+        return
+    try:
+        propagator(reg, node, part)
+    except Exception as exc:
+        errs = getattr(reg, '_propagation_errors', None)
+        if errs is None:
+            errs = []
+            reg._propagation_errors = errs
+        errs.append((node.name, node.kind, str(exc)))
+
+
+def _invalidate_occ_caches(reg: FaceRegistry) -> None:
+    """Clear stale OCC compound, match-bundle, and face-edge caches on ``reg``."""
+    had_occ = any(
+        getattr(reg, attr, None) is not None
+        for attr in (
+            '_cached_compound',
+            '_cached_compound_error',
+            '_cached_match_bundle',
+            '_cached_given_bundle',
+        )
+    )
+    for attr in (
+        '_cached_compound',
+        '_cached_compound_error',
+        '_cached_match_bundle',
+        '_cached_given_bundle',
+    ):
+        if hasattr(reg, attr):
+            setattr(reg, attr, None)
+    if had_occ:
+        for face in reg.all_faces():
+            if getattr(face, '_cached_edges', None) is not None:
+                face._cached_edges = None
+            if getattr(face, '_cached_matched_occ_faces', None) is not None:
+                face._cached_matched_occ_faces = None
+
+
+def propagate_append(reg: FaceRegistry, node, part: 'Part') -> bool:
+    """Incrementally propagate one newly appended ``node`` onto ``reg`` in O(1).
+
+    Returns ``True`` if ``node`` was propagated onto ``reg``, or ``False`` when
+    the caller must fall back to a full :func:`propagate_all` rebuild (e.g.
+    suppressed/skipped features, rollback bar, or duplicate face-stem name).
+    """
+    from kenforma.part.feature_names import counts_toward_face_stem
+
+    if reg is None or getattr(node, 'suppressed', False):
+        return False
+    if getattr(part, '_rollback_index', None) is not None:
+        return False
+    feats = getattr(part, '_features', None)
+    if feats is None:
+        return False
+    if any(getattr(f, 'suppressed', False) for f in feats):
+        return False
+    if getattr(node, 'kind', None) in ('union', 'difference', 'intersection'):
+        from kenforma.part.active import publishing_feature_nodes
+        if len(publishing_feature_nodes(part)) != len(feats):
+            return False
+
+    takes_stem = counts_toward_face_stem(node)
+    names = getattr(reg, '_propagated_names', None)
+    if names is None:
+        names = {
+            getattr(f, 'name', '')
+            for f in feats
+            if f is not node and counts_toward_face_stem(f)
+        }
+        reg._propagated_names = names
+    node_name = getattr(node, 'name', '')
+    if takes_stem and node_name in names:
+        return False
+
+    if getattr(reg, '_part', None) is None:
+        reg._part = part
+    if takes_stem:
+        try:
+            node._face_stem = node_name
+        except Exception:
+            pass
+    _dispatch_single_node(reg, node, part)
+    if takes_stem:
+        names.add(node_name)
+    _invalidate_occ_caches(reg)
+    return True
+
+
+def try_propagate_incremental(reg: FaceRegistry, part: 'Part') -> bool:
+    """Propagate newly appended ``part._features[k:]`` onto ``reg`` if safe.
+
+    Returns ``True`` on success (updating ``reg`` in place); returns ``False``
+    so the caller falls back to full :func:`propagate_all`.
+    """
+    from kenforma.part.feature_names import counts_toward_face_stem
+
+    if reg is None or getattr(reg, '_part', None) is not part:
+        return False
+    if getattr(part, '_rollback_index', None) is not None:
+        return False
+    feats = part._features
+    n = len(feats)
+    prev_count = getattr(reg, '_propagated_count', None)
+    if prev_count is None:
+        # Fresh empty registry from Part.__init__ before first feature
+        if len(reg) != 0:
+            return False
+        prev_count = 0
+        reg._propagated_all_active = True
+        reg._propagated_list_id = id(feats)
+        reg._propagated_first = None
+        reg._propagated_last = None
+        reg._propagated_names = set()
+    if not getattr(reg, '_propagated_all_active', False):
+        return False
+    if prev_count >= n or id(feats) != getattr(reg, '_propagated_list_id', None):
+        return False
+    if prev_count > 0 and (
+        feats[0] is not getattr(reg, '_propagated_first', None)
+        or feats[prev_count - 1] is not getattr(reg, '_propagated_last', None)
+    ):
+        return False
+    if any(getattr(f, 'suppressed', False) for f in feats):
+        return False
+
+    new_nodes = feats[prev_count:]
+    # Pre-check name collisions before mutating reg so a fallback is spotless.
+    names = getattr(reg, '_propagated_names', None)
+    if names is None:
+        return False
+    seen_new: set[str] = set()
+    has_boolean = False
+    for node in new_nodes:
+        if getattr(node, 'kind', None) in ('union', 'difference', 'intersection'):
+            has_boolean = True
+        if counts_toward_face_stem(node):
+            nm = getattr(node, 'name', '')
+            if nm in names or nm in seen_new:
+                return False
+            seen_new.add(nm)
+    if has_boolean:
+        from kenforma.part.active import publishing_feature_nodes
+        if len(publishing_feature_nodes(part)) != n:
+            return False
+
+    for node in new_nodes:
+        if not propagate_append(reg, node, part):
+            return False
+    reg._propagated_count = n
+    reg._propagated_first = feats[0] if n else None
+    reg._propagated_last = feats[-1] if n else None
+    return True
+
+
+def clone_unaliased_registry(reg: FaceRegistry) -> FaceRegistry:
+    """Shallow-clone ``reg`` without aliases so ``_registration_registry`` stays unaliased."""
+    import copy as _copy
+    clone = FaceRegistry()
+    clone._part = getattr(reg, '_part', None)
+    for face in reg.all_faces():
+        cf = _copy.copy(face)
+        if hasattr(cf, 'alias'):
+            cf.alias = None
+        if hasattr(cf, '_registry'):
+            cf._registry = None
+        if hasattr(cf, 'replaced_by') and isinstance(cf.replaced_by, list):
+            cf.replaced_by = list(cf.replaced_by)
+        clone.add(cf)
+    skipped = getattr(reg, '_skipped_kinds', None)
+    if skipped:
+        clone._skipped_kinds = set(skipped)
+    errs = getattr(reg, '_propagation_errors', None)
+    if errs:
+        clone._propagation_errors = list(errs)
+    return clone
 
 
 # ── Helpers used by multiple propagators ──────────────────────────────────────
