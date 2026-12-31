@@ -27,8 +27,9 @@ def test_palette_and_file_menu_import_dxf():
     assert row is not None
     assert (row.key, row.title, row.action_attr, row.group) == (
         'import_dxf', 'Import DXF…', '_import_dxf_action', 'File')
-    src = Path(__file__).resolve().parents[1].joinpath(
-        'kenforma', 'ui', 'mainwindow.py').read_text(encoding='utf-8')
+    ui_dir = Path(__file__).resolve().parents[1] / 'kenforma' / 'ui'
+    src = (ui_dir / 'mainwindow.py').read_text(encoding='utf-8')
+    sketch_src = (ui_dir / '_mw_sketch_tools.py').read_text(encoding='utf-8')
     assert "add_owned_menu(fm, '&Import'" in src
     assert 'im.addAction(self._import_dxf_action)' in src
     assert 'menu.addAction(self._import_dxf_sketch_action)' in src
@@ -37,7 +38,7 @@ def test_palette_and_file_menu_import_dxf():
     assert '_import_dxf_tree_action' not in src
     assert 'def _import_dxf_from_tree(' not in src
     assert 'dxf_import_requested' in src
-    assert 'KEY_SKETCH_IMPORT_DXF' in src
+    assert 'KEY_SKETCH_IMPORT_DXF' in (src + sketch_src)
 
 
 def test_feature_tree_and_canvas_offer_import_dxf():
