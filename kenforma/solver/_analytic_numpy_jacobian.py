@@ -445,10 +445,6 @@ class AnalyticVariationalSystem:
         r = self._analytic.eval_residuals(x)
         if r.size == 0:
             return np.array([0.0], dtype=np.float64)
-        bad = ~np.isfinite(r)
-        if bad.any():
-            r = r.copy()
-            r[bad] = 1e3
         return r
 
     def rms_residual(self, x: np.ndarray) -> float:
