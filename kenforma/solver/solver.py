@@ -955,7 +955,12 @@ def _fd_residual_jacobian(
     system: VariationalSystem, x: np.ndarray, *,
     eps: float = 1e-7, central: bool = False,
 ) -> np.ndarray:
-    """Finite-difference residual Jacobian. ``central=True`` is S5."""
+    """Finite-difference residual Jacobian (or exact analytic when available)."""
+    analytic_fn = getattr(system, 'analytic_residuals_and_jacobian', None)
+    if callable(analytic_fn):
+        _r, jac = analytic_fn(x)
+        if jac.ndim == 2 and jac.shape[1] == x.size and np.isfinite(jac).all():
+            return jac
     r0 = system.residual_vector(x)
     jac = np.empty((r0.size, x.size), dtype=float)
     if not central:
@@ -2767,12 +2772,40 @@ class ConstraintSolver:
                 status=SolveStatus.CONVERGED, converged=True,
             )
 
-        system = VariationalSystem(
-            residuals     = reduction.residuals,
-            var_reg       = var_reg,
-            substitutions = reduction.substitutions,
-            config        = self._config,
-        )
+        system = None
+        if (
+            not getattr(sketch, '_parabolas', None)
+            and not any(
+                getattr(v, 'free_symbols', None)
+                for v in reduction.substitutions.values()
+            )
+        ):
+            from kenforma.sketch._base import ConstraintExpr
+            from kenforma.sketch._unresolved import constraint_has_unresolved_operand
+            from kenforma.solver._analytic_numpy_jacobian import (
+                AnalyticVariationalSystem,
+                try_build_analytic_system,
+            )
+            if not any(constraint_has_unresolved_operand(e) for e in sketch.constraints):
+                arc_exprs = [
+                    ConstraintExpr(kind='arc_equal_radius', lhs=arc)
+                    for arc in getattr(sketch, '_arcs', {}).values()
+                ]
+                analytic = try_build_analytic_system(
+                    arc_exprs + list(sketch.constraints),
+                    var_reg,
+                    sketch,
+                    drop_trivial=True,
+                )
+                if analytic is not None and analytic.n_rows == len(reduction.residuals):
+                    system = AnalyticVariationalSystem(analytic, var_reg, self._config)
+        if system is None:
+            system = VariationalSystem(
+                residuals     = reduction.residuals,
+                var_reg       = var_reg,
+                substitutions = reduction.substitutions,
+                config        = self._config,
+            )
 
         x0_cold = var_reg.initial_values()
 

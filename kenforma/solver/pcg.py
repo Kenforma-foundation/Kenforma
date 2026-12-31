@@ -143,9 +143,11 @@ class PCGSolver:
         # already under 1e-6 and the point unmoved. Both the scipy
         # path and the JAX path take the step in dimensionless
         # variables; see kenforma.solver.scaling.
-        if self._config.method in (
-            SolveMethod.AUTO, SolveMethod.LBFGS
-        ) and _jax_state()[0]:
+        if (
+            self._config.method in (SolveMethod.AUTO, SolveMethod.LBFGS)
+            and not hasattr(self._system, 'analytic_residuals_and_jacobian')
+            and _jax_state()[0]
+        ):
             try:
                 return self._solve_jax(x0)
             except (ValueError, TypeError, RuntimeError) as _e:

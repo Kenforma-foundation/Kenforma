@@ -853,9 +853,16 @@ def _regularized_diagnosis_jacobian(
         for item in labeled
     ]
     residuals = [residual for _expr, residual, _index in pairs]
-    jacobian, row_values, evaluated = _evaluate_jacobian_rows(
-        residuals, var_reg, should_stop=should_stop,
-    )
+    from kenforma.solver._analytic_numpy_jacobian import try_evaluate_labeled_jacobian
+    if should_stop is not None and should_stop():
+        raise DiagnosisStopped(0)
+    analytic_res = try_evaluate_labeled_jacobian(pairs, var_reg)
+    if analytic_res is not None:
+        jacobian, row_values, evaluated = analytic_res
+    else:
+        jacobian, row_values, evaluated = _evaluate_jacobian_rows(
+            residuals, var_reg, should_stop=should_stop,
+        )
     root_cut = _root_cut(var_reg)
     active, jac, values, needs_perturb = _collect_regularized_rows(
         pairs, var_reg, jacobian, row_values, evaluated,
@@ -892,9 +899,13 @@ def _regularized_diagnosis_jacobian(
         for var in var_reg.all_vars:
             if var.name in polished:
                 var.value = polished[var.name]
-        jacobian2, row_values2, evaluated2 = _evaluate_jacobian_rows(
-            residuals, var_reg, should_stop=should_stop,
-        )
+        analytic_res2 = try_evaluate_labeled_jacobian(pairs, var_reg)
+        if analytic_res2 is not None:
+            jacobian2, row_values2, evaluated2 = analytic_res2
+        else:
+            jacobian2, row_values2, evaluated2 = _evaluate_jacobian_rows(
+                residuals, var_reg, should_stop=should_stop,
+            )
         active2, jac2, values2, _needs = _collect_regularized_rows(
             pairs, var_reg, jacobian2, row_values2, evaluated2,
             regularize=regularize, root_cut=_root_cut(var_reg),
@@ -1402,6 +1413,10 @@ def _seed_residual_rms(
     residuals = _flatten(items)
     if not residuals:
         return 0.0
+    from kenforma.solver._analytic_numpy_jacobian import try_build_analytic_system
+    analytic = try_build_analytic_system(items, var_reg)
+    if analytic is not None and analytic.n_rows == len(residuals):
+        return analytic.seed_rms()
     values = var_reg.full_substitution_dict()
     acc = 0.0
     n = 0

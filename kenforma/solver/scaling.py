@@ -595,8 +595,13 @@ class ScaledObjective:
         return e
 
     def jacobian(self, y: np.ndarray) -> np.ndarray:
-        """∂r̂/∂y by forward differences. ``y`` is O(1)."""
+        """∂r̂/∂y — exact analytic when available, else forward differences."""
         y = np.asarray(y, dtype=float)
+        analytic_fn = getattr(self.system, 'analytic_residuals_and_jacobian', None)
+        if callable(analytic_fn):
+            _r, jac_x = analytic_fn(self.to_x(y))
+            if jac_x.shape == (self.weights.size, y.size) and np.isfinite(jac_x).all():
+                return (jac_x * self.scales[None, :]) * self.weights[:, None]
         r0 = self.residual_hat(y)
         eps = 1e-7
         jac = np.zeros((r0.size, y.size), dtype=float)
