@@ -48,13 +48,16 @@ def test_step_meta_disk_cache_roundtrip_merge_and_opt_out(
     p_bbox = disk_cache.save_step_meta_to_disk(digest, bbox_si=bbox)
     assert p_bbox is not None and p_bbox.is_file()
 
-    # Merging face_suffixes preserves bbox_si and isolates s1_ver=1 vs s1_ver=2
-    disk_cache.save_step_meta_to_disk(digest, s1_ver=1, face_suffixes=('plane_0', 'plane_1'))
-    disk_cache.save_step_meta_to_disk(digest, s1_ver=2, face_suffixes=('plane_1', 'plane_0'))
+    # Merging face_suffixes + boolean flags preserves bbox_si and isolates s1_ver=1 vs s1_ver=2
+    disk_cache.save_step_meta_to_disk(digest, s1_ver=1, face_suffixes=('plane_0', 'plane_1'), validated=True)
+    disk_cache.save_step_meta_to_disk(digest, s1_ver=2, face_suffixes=('plane_1', 'plane_0'), has_pmi=False, has_colors=False)
     loaded = disk_cache.load_step_meta_from_disk(digest)
     assert disk_cache.parse_cached_bbox_si(loaded) == bbox
     assert disk_cache.parse_cached_face_suffixes(loaded, 1) == ('plane_0', 'plane_1')
     assert disk_cache.parse_cached_face_suffixes(loaded, 2) == ('plane_1', 'plane_0')
+    assert disk_cache.parse_cached_bool(loaded, 'validated') is True
+    assert disk_cache.parse_cached_bool(loaded, 'has_pmi') is False
+    assert disk_cache.parse_cached_bool(loaded, 'has_colors') is False
 
     # Env opt-out disables both reads and writes
     monkeypatch.setenv('KENFORMA_DISABLE_STEP_IMPORT_CACHE', '1')
@@ -100,14 +103,12 @@ def test_occ_disk_meta_cache_bypasses_step_reader_after_clear_and_invalidates_sa
     # Simulate fresh process: wipe all in-memory caches
     step_import.clear_step_import_cache()
 
-    # Warm disk hit: ZERO STEPControl_Reader invocations for propagate_import_faces & bbox
-    from kenforma.geometry.registry import FaceRegistry
-
-    fresh_reg = FaceRegistry()
-    step_import.propagate_import_faces(fresh_reg, n1, p1)
-    bb2 = step_import.imported_node_bbox_si(p1, n1)
+    # Warm disk hit: FULL Part.import_step() + propagate_import_faces + bbox -> ZERO STEPControl_Reader calls
+    p2 = Part(name='Warm', units=UnitSystem('mm', 'degree'), material=Material.aluminum(), registry=ColorRegistry())
+    n2 = p2.import_step(str(step_path), name='Body')
+    bb2 = step_import.imported_node_bbox_si(p2, n2)
     assert reader_creations == 1
-    assert sorted(f.identifier for f in fresh_reg.all_faces()) == sorted(f.identifier for f in p1.named_faces())
+    assert sorted(f.identifier for f in p2.named_faces()) == sorted(f.identifier for f in p1.named_faces())
     assert bb2 == bb1
 
     # Same-size, same-mtime byte rewrite MUST miss disk cache (content-addressed SHA-256)
@@ -122,9 +123,8 @@ def test_occ_disk_meta_cache_bypasses_step_reader_after_clear_and_invalidates_sa
     os.utime(step_path, ns=(orig_stat.st_atime_ns, orig_stat.st_mtime_ns))
 
     step_import.clear_step_import_cache()
-    rewritten_reg = FaceRegistry()
-    with pytest.warns(step_import.StepContentChangedWarning):
-        step_import.propagate_import_faces(rewritten_reg, n1, p1)
-    bb3 = step_import.imported_node_bbox_si(p1, n1)
+    p3 = Part(name='Rewritten', units=UnitSystem('mm', 'degree'), material=Material.aluminum(), registry=ColorRegistry())
+    n3 = p3.import_step(str(step_path), name='Body')
+    bb3 = step_import.imported_node_bbox_si(p3, n3)
     assert reader_creations == 2
     assert bb3 is not None and (bb3[1][0] - bb3[0][0]) * 1000.0 == pytest.approx(80.0, abs=0.5)

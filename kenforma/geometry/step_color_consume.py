@@ -239,12 +239,22 @@ def consume_imported_colors(part, node) -> int:
         return 0
     if not color_consume_available():
         return 0
+    from kenforma.geometry._step_meta_disk_cache import (
+        load_step_meta_from_disk,
+        parse_cached_bool,
+        save_step_meta_to_disk,
+        step_reader_is_monkeypatched,
+    )
+    from kenforma.geometry.step_import import _resolve_step_for_node
+
     try:
-        step_shape, _n_roots, resolved, _digest = read_step_for_node(
-            part, node)
+        resolved, digest = _resolve_step_for_node(part, node)
     except (StepImportError, *_pmi_unwrapped_errors()):
         return 0
     except Exception:                              # noqa: BLE001
+        return 0
+    monkeypatched = step_reader_is_monkeypatched()
+    if not monkeypatched and parse_cached_bool(load_step_meta_from_disk(digest), 'has_colors') is False:
         return 0
 
     # Geometry-only STEP (two-box / default box) has no colour
@@ -252,6 +262,16 @@ def consume_imported_colors(part, node) -> int:
     # skip before the CAF hop, not after a crash. Painted
     # files name COLOUR_RGB or DRAUGHTING_PRE_DEFINED_COLOUR.
     if not _step_has_colour_rgb(resolved):
+        if not monkeypatched:
+            save_step_meta_to_disk(digest, has_colors=False)
+        return 0
+
+    try:
+        step_shape, _n_roots, resolved, digest = read_step_for_node(
+            part, node)
+    except (StepImportError, *_pmi_unwrapped_errors()):
+        return 0
+    except Exception:                              # noqa: BLE001
         return 0
 
     try:
@@ -273,7 +293,10 @@ def consume_imported_colors(part, node) -> int:
         return 0
 
     try:
-        return _consume_colors(part, doc, s1_pairs)
+        painted = _consume_colors(part, doc, s1_pairs)
+        if painted > 0 and not monkeypatched:
+            save_step_meta_to_disk(digest, has_colors=True)
+        return painted
     except _pmi_unwrapped_errors():
         return 0
     except Exception:                              # noqa: BLE001

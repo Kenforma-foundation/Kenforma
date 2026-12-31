@@ -54,12 +54,27 @@ def import_step(
     assert_step_location_allowed(resolved, self.classification)
 
     if occ_available():
-        read_step_compound(
-            resolved,
-            fast_import=bool(fast_import),
-            progress_callback=progress_callback,
-            content_hash=digest,
+        from kenforma.geometry._step_meta_disk_cache import (
+            load_step_meta_from_disk,
+            parse_cached_bool,
+            save_step_meta_to_disk,
+            step_reader_is_monkeypatched,
         )
+
+        skip_read = (
+            progress_callback is None
+            and not step_reader_is_monkeypatched()
+            and parse_cached_bool(load_step_meta_from_disk(digest), 'validated') is True
+        )
+        if not skip_read:
+            read_step_compound(
+                resolved,
+                fast_import=bool(fast_import),
+                progress_callback=progress_callback,
+                content_hash=digest,
+            )
+            if not fast_import and not step_reader_is_monkeypatched():
+                save_step_meta_to_disk(digest, validated=True)
 
     params = {
         'path': _author_path(path),

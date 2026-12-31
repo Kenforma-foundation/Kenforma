@@ -88,12 +88,23 @@ def parse_cached_face_suffixes(data: dict[str, Any] | None, s1_ver: int) -> tupl
     return None
 
 
+def parse_cached_bool(data: dict[str, Any] | None, key: str) -> bool | None:
+    """Extract an optional boolean flag (``validated``/``has_pmi``/``has_colors``)."""
+    if not isinstance(data, dict) or key not in data:
+        return None
+    val = data[key]
+    return bool(val) if isinstance(val, bool) else None
+
+
 def save_step_meta_to_disk(
     content_hash: str,
     *,
     bbox_si: Any = None,
     s1_ver: int | None = None,
     face_suffixes: Sequence[str] | None = None,
+    validated: bool | None = None,
+    has_pmi: bool | None = None,
+    has_colors: bool | None = None,
 ) -> Path | None:
     """Atomically merge and write STEP metadata JSON for *content_hash*."""
     if not step_meta_cache_enabled() or not content_hash:
@@ -114,6 +125,11 @@ def save_step_meta_to_disk(
         payload['face_suffixes'] = existing['face_suffixes']
     if by_ver:
         payload['face_suffixes_by_ver'] = by_ver
+    for flag_key, flag_val in (('validated', validated), ('has_pmi', has_pmi), ('has_colors', has_colors)):
+        if flag_val is not None:
+            payload[flag_key] = bool(flag_val)
+        elif isinstance(existing.get(flag_key), bool):
+            payload[flag_key] = existing[flag_key]
     tmp_path = target.with_name(f'{target.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex}.json')
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
