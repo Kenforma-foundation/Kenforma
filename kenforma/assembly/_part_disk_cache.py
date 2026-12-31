@@ -1,4 +1,4 @@
-"""On-disk content-addressed ``Part`` pickle snapshot cache.
+"""On-disk HMAC-SHA256-signed content-addressed ``Part`` pickle snapshot cache.
 
 Eliminates redundant Python/sketch/extrude execution for unchanged child
 ``.kenforma`` parts across repeated assembly loads. Zero eager OCC imports.
@@ -7,10 +7,12 @@ Eliminates redundant Python/sketch/extrude execution for unchanged child
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 from pathlib import Path
 import pickle
 import re
+import secrets
 import sys
 from typing import Any, Optional
 import uuid
@@ -20,6 +22,9 @@ from kenforma.assembly.insert_memo import UNCACHEABLE, freeze_parameters, memo_e
 PART_DISK_CACHE_DISABLE_ENV = 'KENFORMA_DISABLE_PART_DISK_CACHE'
 PART_DISK_CACHE_DIR_ENV = 'KENFORMA_PART_CACHE_DIR'
 _SCHEMA_VERSION = 1
+_ENVELOPE_MAGIC = b'KFPK1\x00'
+_MAC_LEN = 32
+_KEY_CACHE: dict[Path, bytes] = {}
 
 _REL_IMPORT_RE = re.compile(r'^\s*from\s+\.', re.MULTILINE)
 _IMPORT_MOD_RE = re.compile(
@@ -51,6 +56,41 @@ def part_disk_cache_dir() -> Path:
     return (Path(xdg) if xdg else (Path.home() / '.cache')) / 'kenforma' / 'part_cache'
 
 
+def _get_or_create_hmac_key(*, create: bool) -> Optional[bytes]:
+    key_path = part_disk_cache_dir().parent / '.part_cache_key'
+    cached = _KEY_CACHE.get(key_path)
+    if cached is not None and key_path.is_file():
+        return cached
+    if key_path.is_file():
+        try:
+            raw = key_path.read_bytes()
+            if len(raw) >= _MAC_LEN:
+                _KEY_CACHE[key_path] = raw
+                return raw
+        except OSError:
+            return None
+    if not create:
+        return None
+    key = secrets.token_bytes(_MAC_LEN)
+    try:
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = key_path.parent / f'.part_cache_key.{os.getpid()}.{uuid.uuid4().hex}.tmp'
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fd, key)
+        finally:
+            os.close(fd)
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, key_path)
+        _KEY_CACHE[key_path] = key
+        return key
+    except OSError:
+        return None
+
+
 def sha256_file(path: Path) -> Optional[str]:
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -73,28 +113,22 @@ def source_has_local_imports(source_text: str, part_path: Path) -> bool:
 
 
 def compute_part_disk_cache_key(
-    path: str | Path,
-    *,
-    source_sha256: Optional[str],
-    parameters: Any,
-    params: Any,
-    configuration: Optional[str],
-    runner_fp: tuple,
+    path: str | Path, *, source_sha256: Optional[str], parameters: Any,
+    params: Any, configuration: Optional[str], runner_fp: tuple,
 ) -> Optional[str]:
     """Compute SHA-256 disk-cache key, or ``None`` if inputs are uncacheable."""
     if not source_sha256:
         return None
-    frozen_parameters = freeze_parameters(parameters)
-    frozen_params = freeze_parameters(params)
-    if frozen_parameters is UNCACHEABLE or frozen_params is UNCACHEABLE:
+    f_parameters, f_params = freeze_parameters(parameters), freeze_parameters(params)
+    if f_parameters is UNCACHEABLE or f_params is UNCACHEABLE:
         return None
     try:
         resolved = str(Path(path).resolve())
     except OSError:
         return None
     key_tuple = (
-        _SCHEMA_VERSION, resolved, source_sha256, frozen_parameters,
-        frozen_params, configuration, runner_fp, sys.version_info[:2],
+        _SCHEMA_VERSION, resolved, source_sha256, f_parameters,
+        f_params, configuration, runner_fp, sys.version_info[:2],
     )
     return hashlib.sha256(repr(key_tuple).encode('utf-8')).hexdigest()
 
@@ -161,22 +195,33 @@ def _restore_part_links(part: Any) -> None:
 
 
 def load_part_snapshot(cache_key: Optional[str]) -> Optional[dict[str, Any]]:
-    """Load and validate a cached ``Part`` snapshot, returning ``None`` on miss or error."""
+    """Verify HMAC-SHA256 signature, then load and validate a cached ``Part`` snapshot."""
     if not cache_key or not part_disk_cache_enabled():
         return None
     target = part_disk_cache_dir() / f'{cache_key}.kfpkl'
     if not target.is_file():
         return None
+    hmac_key = _get_or_create_hmac_key(create=False)
+    if hmac_key is None:
+        return None
     try:
-        payload = pickle.loads(target.read_bytes())
+        raw = target.read_bytes()
+    except OSError:
+        return None
+    mlen = len(_ENVELOPE_MAGIC)
+    hlen = mlen + _MAC_LEN
+    if len(raw) <= hlen or raw[:mlen] != _ENVELOPE_MAGIC:
+        return None
+    if not hmac.compare_digest(raw[mlen:hlen], hmac.new(hmac_key, raw[hlen:], hashlib.sha256).digest()):
+        return None
+    try:
+        payload = pickle.loads(raw[hlen:])
     except Exception:
         return None
     if not isinstance(payload, dict) or payload.get('schema_version') != _SCHEMA_VERSION:
         return None
     dep_hashes = payload.get('dep_hashes')
-    if not isinstance(dep_hashes, dict) or any(
-        sha256_file(Path(dp)) != exp for dp, exp in dep_hashes.items()
-    ):
+    if not isinstance(dep_hashes, dict) or any(sha256_file(Path(dp)) != exp for dp, exp in dep_hashes.items()):
         return None
     part = payload.get('part')
     if part is None:
@@ -186,17 +231,12 @@ def load_part_snapshot(cache_key: Optional[str]) -> Optional[dict[str, Any]]:
 
 
 def save_part_snapshot(
-    cache_key: Optional[str],
-    part: Any,
-    part_path: str | Path,
-    *,
-    errors: tuple[str, ...] = (),
-    warnings: tuple[str, ...] = (),
-    classification: Any = None,
-    sketch_results: tuple[Any, ...] = (),
+    cache_key: Optional[str], part: Any, part_path: str | Path, *,
+    errors: tuple[str, ...] = (), warnings: tuple[str, ...] = (),
+    classification: Any = None, sketch_results: tuple[Any, ...] = (),
     idle_sketches: Optional[dict[Any, Any]] = None,
 ) -> bool:
-    """Atomically persist a ``Part`` snapshot to disk; silently skips unpicklable parts."""
+    """Atomically sign (HMAC-SHA256) and persist a ``Part`` snapshot to disk."""
     if not cache_key or part is None or not part_disk_cache_enabled():
         return False
     p = Path(part_path)
@@ -207,29 +247,25 @@ def save_part_snapshot(
     if source_has_local_imports(src_text, p):
         return False
     dep_hashes = _collect_dep_hashes(part, p.parent)
-    if dep_hashes is None:
+    hmac_key = _get_or_create_hmac_key(create=True) if dep_hashes is not None else None
+    if dep_hashes is None or hmac_key is None:
         return False
     payload: dict[str, Any] = {
-        'schema_version': _SCHEMA_VERSION,
-        'dep_hashes': dep_hashes,
-        'part': part,
-        'errors': tuple(errors),
-        'warnings': tuple(warnings),
-        'classification': classification,
-        'sketch_results': tuple(sketch_results),
-        'idle_sketches': dict(idle_sketches or {}),
+        'schema_version': _SCHEMA_VERSION, 'dep_hashes': dep_hashes, 'part': part,
+        'errors': tuple(errors), 'warnings': tuple(warnings), 'classification': classification,
+        'sketch_results': tuple(sketch_results), 'idle_sketches': dict(idle_sketches or {}),
     }
     try:
         blob = _strip_and_pickle(payload, part)
     except (pickle.PicklingError, TypeError, AttributeError):
         return False
+    signed = _ENVELOPE_MAGIC + hmac.new(hmac_key, blob, hashlib.sha256).digest() + blob
     cache_dir = part_disk_cache_dir()
     tmp_path = cache_dir / f'{cache_key}.{os.getpid()}.{uuid.uuid4().hex}.tmp'
-    target = cache_dir / f'{cache_key}.kfpkl'
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
-        tmp_path.write_bytes(blob)
-        os.replace(tmp_path, target)
+        tmp_path.write_bytes(signed)
+        os.replace(tmp_path, cache_dir / f'{cache_key}.kfpkl')
         return True
     except OSError:
         try:
