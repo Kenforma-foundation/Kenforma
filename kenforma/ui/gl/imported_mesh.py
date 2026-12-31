@@ -224,21 +224,33 @@ def _mesh_draw_ranges(meshes: ImportedMeshSet, default_albedo: tuple) -> list:
 
 
 def packed_arrays(meshes: ImportedMeshSet):
-    """Concatenate meshes into GL-uploadable arrays, or ``None``."""
+    """Concatenate meshes into GL-uploadable arrays via vectorized NumPy indexing, or ``None``."""
     if meshes is None or meshes.is_empty():
         return None
-    positions = []
-    normals = []
+    pos_chunks = []
+    nrm_chunks = []
     for mesh in meshes:
-        for (a, b, c), normal in zip(mesh.indices, mesh.normals):
-            for index in (a, b, c):
-                positions.append(mesh.positions[index])
-                normals.append(normal)
-    if not positions:
+        idx = np.asarray(mesh.indices, dtype=np.int32)
+        if idx.size == 0:
+            continue
+        idx = idx.reshape(-1, 3)
+        pos = np.asarray(mesh.positions, dtype=np.float32).reshape(-1, 3)
+        nrm = np.asarray(mesh.normals, dtype=np.float32).reshape(-1, 3)
+        n_tri = min(idx.shape[0], nrm.shape[0])
+        if n_tri <= 0:
+            continue
+        pos_chunks.append(pos[idx[:n_tri].reshape(-1)])
+        nrm_chunks.append(np.repeat(nrm[:n_tri], 3, axis=0))
+    if not pos_chunks:
         return None
+    if len(pos_chunks) == 1:
+        return (
+            np.ascontiguousarray(pos_chunks[0], dtype=np.float32),
+            np.ascontiguousarray(nrm_chunks[0], dtype=np.float32),
+        )
     return (
-        np.asarray(positions, dtype=np.float32),
-        np.asarray(normals, dtype=np.float32),
+        np.ascontiguousarray(np.concatenate(pos_chunks, axis=0), dtype=np.float32),
+        np.ascontiguousarray(np.concatenate(nrm_chunks, axis=0), dtype=np.float32),
     )
 
 

@@ -17,7 +17,7 @@ in ``kenforma.ui.gl.imported_mesh``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from kenforma.geometry.step_import import (
     StepImportError,
@@ -49,9 +49,9 @@ class TessellationMesh:
     """
 
     feature_name: str
-    positions: list
-    indices: list
-    normals: list
+    positions: Any
+    indices: Any
+    normals: Any
     bbox_si: Optional[tuple] = None
     n_roots: int = 1
     albedo: Optional[tuple] = None
@@ -261,23 +261,35 @@ def _apply_overlay_pose(part, meshes, instance_transform=None):
 def _transformed_overlay_mesh(mesh, R, t) -> TessellationMesh:
     """A new mesh with ``R @ p + t`` applied. ``mesh`` is not written."""
     import numpy as np
-    positions = [
-        tuple(float(v) for v in (R @ np.asarray(p, dtype=float) + t))
-        for p in mesh.positions
-    ]
-    normals = [
-        _unit_normal_vec(R @ np.asarray(n, dtype=float))
-        for n in mesh.normals
-    ]
+    pos_in = np.asarray(mesh.positions, dtype=np.float64).reshape(-1, 3)
+    if pos_in.shape[0] > 0:
+        positions = np.ascontiguousarray(pos_in @ R.T + t, dtype=np.float32)
+    else:
+        positions = np.empty((0, 3), dtype=np.float32)
+    nrm_in = np.asarray(mesh.normals, dtype=np.float64).reshape(-1, 3)
+    if nrm_in.shape[0] > 0:
+        nrm_rot = nrm_in @ R.T
+        lens = np.linalg.norm(nrm_rot, axis=1, keepdims=True)
+        safe = np.where(lens > 1e-12, lens, 1.0)
+        normals = np.ascontiguousarray(
+            np.where(lens > 1e-12, nrm_rot / safe, np.array([[0.0, 0.0, 1.0]])),
+            dtype=np.float32,
+        )
+    else:
+        normals = np.empty((0, 3), dtype=np.float32)
+    idx_raw = mesh.indices
+    indices = (
+        idx_raw if isinstance(idx_raw, np.ndarray) and idx_raw.dtype == np.int32
+        else np.ascontiguousarray(idx_raw, dtype=np.int32).reshape(-1, 3)
+    )
     bbox = None
     if mesh.bbox_si is not None:
         lo, hi = mesh.bbox_si
         xs, ys, zs = (lo[0], hi[0]), (lo[1], hi[1]), (lo[2], hi[2])
-        corners = [
-            R @ np.array((x, y, z), dtype=float) + t
-            for x in xs for y in ys for z in zs
-        ]
-        pts = np.stack(corners, axis=0)
+        corners = np.array(
+            [(x, y, z) for x in xs for y in ys for z in zs], dtype=np.float64,
+        )
+        pts = corners @ R.T + t
         bbox = (
             (float(pts[:, 0].min()), float(pts[:, 1].min()),
              float(pts[:, 2].min())),
@@ -287,10 +299,11 @@ def _transformed_overlay_mesh(mesh, R, t) -> TessellationMesh:
     return TessellationMesh(
         feature_name=mesh.feature_name,
         positions=positions,
-        indices=list(mesh.indices),
+        indices=indices,
         normals=normals,
         bbox_si=bbox,
         n_roots=mesh.n_roots,
+        albedo=mesh.albedo,
     )
 
 
@@ -355,7 +368,20 @@ def _extract_triangles(shape) -> tuple:
             indices.append((a, b, c))
             normals.append(_unit_normal(p1, p2, p3))
 
-    return positions, indices, normals
+    import numpy as np
+    pos_arr = (
+        np.ascontiguousarray(positions, dtype=np.float32).reshape(-1, 3)
+        if positions else np.empty((0, 3), dtype=np.float32)
+    )
+    idx_arr = (
+        np.ascontiguousarray(indices, dtype=np.int32).reshape(-1, 3)
+        if indices else np.empty((0, 3), dtype=np.int32)
+    )
+    nrm_arr = (
+        np.ascontiguousarray(normals, dtype=np.float32).reshape(-1, 3)
+        if normals else np.empty((0, 3), dtype=np.float32)
+    )
+    return pos_arr, idx_arr, nrm_arr
 
 
 def _triangulation_nodes(triangulation, transform) -> list:
