@@ -128,3 +128,22 @@ def test_occ_disk_meta_cache_bypasses_step_reader_after_clear_and_invalidates_sa
     bb3 = step_import.imported_node_bbox_si(p3, n3)
     assert reader_creations == 2
     assert bb3 is not None and (bb3[1][0] - bb3[0][0]) * 1000.0 == pytest.approx(80.0, abs=0.5)
+
+    # fast_import=True caches validated_fast=True -> 0 reader calls on warm launch,
+    # while fast_import=False still validates once when only validated_fast=True is cached.
+    fast_step = tmp_path / 'vendor_fast.step'
+    assert export_step(_make_box_part('VendorBox', 55.0), str(fast_step)).success
+    step_import.clear_step_import_cache()
+    pf1 = Part(name='FastCold', units=UnitSystem('mm', 'degree'), material=Material.aluminum(), registry=ColorRegistry())
+    pf1.import_step(str(fast_step), name='Vendor', fast_import=True)
+    assert reader_creations == 3
+
+    step_import.clear_step_import_cache()
+    pf2 = Part(name='FastWarm', units=UnitSystem('mm', 'degree'), material=Material.aluminum(), registry=ColorRegistry())
+    pf2.import_step(str(fast_step), name='Vendor', fast_import=True)
+    assert reader_creations == 3
+
+    step_import.clear_step_import_cache()
+    pf3 = Part(name='FullUpgrade', units=UnitSystem('mm', 'degree'), material=Material.aluminum(), registry=ColorRegistry())
+    pf3.import_step(str(fast_step), name='Vendor', fast_import=False)
+    assert reader_creations == 4
