@@ -5526,6 +5526,17 @@ class KenformaMainWindow(QMainWindow):
         # first, before this attribute exists.
         self._viewport.status_message.connect(self._statusbar.show_message)
         self._statusbar.message_clicked.connect(self._jump_to_edit_debug_feature)
+        from kenforma.ui._async_load_worker import attach_async_load_progress
+        self._async_load_progress = attach_async_load_progress(self._statusbar)
+        self._async_load_worker = None
+
+    def run_file_async(self, path, *, prewarm_occ: bool = False) -> int:
+        from kenforma.ui._async_load_worker import run_window_file_async
+        return run_window_file_async(self, path, prewarm_occ=prewarm_occ)
+
+    def open_file_async(self, path, *, prewarm_occ: bool = False) -> int:
+        self._current_file = Path(path)
+        return self.run_file_async(path, prewarm_occ=prewarm_occ)
 
     # ── Section view ──────────────────────────────────────────────────────────
     #
@@ -23060,6 +23071,8 @@ class KenformaMainWindow(QMainWindow):
                 shutdown_preview_rebuild,
             )
             shutdown_preview_rebuild(self)
+            from kenforma.ui._async_load_worker import shutdown_window_async_load
+            shutdown_window_async_load(self)
             # Clean close, including Discard. The recovery file has
             # done its job. Cancel leaves it, so the work is still
             # on disk if the process dies before the next close.
