@@ -158,8 +158,6 @@ from kenforma.export._step.evaluator import (
     refuse_style_spline_step_export_on_part,
 )
 
-_ORIG_FEATURE_EVALUATOR_EVALUATE = FeatureEvaluator.evaluate
-
 from kenforma.export._step.sweep import (
     _sharp_polyline_legs,
     _make_pipe_shell,
@@ -871,7 +869,6 @@ def _step_output_cache_key(part, config: StepExportConfig) -> Optional[str]:
         if (
             _bind_active_faces is not _pmi_mod._bind_active_faces
             or _resolved_organization is not _writer_mod._resolved_organization
-            or FeatureEvaluator.evaluate is not _ORIG_FEATURE_EVALUATOR_EVALUATE
         ):
             return None
 

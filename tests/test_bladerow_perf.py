@@ -276,11 +276,17 @@ def _product_solid_and_step(part, dest):
         captured['warnings'] = list(self.warnings)
         return compound, shapes
 
+    prev_step_cache = os.environ.get('KENFORMA_STEP_CACHE')
+    os.environ['KENFORMA_STEP_CACHE'] = '0'
     FeatureEvaluator.evaluate = wrapped
     try:
         result = export_step(part, dest)
     finally:
         FeatureEvaluator.evaluate = original
+        if prev_step_cache is None:
+            os.environ.pop('KENFORMA_STEP_CACHE', None)
+        else:
+            os.environ['KENFORMA_STEP_CACHE'] = prev_step_cache
     assert result.success, result.errors
     assert captured['warnings'] == []
     return captured['solid'], dest.read_bytes()
