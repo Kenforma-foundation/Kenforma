@@ -701,10 +701,22 @@ class FeatureEvaluator(
         if (part_has_lip_groove(self) or part_has_body_op(self)
                 or self._track_history):
             use_cache = False
+        freeze_through = None
+        freeze_hook = getattr(self._part, '_freeze_through_index', None)
+        if callable(freeze_hook):
+            freeze_through = freeze_hook()
+        freeze_force_rebuild = bool(
+            getattr(self._part, '_freeze_force_rebuild', False)
+        )
+
         prefix_hashes = None
         persistent_key = None
         persistent_active = bool(
-            use_cache and stop_after is None and self._persistent_cache is not None
+            use_cache
+            and stop_after is None
+            and freeze_through is None
+            and not freeze_force_rebuild
+            and self._persistent_cache is not None
         )
         if persistent_active:
             try:
@@ -725,6 +737,8 @@ class FeatureEvaluator(
                 drop_pending_checkpoints()
             if (
                 stop_after is None
+                and freeze_through is None
+                and not freeze_force_rebuild
                 and self._subdag_cache is None
                 and not self._prefix_checkpoints_explicit
             ):
@@ -804,45 +818,6 @@ class FeatureEvaluator(
 
         current_solid = None
         resume_after = -1
-        freeze_through = None
-        freeze_hook = getattr(self._part, '_freeze_through_index', None)
-        if callable(freeze_hook):
-            freeze_through = freeze_hook()
-        if subdag_active and prefix_hashes is not None:
-            subdag_hit = self._subdag_cache.find_longest_prefix(
-                prefix_hashes, through_at_most=stop_index,
-            )
-            if subdag_hit is not None:
-                hit_idx, ckpt = subdag_hit
-                if stop_index is None or hit_idx <= stop_index:
-                    resume_after = hit_idx
-                    self._last_subdag_resume_index = hit_idx
-                    current_solid = self._subdag_cache.restore_shape(ckpt)
-                    self._warnings.extend(ckpt.warnings)
-        if prefix_ckpt_active and resume_after < 0 and prefix_hashes is not None:
-            p_idx, p_solid = self._try_resume_prefix_checkpoint(
-                prefix_hashes, stop_index,
-            )
-            if p_idx >= 0 and p_solid is not None:
-                resume_after = p_idx
-                current_solid = p_solid
-        _prefix_ckpts_stored = 0
-        _prefix_features_rebuilt = 0
-        if prefix_hashes is not None and resume_after < 0 and checkpoints_enabled():
-            restored = load_latest_checkpoint(
-                self, prefix_hashes=prefix_hashes,
-                through_at_most=stop_index,
-            )
-            if restored is not None:
-                resume_after, current_solid, prefix_warnings = restored
-                if stop_index is not None and resume_after > stop_index:
-                    # through_at_most should already cap the probe.
-                    # Discard a later prefix rather than emit a
-                    # full-model solid for an earlier stop_after.
-                    resume_after = -1
-                    current_solid = None
-                else:
-                    self._warnings.extend(prefix_warnings)
         # freeze_through and occurrence_of both count raw _features
         # positions (suppressed nodes keep their slots). Seed the
         # frozen prefix only when this walk includes the bar.
@@ -856,12 +831,6 @@ class FeatureEvaluator(
             freeze_through is not None
             and (stop_index is None or stop_index >= freeze_through)
             and (rollback_index is None or rollback_index >= freeze_through)
-        )
-        copy_frozen = getattr(self._part, '_copy_frozen_solid', None)
-        frozen_solid = (
-            copy_frozen()
-            if freeze_prefix_in_walk and callable(copy_frozen)
-            else None
         )
         # Fail closed: a warned, refused, or ERROR-marked prefix
         # feature must not publish a reusable frozen solid, and a
@@ -879,7 +848,59 @@ class FeatureEvaluator(
                 drop = getattr(self._part, '_invalidate_frozen_cache', None)
                 if callable(drop):
                     drop()
-                frozen_solid = None
+        if subdag_active and prefix_hashes is not None:
+            subdag_hit = self._subdag_cache.find_longest_prefix(
+                prefix_hashes, through_at_most=stop_index,
+            )
+            if subdag_hit is not None:
+                hit_idx, ckpt = subdag_hit
+                if stop_index is None or hit_idx <= stop_index:
+                    resume_after = hit_idx
+                    self._last_subdag_resume_index = hit_idx
+                    current_solid = self._subdag_cache.restore_shape(ckpt)
+                    self._warnings.extend(ckpt.warnings)
+        copy_frozen = getattr(self._part, '_copy_frozen_solid', None)
+        frozen_solid = (
+            copy_frozen()
+            if freeze_prefix_in_walk and not prefix_failed and callable(copy_frozen)
+            else None
+        )
+        _prefix_ckpts_stored = 0
+        _prefix_features_rebuilt = 0
+        ckpt_cap = stop_index
+        if freeze_through is not None:
+            bar_cap = freeze_through - 1
+            ckpt_cap = bar_cap if ckpt_cap is None else min(ckpt_cap, bar_cap)
+        can_resume_ckpt = (
+            prefix_hashes is not None
+            and resume_after < 0
+            and not prefix_failed
+            and not freeze_force_rebuild
+            and frozen_solid is None
+            and (freeze_through is None or (freeze_prefix_in_walk and ckpt_cap >= 0))
+        )
+        if prefix_ckpt_active and can_resume_ckpt and freeze_through is None:
+            p_idx, p_solid = self._try_resume_prefix_checkpoint(
+                prefix_hashes, ckpt_cap,
+            )
+            if p_idx >= 0 and p_solid is not None:
+                resume_after = p_idx
+                current_solid = p_solid
+        if can_resume_ckpt and resume_after < 0 and checkpoints_enabled():
+            restored = load_latest_checkpoint(
+                self, prefix_hashes=prefix_hashes,
+                through_at_most=ckpt_cap,
+            )
+            if restored is not None:
+                resume_after, current_solid, prefix_warnings = restored
+                if ckpt_cap is not None and resume_after > ckpt_cap:
+                    # through_at_most should already cap the probe.
+                    # Discard a later prefix rather than emit a
+                    # full-model solid for an earlier stop_after.
+                    resume_after = -1
+                    current_solid = None
+                else:
+                    self._warnings.extend(prefix_warnings)
         if (
             freeze_prefix_in_walk
             and frozen_solid is not None
@@ -1025,6 +1046,10 @@ class FeatureEvaluator(
                             self._part, '_invalidate_frozen_cache', None)
                         if callable(drop):
                             drop()
+                        try:
+                            self._part._freeze_force_rebuild = True
+                        except AttributeError:
+                            pass
                     raise
                 except Exception as e:
                     # Deliberately broad: OCC/PythonOCC raises a wide variety
@@ -1043,6 +1068,10 @@ class FeatureEvaluator(
                             self._part, '_invalidate_frozen_cache', None)
                         if callable(drop):
                             drop()
+                        try:
+                            self._part._freeze_force_rebuild = True
+                        except AttributeError:
+                            pass
                     self._warnings.append(
                         f"Feature '{node.name}' (kind={node.kind}): {e}"
                     )
@@ -1113,8 +1142,14 @@ class FeatureEvaluator(
             builder.Add(compound, current_solid)
             shapes.append(current_solid)
 
+        if freeze_force_rebuild and not prefix_failed and freeze_through is None:
+            try:
+                self._part._freeze_force_rebuild = False
+            except AttributeError:
+                pass
         if (
             stop_after is None
+            and freeze_through is None
             and use_cache
             and not prefix_failed
             and self._subdag_cache is None
