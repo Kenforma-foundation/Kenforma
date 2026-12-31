@@ -761,12 +761,26 @@ def _sidecar_faces(compound, part) -> list[dict]:
     return rows
 
 
-def verify_sidecar(compound, sidecar: dict, part=None) -> bool:
-    """True when the stored fingerprints still match ``compound``.
+def _faces_sha256(rows: list) -> str:
+    """Deterministic SHA-256 digest of sidecar ``faces`` rows."""
+    blob = json.dumps(rows, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return hashlib.sha256(blob).hexdigest()
 
-    This is a corruption guard, not a geometry check. Correctness
-    comes from the cache key. The sidecar only looks at bound faces
-    (a handful on a turbine) plus ``n_faces``. A mismatch is a miss.
+
+def verify_sidecar(
+    compound,
+    sidecar: dict,
+    part=None,
+    *,
+    brep_bytes: Optional[bytes] = None,
+) -> bool:
+    """True when the stored integrity check still matches ``compound``.
+
+    When ``brep_bytes`` is supplied and the sidecar carries ``brep_sha256``,
+    verifies the SHA-256 of ``brep_bytes`` (and ``faces_sha256`` if present)
+    plus ``format``, ``n_faces``, and index bounds — skipping the slow
+    per-face ``face_sort_key`` / ``BRepGProp`` loop. Falls back to
+    ``_fingerprints_match`` when ``brep_bytes`` or ``brep_sha256`` is absent.
     """
     if int(sidecar.get('format', -1)) != CACHE_FORMAT_VERSION:
         return False
@@ -780,6 +794,25 @@ def verify_sidecar(compound, sidecar: dict, part=None) -> bool:
         return False
     if sidecar.get('n_faces') not in (None, extent):
         return False
+    expected_brep = sidecar.get('brep_sha256')
+    if brep_bytes is not None and isinstance(expected_brep, str) and expected_brep:
+        if hashlib.sha256(brep_bytes).hexdigest() != expected_brep:
+            return False
+        expected_faces = sidecar.get('faces_sha256')
+        faces_intact = (
+            not isinstance(expected_faces, str)
+            or not expected_faces
+            or _faces_sha256(rows) == expected_faces
+        )
+        if faces_intact:
+            for row in rows:
+                try:
+                    index = int(row['index'])
+                except (KeyError, TypeError, ValueError):
+                    return False
+                if index < 1 or index > extent:
+                    return False
+            return True
     for row in rows:
         try:
             index = int(row['index'])
@@ -1271,8 +1304,9 @@ def load_evaluated(evaluator) -> Optional[tuple]:
         return None
     try:
         sidecar = json.loads(sidecar_path.read_text(encoding='utf-8'))
+        brep_bytes = kbc.read_bytes()
         expected = sidecar.get('kbc_sha256')
-        if expected and _sha256_file(kbc) != expected:
+        if expected and hashlib.sha256(brep_bytes).hexdigest() != expected:
             _record_miss()
             return None
         packed = _bintools_read(kbc)
@@ -1289,7 +1323,7 @@ def load_evaluated(evaluator) -> Optional[tuple]:
     except Exception:
         _record_miss()
         return None
-    if not verify_sidecar(compound, sidecar, part):
+    if not verify_sidecar(compound, sidecar, part, brep_bytes=brep_bytes):
         _record_miss()
         return None
     evaluator._warnings = list(sidecar.get('warnings') or [])
@@ -1364,6 +1398,7 @@ def store_evaluated(evaluator, compound, shapes) -> bool:
         added = 0
         try:
             _bintools_write(packed, tmp_kbc)
+            kbc_digest = _sha256_file(tmp_kbc)
             payload = {
                 'format': CACHE_FORMAT_VERSION,
                 'n_faces': int(_indexed_faces(compound).Size()),
@@ -1376,7 +1411,9 @@ def store_evaluated(evaluator, compound, shapes) -> bool:
                     {'name': str(name), 'none': shape is None}
                     for name, shape in surfaces
                 ],
-                'kbc_sha256': _sha256_file(tmp_kbc),
+                'kbc_sha256': kbc_digest,
+                'brep_sha256': kbc_digest,
+                'faces_sha256': _faces_sha256(faces),
                 'faces': faces,
                 'warnings': warnings,
             }
@@ -1575,6 +1612,7 @@ def _write_queued_checkpoint(job: dict) -> bool:
         added = 0
         try:
             _bintools_write(packed, tmp_kbc)
+            kbc_digest = _sha256_file(tmp_kbc)
             payload = {
                 'format': CACHE_FORMAT_VERSION,
                 'role': 'checkpoint',
@@ -1605,7 +1643,9 @@ def _write_queued_checkpoint(job: dict) -> bool:
                     }
                     for name, shape in job['surfaces']
                 ],
-                'kbc_sha256': _sha256_file(tmp_kbc),
+                'kbc_sha256': kbc_digest,
+                'brep_sha256': kbc_digest,
+                'faces_sha256': _faces_sha256(faces),
                 'faces': faces,
                 'warnings': job['warnings'],
             }
@@ -1852,8 +1892,9 @@ def load_checkpoint(evaluator, through: int, *, prefix_hash: Optional[str] = Non
         if _has_apply_failure_warning(
                 _without_skip_warnings(sidecar.get('warnings') or [])):
             return None
+        brep_bytes = kbc.read_bytes()
         expected = sidecar.get('kbc_sha256')
-        if expected and _sha256_file(kbc) != expected:
+        if expected and hashlib.sha256(brep_bytes).hexdigest() != expected:
             _drop_checkpoint_entry(kbc, sidecar_path)
             return None
         packed = _bintools_read(kbc)
@@ -1900,7 +1941,7 @@ def load_checkpoint(evaluator, through: int, *, prefix_hash: Optional[str] = Non
             return None
         if not current_none:
             compound = _wrap_like_evaluate(current_solid)
-            if not verify_sidecar(compound, sidecar, part):
+            if not verify_sidecar(compound, sidecar, part, brep_bytes=brep_bytes):
                 _drop_checkpoint_entry(kbc, sidecar_path)
                 return None
         elif sidecar.get('n_faces') not in (None, 0):
