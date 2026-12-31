@@ -41,9 +41,9 @@ CHECK = REPO_ROOT / 'ci' / 'check_occ_version.sh'
 
 INSTALL = 'Install kenforma and the test tools'
 OCC_STEP = 'Check pythonocc-core version'
-OCC_MODES = {'quick': 'warn', 'full': 'fail', 'fem': 'fail',
+OCC_MODES = {'quick-shard': 'warn', 'full': 'fail', 'fem': 'fail',
              'laptop-display': 'fail'}
-HARDWARE_JOBS = ('quick', 'full', 'fem', 'laptop-display')
+HARDWARE_JOBS = ('quick', 'quick-shard', 'full', 'fem', 'laptop-display')
 ACTIVATE = 'conda activate "$KF_CONDA_ENV"'
 HARD_ACTIVATE = 'conda activate kenforma'
 
@@ -265,8 +265,8 @@ def test_each_occ_env_pin_fails_when_reverted():
     dies(assert_no_hardcoded_kenforma_activate, hard)
 
     trial = copy.deepcopy(doc)
-    trial['jobs']['quick']['steps'] = [
-        step for step in trial['jobs']['quick']['steps']
+    trial['jobs']['quick-shard']['steps'] = [
+        step for step in trial['jobs']['quick-shard']['steps']
         if step.get('name') != OCC_STEP
     ]
     dies(assert_hardware_occ_steps, trial)
@@ -279,7 +279,7 @@ def test_each_occ_env_pin_fails_when_reverted():
     dies(assert_hardware_occ_steps, trial)
 
     trial = copy.deepcopy(doc)
-    _named(trial['jobs']['quick'], OCC_STEP)['run'] = (
+    _named(trial['jobs']['quick-shard'], OCC_STEP)['run'] = (
         'bash ci/check_occ_version.sh fail')
     dies(assert_hardware_occ_steps, trial)
 
@@ -289,7 +289,7 @@ def test_each_occ_env_pin_fails_when_reverted():
     dies(assert_hardware_occ_steps, trial)
 
     trial = copy.deepcopy(doc)
-    _named(trial['jobs']['quick'], OCC_STEP)['continue-on-error'] = True
+    _named(trial['jobs']['quick-shard'], OCC_STEP)['continue-on-error'] = True
     dies(assert_hardware_occ_steps, trial)
 
     trial = copy.deepcopy(doc)

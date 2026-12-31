@@ -659,7 +659,7 @@ def test_hardware_still_collects_the_timing_node():
     # both must carry the exact same marker expression.
     for run, count in ((quick, 2), (full, 1)):
         assert '-m pytest tests ' in run or (
-            'scripts/shard_pytest_targets.py' in run and '--root tests' in run
+            'scripts/shard_pytest_targets.py' in run and '--test-dir tests' in run
         )
         assert '--deselect' not in run
         assert 'ci_targeted_subset' not in run

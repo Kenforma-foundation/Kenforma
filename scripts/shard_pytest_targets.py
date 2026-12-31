@@ -42,14 +42,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--shard', type=int, required=True, help='0-based shard index.')
     parser.add_argument('--total', type=int, default=3, help='Total number of shards (default: 3).')
     parser.add_argument('--file-list', type=Path, default=None, help='Newline-separated list of test files.')
-    parser.add_argument('--root', type=Path, default=Path('tests'), help='Root directory when --file-list is omitted.')
+    parser.add_argument('--test-dir', type=Path, default=Path('tests'), help='Test directory when --file-list is omitted.')
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.file_list is not None:
         raw = args.file_list.read_text(encoding='utf-8').splitlines()
         candidates = [line.strip() for line in raw if line.strip()]
     else:
-        candidates = discover_test_files(args.root)
+        candidates = discover_test_files(args.test_dir)
 
     selected = partition_targets(candidates, shard=args.shard, total=args.total)
     for item in selected:

@@ -559,7 +559,7 @@ jobs:
               -p no:cacheprovider
           else
             mapfile -t quick_targets < <("$RUNNER_TEMP/kf-venv/bin/python" scripts/shard_pytest_targets.py \
-              --shard "${QUICK_SHARD}" --total "${QUICK_TOTAL_SHARDS}" --root tests)
+              --shard "${QUICK_SHARD}" --total "${QUICK_TOTAL_SHARDS}" --test-dir tests)
             echo "Running full plain-tier shard ${QUICK_SHARD}/${QUICK_TOTAL_SHARDS} (${#quick_targets[@]} files)"
             "$RUNNER_TEMP/kf-venv/bin/python" -m pytest "${quick_targets[@]}" -v -rfE --durations=25 --tb=short -n 8 --dist worksteal \
               --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \

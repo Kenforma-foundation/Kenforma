@@ -446,11 +446,11 @@ def _extras_include_ui(code: str) -> bool:
 # including the Qt pin record. The quick xvfb display step is
 # continue-on-error on CPU runners only (CI-tier quarantine).
 _ADVISORY_RUFF = {
-    'quick': 'ruff check (advisory, full tree)',
+    'quick-shard': 'ruff check (advisory, full tree)',
     'full': 'ruff check',
 }
 _NON_FATAL = {
-    'quick': (_ADVISORY_RUFF['quick'], 'Pre-warm the assertion-rewrite cache'),
+    'quick-shard': (_ADVISORY_RUFF['quick-shard'], 'Pre-warm the assertion-rewrite cache'),
     'full': (_ADVISORY_RUFF['full'],),
 }
 
@@ -478,17 +478,17 @@ def assert_hardware_display(text: str, doc: dict) -> None:
     assert "      - 'ci/**'" in text
     assert doc['env']['KENFORMA_REQUIRE_XVFB'] == '0'
     assert doc['jobs']['quick']['name'] == 'quick (pytest -n 8, pure-Python)'
-    assert doc['jobs']['quick'].get('timeout-minutes') == 60
+    assert doc['jobs']['quick-shard'].get('timeout-minutes') == 60
     assert doc['jobs']['full']['name'] == (
         'full (pytest -n 8 + serial GPU/display)')
-    for job_name, expected in (('quick', _QUICK_STEPS), ('full', _FULL_STEPS)):
+    for job_name, expected in (('quick-shard', _QUICK_STEPS), ('full', _FULL_STEPS)):
         job = doc['jobs'][job_name]
         names = [step.get('name') for step in job['steps'] if step.get('name')]
         assert names == list(expected), (job_name, names)
         for step in job['steps']:
             if step.get('name') in _NON_FATAL[job_name]:
                 continue
-            if (job_name == 'quick'
+            if (job_name == 'quick-shard'
                     and step.get('name') == 'Quick display tier (xvfb, llvmpipe)'):
                 assert step.get('continue-on-error') == _CPU_DISPLAY_CONTINUE, (
                     step.get('continue-on-error'))
@@ -522,16 +522,16 @@ def assert_hardware_display(text: str, doc: dict) -> None:
         assert 'KENFORMA_REQUIRE_XVFB' in probe_code
         assert '/sbin/ldconfig' in probe_code
         assert 'ldconfig' not in probe_code.replace('/sbin/ldconfig', '')
-        if job_name == 'quick':
+        if job_name == 'quick-shard':
             assert 'Quick display tier skipped' in probe_code
         else:
             assert 'Full display tier skipped' in probe_code
             assert 'Quick display tier' not in probe_code
         _assert_one_warn_and_skip_exit(probe_code)
-        if job_name == 'quick':
+        if job_name == 'quick-shard':
             assert probe.get('if') == (
                 "${{ !cancelled() && steps.install.outcome == 'success' "
-                "&& steps.scope.outputs.run_xvfb == 'true' }}"
+                "&& steps.scope.outputs.run_xvfb == 'true' && matrix.shard == 0 }}"
             )
         else:
             assert probe.get('if') == _STEP3_IF
@@ -542,7 +542,7 @@ def assert_hardware_display(text: str, doc: dict) -> None:
         assert '-p no:xdist' in xvfb_code
         assert _MARKER in xvfb_code
         assert 'tests.gl_viewport_files' in xvfb_code
-        if job_name == 'quick':
+        if job_name == 'quick-shard':
             assert xvfb.get('timeout-minutes') == 25
             assert xvfb.get('id') == 'xvfb_display'
             assert xvfb.get('continue-on-error') == _CPU_DISPLAY_CONTINUE
@@ -576,7 +576,7 @@ def assert_hardware_display(text: str, doc: dict) -> None:
             assert print_logs.get('if') == _XVFB_PRINT_IF
             assert 'xvfb.log' in _shell_code(print_logs['run'])
             upload = _named_step(job, 'Upload xvfb crash logs')
-            assert upload.get('if') == _XVFB_CRASH_IF
+            assert upload.get('if') in (_XVFB_CRASH_IF, f'{_XVFB_CRASH_IF} && matrix.shard == 0')
             assert upload.get('uses', '').startswith('actions/upload-artifact@')
             upload_with = upload.get('with') or {}
             assert 'xvfb.log' in str(upload_with.get('path', ''))
@@ -615,7 +615,7 @@ def assert_hardware_display(text: str, doc: dict) -> None:
         assert step_env.get('__EGL_VENDOR_LIBRARY_FILENAMES', '').endswith(
             '50_mesa.json')
         assert 'DISPLAY' not in step_env
-        if job_name == 'quick':
+        if job_name == 'quick-shard':
             assert str(step_env.get('PYTHONFAULTHANDLER')) == '1'
             assert str(step_env.get('KENFORMA_VIEW_ANIM_MS')) == '0'
     assert 'contended for llvmpipe CPU' not in text
@@ -649,7 +649,7 @@ class TestTheDisplayTierRunsUnderXvfb:
         """QA2 N1: string pins passed on a script that did not parse."""
         _, doc = _load_hardware()
         xvfb = _named_step(
-            doc['jobs']['quick'], 'Quick display tier (xvfb, llvmpipe)')
+            doc['jobs']['quick-shard'], 'Quick display tier (xvfb, llvmpipe)')
         run = xvfb['run']
         _bash_n(run)
         body = _heredoc_body(run, 'XVFB')
@@ -670,7 +670,7 @@ class TestTheDisplayTierRunsUnderXvfb:
         )
         _, doc = _load_hardware()
         xvfb = _named_step(
-            doc['jobs']['quick'], 'Quick display tier (xvfb, llvmpipe)')
+            doc['jobs']['quick-shard'], 'Quick display tier (xvfb, llvmpipe)')
         xvfb_code = _shell_code(xvfb['run'])
         assert 'quick_xvfb_files' in xvfb_code
         assert 'quick_xvfb_shard_files' not in xvfb_code
@@ -712,11 +712,11 @@ class TestTheDisplayTierRunsUnderXvfb:
                 return
             raise AssertionError('mutant survived')
 
-        def xvfb(trial, job='quick'):
+        def xvfb(trial, job='quick-shard'):
             return _named_step(
                 trial['jobs'][job], 'Quick display tier (xvfb, llvmpipe)')
 
-        def probe(trial, job='quick'):
+        def probe(trial, job='quick-shard'):
             return _named_step(
                 trial['jobs'][job], 'Probe xvfb and xcb libraries')
 
@@ -746,23 +746,23 @@ class TestTheDisplayTierRunsUnderXvfb:
             trial['jobs']['full'],
             'Install kenforma and the test tools').__setitem__('id', None))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Record Qt and PyOpenGL versions').__setitem__('id', None))
         dies(mutate_doc=lambda trial: xvfb(trial).__setitem__(
             'if', _XVFB_IF.replace(
                 " && steps.record.outcome == 'success'", '')))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Install kenforma and the test tools').__setitem__(
             'run', "python -m pip install -e '.[dev]' -q"))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Install kenforma and the test tools').__setitem__(
             'run',
             "python -m pip install -e '.[dev,ui]' -q"
             "  # -c ci/constraints-qt.txt"))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Record Qt and PyOpenGL versions').__setitem__(
             'continue-on-error', True))
         dies(mutate_doc=lambda trial: xvfb(trial).__setitem__(
@@ -776,10 +776,10 @@ class TestTheDisplayTierRunsUnderXvfb:
                 '--basetemp="$RUNNER_TEMP/xvfb/pt" -- "${cleaned[@]}"',
                 '--basetemp="$RUNNER_TEMP/xvfb/pt" -- "${cleaned[@]}" || true')))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Record Qt and PyOpenGL versions').__setitem__(
             'run', _named_step(
-                trial['jobs']['quick'],
+                trial['jobs']['quick-shard'],
                 'Record Qt and PyOpenGL versions')['run'].replace(
                 'ci/constraints-qt.txt', 'qt-pins.txt')))
         dies(mutate_doc=lambda trial: probe(trial).__setitem__(
@@ -812,12 +812,12 @@ class TestTheDisplayTierRunsUnderXvfb:
             'timeout-minutes', 10))
         dies(mutate_doc=lambda trial: xvfb(trial).__setitem__(
             'timeout-minutes', 15))
-        dies(mutate_doc=lambda trial: trial['jobs']['quick'].__setitem__(
+        dies(mutate_doc=lambda trial: trial['jobs']['quick-shard'].__setitem__(
             'timeout-minutes', 30))
-        dies(mutate_doc=lambda trial: trial['jobs']['quick'].__setitem__(
+        dies(mutate_doc=lambda trial: trial['jobs']['quick-shard'].__setitem__(
             'timeout-minutes', 45))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Print xvfb log').__setitem__('if', 'always()'))
         dies(mutate_doc=lambda trial: xvfb(trial, 'full').__setitem__(
             'run', xvfb(trial, 'full')['run'].replace(
@@ -845,7 +845,7 @@ class TestTheDisplayTierRunsUnderXvfb:
         dies(mutate_doc=lambda trial: xvfb(trial)['env'].pop(
             'KENFORMA_VIEW_ANIM_MS', None))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Upload xvfb crash logs').__setitem__('uses', 'actions/download-artifact@v4'))
         dies(mutate_doc=lambda trial: xvfb(trial).pop('id', None))
         dies(mutate_doc=lambda trial: xvfb(trial).pop('continue-on-error', None))
@@ -884,18 +884,18 @@ class TestTheDisplayTierRunsUnderXvfb:
             'echo x | sudo tee /proc/sys/kernel/core_pattern\n'
             + xvfb(trial)['run']))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Print xvfb log').__setitem__('if', 'failure() || cancelled()'))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Upload xvfb crash logs').__setitem__(
             'if', _XVFB_PRINT_IF))
         dies(mutate_doc=lambda trial: _named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Upload xvfb crash logs').__setitem__(
             'if', 'failure() || cancelled()'))
         dies(mutate_doc=lambda trial: (_named_step(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Upload xvfb crash logs')['with'].__setitem__(
             'path',
             '${{ runner.temp }}/xvfb.log\n'
@@ -911,7 +911,7 @@ def assert_occ_display_full_step(doc: dict) -> None:
     """hw full xvfb ``display and occ`` step. Lead 2 6067887156 MG1(a)."""
     from tests.occ_display_pins import OCC_DISPLAY_FILE
 
-    quick = doc['jobs']['quick']
+    quick = doc['jobs']['quick-shard']
     full = doc['jobs']['full']
     quick_names = [step.get('name') for step in quick['steps']]
     assert _OCC_DISPLAY_STEP not in quick_names
