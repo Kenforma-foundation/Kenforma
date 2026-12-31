@@ -16,7 +16,7 @@ and the apply walk.
 
 from __future__ import annotations
 
-import copy
+from kenforma.part._part_rollback_copy import fast_deepcopy
 import warnings
 from dataclasses import dataclass, field
 from typing import Optional
@@ -92,7 +92,7 @@ class AssemblyConfiguration:
             component_configs=dict(self.component_configs),
             suppress_overrides=dict(self.suppress_overrides),
             mate_suppress_overrides=dict(self.mate_suppress_overrides),
-            mate_overrides=copy.deepcopy(self.mate_overrides),
+            mate_overrides=fast_deepcopy(self.mate_overrides),
         )
 
 
@@ -313,9 +313,9 @@ def resolved_mate_param(
 ):
     stored = cfg.mate_overrides.get(mate_key) or {}
     if param_key in stored:
-        return copy.deepcopy(stored[param_key])
+        return fast_deepcopy(stored[param_key])
     if param_key in factory_rec:
-        return copy.deepcopy(factory_rec[param_key])
+        return fast_deepcopy(factory_rec[param_key])
     return None
 
 
@@ -345,7 +345,7 @@ def store_mate_override_value(assembly, key: str, value, *, given: str | None = 
                     param=public, got=type(value).__name__)
             )
         return _as_si_angle(assembly, key, value)
-    return copy.deepcopy(value)
+    return fast_deepcopy(value)
 
 
 def _as_si_length(assembly, key, value):
