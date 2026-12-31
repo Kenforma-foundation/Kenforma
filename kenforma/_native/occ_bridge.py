@@ -108,26 +108,64 @@ def is_occ_native_available(lib_path: str | Path | None = None) -> bool:
     return load_occ_native(lib_path=lib_path) is not None
 
 
+def _candidate_occt_prefixes(prefix: str | Path | None = None) -> list[Path]:
+    raw: list[str | Path] = []
+    if prefix is not None:
+        raw.append(prefix)
+    raw.append(sys.prefix)
+    base_prefix = getattr(sys, 'base_prefix', None)
+    if base_prefix:
+        raw.append(base_prefix)
+    for env_var in ('KF_OCC_PREFIX', 'CONDA_PREFIX'):
+        val = os.environ.get(env_var, '').strip()
+        if val:
+            raw.append(val)
+    try:
+        raw.append(Path(sys.executable).resolve().parent.parent)
+    except OSError:
+        pass
+    try:
+        import importlib.util
+
+        spec = importlib.util.find_spec('OCC')
+        if spec is not None and spec.origin:
+            for parent in Path(spec.origin).resolve().parents:
+                if (parent / 'include' / 'opencascade').is_dir() or (parent / 'Library' / 'include' / 'opencascade').is_dir():
+                    raw.append(parent)
+                    break
+    except Exception:
+        pass
+
+    seen: set[str] = set()
+    out: list[Path] = []
+    for item in raw:
+        p = Path(item)
+        key = str(p)
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+    return out
+
+
 def _discover_occt_dirs(prefix: str | Path | None = None) -> tuple[Path, Path]:
-    root = Path(prefix or sys.prefix)
-    inc_candidates = [
-        root / 'include' / 'opencascade',
-        root / 'Library' / 'include' / 'opencascade',
-    ]
-    lib_candidates = [
-        root / 'lib',
-        root / 'Library' / 'lib',
-    ]
-    inc_dir = next((p for p in inc_candidates if (p / 'BRepMesh_IncrementalMesh.hxx').is_file()), None)
-    if inc_dir is None:
-        raise FileNotFoundError(f'OCCT headers not found under {root} (checked {inc_candidates})')
-    lib_dir = next(
-        (p for p in lib_candidates if (p / 'libTKBRep.so').exists() or (p / 'TKBRep.lib').exists()),
-        None,
-    )
-    if lib_dir is None:
-        raise FileNotFoundError(f'OCCT libraries not found under {root} (checked {lib_candidates})')
-    return inc_dir, lib_dir
+    roots = _candidate_occt_prefixes(prefix=prefix)
+    for root in roots:
+        inc_candidates = (
+            root / 'include' / 'opencascade',
+            root / 'Library' / 'include' / 'opencascade',
+        )
+        lib_candidates = (
+            root / 'lib',
+            root / 'Library' / 'lib',
+        )
+        inc_dir = next((p for p in inc_candidates if (p / 'BRepMesh_IncrementalMesh.hxx').is_file()), None)
+        lib_dir = next(
+            (p for p in lib_candidates if (p / 'libTKBRep.so').exists() or (p / 'TKBRep.lib').exists()),
+            None,
+        )
+        if inc_dir is not None and lib_dir is not None:
+            return inc_dir, lib_dir
+    raise FileNotFoundError(f'OCCT headers/libraries not found under candidate prefixes: {[str(r) for r in roots]}')
 
 
 def build_occ_native(

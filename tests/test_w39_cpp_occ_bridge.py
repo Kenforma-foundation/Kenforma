@@ -10,12 +10,35 @@ import numpy as np
 import pytest
 
 from kenforma._native.occ_bridge import (
+    _discover_occt_dirs,
     build_occ_native,
     clear_occ_native_cache,
     is_occ_native_available,
     shape_bbox_and_faces_native,
     tessellate_shape_native,
 )
+
+
+def test_discover_occt_dirs_falls_back_to_base_prefix_in_venv(monkeypatch, tmp_path):
+    """When running inside a venv over a conda OCC env, discover OCCT via sys.base_prefix."""
+    venv_dir = tmp_path / 'venv'
+    venv_dir.mkdir()
+    conda_dir = tmp_path / 'conda_occ'
+    inc = conda_dir / 'include' / 'opencascade'
+    lib = conda_dir / 'lib'
+    inc.mkdir(parents=True)
+    lib.mkdir(parents=True)
+    (inc / 'BRepMesh_IncrementalMesh.hxx').write_text('// stub\n', encoding='utf-8')
+    (lib / 'libTKBRep.so').write_bytes(b'')
+
+    monkeypatch.setattr(sys, 'prefix', str(venv_dir))
+    monkeypatch.setattr(sys, 'base_prefix', str(conda_dir))
+    monkeypatch.delenv('KF_OCC_PREFIX', raising=False)
+    monkeypatch.delenv('CONDA_PREFIX', raising=False)
+
+    found_inc, found_lib = _discover_occt_dirs()
+    assert found_inc == inc
+    assert found_lib == lib
 
 
 def test_occ_bridge_opt_out_and_missing_lib_fallback(monkeypatch, tmp_path):
