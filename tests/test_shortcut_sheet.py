@@ -225,7 +225,15 @@ class TestEverySheetRowIsARegisteredBinding:
 
         from kenforma.ui.shortcut_registry import explicit_standard_chords
 
-        main = _repo_text('kenforma', 'ui', 'mainwindow.py')
+        main = '\n'.join(
+            _repo_text('kenforma', 'ui', name)
+            for name in (
+                'mainwindow.py',
+                '_mw_drawing_annotations.py',
+                '_mw_sketch_tools.py',
+                '_mw_analysis_docks.py',
+            )
+        )
         keys = _repo_text('kenforma', 'ui', 'viewport_keys.py')
         viewport = _repo_text('kenforma', 'ui', 'viewport.py')
         standard = {

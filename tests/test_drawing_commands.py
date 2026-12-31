@@ -1714,16 +1714,17 @@ def test_source_span_round_trip():
 # ── Modifiers ─────────────────────────────────────────────────────────────────
 
 def _mark_as_methods() -> list[str]:
-    tree = ast.parse(MAINWINDOW.read_text(encoding='utf-8'))
     methods = []
-    for node in tree.body:
-        if not isinstance(node, ast.ClassDef):
-            continue
-        for item in node.body:
-            if (isinstance(item, ast.FunctionDef)
-                    and item.name.startswith('_place_')
-                    and item.name.endswith('_from_menu')):
-                methods.append(item.name)
+    for path in (MAINWINDOW, MAINWINDOW.with_name('_mw_drawing_annotations.py')):
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            for item in node.body:
+                if (isinstance(item, ast.FunctionDef)
+                        and item.name.startswith('_place_')
+                        and item.name.endswith('_from_menu')):
+                    methods.append(item.name)
     start = methods.index('_place_nts_from_menu')
     end = methods.index('_place_ors_from_menu')
     return methods[start:end + 1]
