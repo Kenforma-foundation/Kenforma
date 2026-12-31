@@ -535,6 +535,33 @@ def _dispatch_single_node(reg: FaceRegistry, node, part: 'Part') -> None:
         errs.append((node.name, node.kind, str(exc)))
 
 
+def _invalidate_occ_caches(reg: FaceRegistry) -> None:
+    """Clear stale OCC compound, match-bundle, and face-edge caches on ``reg``."""
+    had_occ = any(
+        getattr(reg, attr, None) is not None
+        for attr in (
+            '_cached_compound',
+            '_cached_compound_error',
+            '_cached_match_bundle',
+            '_cached_given_bundle',
+        )
+    )
+    for attr in (
+        '_cached_compound',
+        '_cached_compound_error',
+        '_cached_match_bundle',
+        '_cached_given_bundle',
+    ):
+        if hasattr(reg, attr):
+            setattr(reg, attr, None)
+    if had_occ:
+        for face in reg.all_faces():
+            if getattr(face, '_cached_edges', None) is not None:
+                face._cached_edges = None
+            if getattr(face, '_cached_matched_occ_faces', None) is not None:
+                face._cached_matched_occ_faces = None
+
+
 def propagate_append(reg: FaceRegistry, node, part: 'Part') -> bool:
     """Incrementally propagate one newly appended ``node`` onto ``reg`` in O(1).
 
@@ -581,8 +608,7 @@ def propagate_append(reg: FaceRegistry, node, part: 'Part') -> bool:
     _dispatch_single_node(reg, node, part)
     if takes_stem:
         names.add(node_name)
-    if hasattr(reg, '_cached_compound'):
-        reg._cached_compound = None
+    _invalidate_occ_caches(reg)
     return True
 
 
