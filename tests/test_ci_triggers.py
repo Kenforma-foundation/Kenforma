@@ -89,6 +89,7 @@ RUNS_FOR = {
     'ci': {'secrets': {'push'}, 'targeted': {'push', 'pr'},
            'skip-tokens': {'pr'}},
     'hardware': {'quick': {'pr'},
+                 'quick-shard': {'pr'},
                  'start-t4': {'push', 'dispatch', 'hw-full', 'schedule'},
                  'full': {'push', 'dispatch', 'hw-full', 'schedule'},
                  'laptop-display': {'dispatch'},

@@ -66,7 +66,7 @@ HARDWARE = REPO_ROOT / '.github' / 'workflows' / 'hardware.yml'
 SCRIPT = REPO_ROOT / 'ci' / 'runner_kind.sh'
 
 KIND_RUNS = {
-    'quick': 'bash ci/runner_kind.sh',
+    'quick-shard': 'bash ci/runner_kind.sh',
     'full': 'bash ci/runner_kind.sh full',
     'laptop-display': 'bash ci/runner_kind.sh laptop',
 }
@@ -182,7 +182,7 @@ def _m_args(run: str) -> list[str]:
 
 def assert_prewarm(doc: dict) -> None:
     """The rewrite cache is warmed in parallel, then read by the tier."""
-    quick = doc['jobs']['quick']
+    quick = doc['jobs']['quick-shard']
     steps = quick['steps']
     names = [step.get('name') for step in steps]
     assert names.count(PREWARM) == 1, names
@@ -245,7 +245,7 @@ def assert_kind_steps(doc: dict) -> None:
     full_env = doc['jobs']['full'].get('env') or {}
     assert str(full_env.get('KENFORMA_REQUIRE_XVFB')) == '1', full_env
     assert str(doc['env'].get('KENFORMA_REQUIRE_XVFB')) == '0'
-    for other in ('quick', 'laptop-display', 'fem', 'quarantine', 'start-t4'):
+    for other in ('quick', 'quick-shard', 'laptop-display', 'fem', 'quarantine', 'start-t4'):
         other_env = (doc['jobs'][other].get('env') or {})
         assert other_env.get('KENFORMA_REQUIRE_XVFB') in (None, '0'), other
 
@@ -299,7 +299,7 @@ def assert_kind_steps(doc: dict) -> None:
             assert run.index(line) < run.index('ci/record_qt_pins.py'), (
                 f'{job_name} {RECORD}: {line!r} after the pin check')
 
-    quick = doc['jobs']['quick']
+    quick = doc['jobs']['quick-shard']
     assert quick.get('timeout-minutes') == QUICK_TIMEOUT, (
         f"quick timeout-minutes {quick.get('timeout-minutes')!r}; "
         f'want {QUICK_TIMEOUT}')
@@ -361,7 +361,7 @@ def assert_kind_steps(doc: dict) -> None:
     assert fem_names[5] == 'Install kenforma and the test tools', fem_names
     assert str(fem['steps'][3].get('run', '')).strip() == 'bash ci/preflight_fem.sh'
     assert str(fem['steps'][4].get('run', '')).strip() == 'bash ci/preflight_conda.sh'
-    quick = doc['jobs']['quick']
+    quick = doc['jobs']['quick-shard']
     quick_names = [step.get('name') for step in quick['steps']]
     assert quick_names[2] == 'Preflight conda', quick_names
     assert quick_names[3] == 'Install kenforma and the test tools', quick_names
@@ -714,7 +714,7 @@ def test_each_workflow_mutant_fails_the_pin():
         'KENFORMA_REQUIRE_XVFB', '0'))
     dies(lambda t: t['jobs']['full']['env'].__delitem__(
         'KENFORMA_REQUIRE_XVFB'))
-    dies(lambda t: t['jobs']['quick']['env'].__setitem__(
+    dies(lambda t: t['jobs']['quick-shard']['env'].__setitem__(
         'KENFORMA_REQUIRE_XVFB', '1'))
     # 1. full loses `full` (gpu-1 would then fail the laptop-only check).
     dies(lambda t: steps(t, 'full')[1].__setitem__(
@@ -734,24 +734,24 @@ def test_each_workflow_mutant_fails_the_pin():
     dies(lambda t: steps(t, 'fem').pop(2))
     dies(edit('fem', 'Preflight MOOSE and gmsh',
               'bash ci/preflight_fem.sh', 'bash ci/preflight_fem.sh --skip'))
-    dies(lambda t: steps(t, 'quick').pop(2))
-    dies(edit('quick', 'Preflight conda',
+    dies(lambda t: steps(t, 'quick-shard').pop(2))
+    dies(edit('quick-shard', 'Preflight conda',
               'bash ci/preflight_conda.sh', 'true'))
     dies(lambda t: steps(t, 'fem').pop(3))
     dies(edit('fem', 'Preflight conda',
               'bash ci/preflight_conda.sh', 'true'))
     # 3. an env sets the kind instead of the script.
-    dies(lambda t: t['jobs']['quick']['env'].__setitem__(
+    dies(lambda t: t['jobs']['quick-shard']['env'].__setitem__(
         'KF_RUNNER_KIND', 'laptop'))
     dies(lambda t: t['env'].__setitem__('KF_RUNNER_KIND', 'laptop'))
-    dies(lambda t: named(t, 'quick', 'Pure-Python tier')['env'].__setitem__(
+    dies(lambda t: named(t, 'quick-shard', 'Pure-Python tier')['env'].__setitem__(
         'KF_RUNNER_KIND', 'cloud-gpu'))
-    dies(edit('quick', 'Pure-Python tier', GUARD,
+    dies(edit('quick-shard', 'Pure-Python tier', GUARD,
               'echo "KF_RUNNER_KIND=laptop" >> "$GITHUB_ENV"\n' + GUARD))
     # 4. a pytest step loses the guard.
     for job, name in (
-        ('quick', 'Pure-Python tier'),
-        ('quick', 'Quick display tier (xvfb, llvmpipe)'),
+        ('quick-shard', 'Pure-Python tier'),
+        ('quick-shard', 'Quick display tier (xvfb, llvmpipe)'),
         ('full', 'Pure-Python and occ tiers'),
         ('full', 'GPU and display tiers'),
         ('full', 'Quick display tier (xvfb, llvmpipe)'),
@@ -763,15 +763,15 @@ def test_each_workflow_mutant_fails_the_pin():
     ):
         dies(edit(job, name, ': "${KF_RUNNER_KIND:?set by the Runner kind step}"\n', ''))
     # 5. a marker expression gates timing.
-    dies(edit('quick', 'Pure-Python tier', 'and not latex"',
+    dies(edit('quick-shard', 'Pure-Python tier', 'and not latex"',
               'and not latex and not timing"'))
     dies(edit('full', 'Pure-Python and occ tiers', 'and not latex"',
               'and not latex and not timing"'))
     # quick grows a jax probe or the laptop manifest; full loses it.
-    dies(edit('quick', 'Pure-Python tier', GUARD,
+    dies(edit('quick-shard', 'Pure-Python tier', GUARD,
               '"$RUNNER_TEMP/kf-venv/bin/python" -c "import jax; jax.devices()"\n'
               + GUARD))
-    dies(edit('quick', 'Pure-Python tier', GUARD,
+    dies(edit('quick-shard', 'Pure-Python tier', GUARD,
               '"$RUNNER_TEMP/kf-venv/bin/python" -m tests.hardware_manifest '
               '--check laptop\n' + GUARD))
     dies(edit('full', 'Environment manifest', '--check cloud-gpu', '--check any'))
@@ -779,14 +779,14 @@ def test_each_workflow_mutant_fails_the_pin():
     for job in KIND_RUNS:
         for line in RESOURCES:
             dies(edit(job, RECORD, line + '\n', ''))
-    dies(edit('quick', 'Pure-Python tier', '-v -rfE --durations=25', '-q'))
-    dies(edit('quick', 'Pure-Python tier', '-rfE', '-rs'))
-    dies(edit('quick', 'Pure-Python tier', '--durations=25', '--durations=0'))
-    dies(edit('quick', 'Quick display tier (xvfb, llvmpipe)',
+    dies(edit('quick-shard', 'Pure-Python tier', '-v -rfE --durations=25', '-q'))
+    dies(edit('quick-shard', 'Pure-Python tier', '-rfE', '-rs'))
+    dies(edit('quick-shard', 'Pure-Python tier', '--durations=25', '--durations=0'))
+    dies(edit('quick-shard', 'Quick display tier (xvfb, llvmpipe)',
               '-v -rfEs --durations=25', '-q -rs'))
-    dies(edit('quick', 'Quick display tier (xvfb, llvmpipe)',
+    dies(edit('quick-shard', 'Quick display tier (xvfb, llvmpipe)',
               '--tb=short', '--tb=short -q'))
-    dies(edit('quick', 'Quick display tier (xvfb, llvmpipe)',
+    dies(edit('quick-shard', 'Quick display tier (xvfb, llvmpipe)',
               "  -m 'display and not occ and not gpu' \\\n"
               '  --basetemp="$RUNNER_TEMP/xvfb/pt"',
               '  --basetemp="$RUNNER_TEMP/xvfb/pt"'))
@@ -796,27 +796,27 @@ def test_each_workflow_mutant_fails_the_pin():
               "  --python \"$RUNNER_TEMP/kf-venv/bin/python\" --"))
     # the quick cap drifts either way, or goes.
     for value in (20, 19, 30, 31, 44, 45, 46, 59, 61, '60'):
-        dies(lambda t, value=value: t['jobs']['quick'].__setitem__(
+        dies(lambda t, value=value: t['jobs']['quick-shard'].__setitem__(
             'timeout-minutes', value))
-    dies(lambda t: t['jobs']['quick'].pop('timeout-minutes'))
+    dies(lambda t: t['jobs']['quick-shard'].pop('timeout-minutes'))
     # worksteal, the pure tier's env, the import probe and the markers.
-    dies(edit('quick', PURE, ' --dist worksteal', ''))
-    dies(edit('quick', PURE, '--dist worksteal', '--dist load'))
+    dies(edit('quick-shard', PURE, ' --dist worksteal', ''))
+    dies(edit('quick-shard', PURE, '--dist worksteal', '--dist load'))
     for key in PURE_ENV:
-        dies(lambda t, key=key: named(t, 'quick', PURE)['env'].pop(key))
-    dies(lambda t: named(t, 'quick', PURE)['env'].__setitem__(
+        dies(lambda t, key=key: named(t, 'quick-shard', PURE)['env'].pop(key))
+    dies(lambda t: named(t, 'quick-shard', PURE)['env'].__setitem__(
         'EGL_PLATFORM', 'x11'))
-    dies(lambda t: named(t, 'quick', PURE)['env'].__setitem__(
+    dies(lambda t: named(t, 'quick-shard', PURE)['env'].__setitem__(
         'PYTHONUNBUFFERED', '0'))
-    dies(lambda t: named(t, 'quick', XVFB_QUICK).setdefault(
+    dies(lambda t: named(t, 'quick-shard', XVFB_QUICK).setdefault(
         'env', {}).__setitem__('EGL_PLATFORM', 'surfaceless'))
     dies(lambda t: named(t, 'full', 'Pure-Python and occ tiers').setdefault(
         'env', {}).__setitem__('EGL_PLATFORM', 'surfaceless'))
     for needle in IMPORT_PROBE + PYTEST_MARKERS:
-        dies(edit('quick', PURE, needle, ''))
+        dies(edit('quick-shard', PURE, needle, ''))
 
     def probe_after_pytest(trial):
-        step = named(trial, 'quick', PURE)
+        step = named(trial, 'quick-shard', PURE)
         lines = step['run'].splitlines(keepends=True)
         start = next(i for i, line in enumerate(lines)
                      if line.startswith('echo "import probe start'))
@@ -829,37 +829,37 @@ def test_each_workflow_mutant_fails_the_pin():
 
     # The rewrite cache pre-warm goes, turns serial, stops writing, or
     # the tier stops reading what it wrote.
-    dies(lambda t: steps(t, 'quick').remove(named(t, 'quick', PREWARM)))
-    dies(edit('quick', PREWARM, ' -P 8', ''))
-    dies(edit('quick', PREWARM, '-P 8', '-P 1'))
-    dies(lambda t: named(t, 'quick', PURE)['env'].__setitem__(
+    dies(lambda t: steps(t, 'quick-shard').remove(named(t, 'quick-shard', PREWARM)))
+    dies(edit('quick-shard', PREWARM, ' -P 8', ''))
+    dies(edit('quick-shard', PREWARM, '-P 8', '-P 1'))
+    dies(lambda t: named(t, 'quick-shard', PURE)['env'].__setitem__(
         'PYTHONDONTWRITEBYTECODE', '1'))
-    dies(edit('quick', PURE, GUARD, 'export PYTHONDONTWRITEBYTECODE=1\n' + GUARD))
-    dies(edit('quick', PURE, '-p no:cacheprovider',
+    dies(edit('quick-shard', PURE, GUARD, 'export PYTHONDONTWRITEBYTECODE=1\n' + GUARD))
+    dies(edit('quick-shard', PURE, '-p no:cacheprovider',
               '-p no:cacheprovider --assert=plain'))
-    dies(edit('quick', PURE, '"$RUNNER_TEMP/kf-venv/bin/python" -m pytest',
+    dies(edit('quick-shard', PURE, '"$RUNNER_TEMP/kf-venv/bin/python" -m pytest',
               '"$RUNNER_TEMP/kf-venv/bin/python" -B -m pytest'))
-    dies(edit('quick', PURE, GUARD, 'export PYTHONPYCACHEPREFIX=/tmp/pyc\n' + GUARD))
-    dies(lambda t: t['jobs']['quick']['env'].__setitem__(
+    dies(edit('quick-shard', PURE, GUARD, 'export PYTHONPYCACHEPREFIX=/tmp/pyc\n' + GUARD))
+    dies(lambda t: t['jobs']['quick-shard']['env'].__setitem__(
         'PYTHONDONTWRITEBYTECODE', '1'))
     dies(lambda t: t['env'].__setitem__('PYTHONDONTWRITEBYTECODE', '1'))
-    dies(edit('quick', INSTALL, 'bash ci/setup_job_venv.sh',
+    dies(edit('quick-shard', INSTALL, 'bash ci/setup_job_venv.sh',
               'echo PYTHONDONTWRITEBYTECODE=1 >> "$GITHUB_ENV"\nbash ci/setup_job_venv.sh'))
-    dies(edit('quick', PREWARM, 'unset PYTHONDONTWRITEBYTECODE\n', ''))
-    dies(edit('quick', PREWARM, 'unset PYTHONDONTWRITEBYTECODE\n',
+    dies(edit('quick-shard', PREWARM, 'unset PYTHONDONTWRITEBYTECODE\n', ''))
+    dies(edit('quick-shard', PREWARM, 'unset PYTHONDONTWRITEBYTECODE\n',
               'export PYTHONDONTWRITEBYTECODE=1\n'))
-    dies(lambda t: named(t, 'quick', PREWARM)['env'].__setitem__(
+    dies(lambda t: named(t, 'quick-shard', PREWARM)['env'].__setitem__(
         'PYTHONDONTWRITEBYTECODE', '1'))
-    dies(edit('quick', PREWARM, '--collect-only ', ''))
-    dies(edit('quick', PREWARM, '-p no:xdist', '-n 8'))
-    dies(edit('quick', PREWARM, 'i % 8', 'i % 1'))
-    dies(lambda t: named(t, 'quick', PREWARM).__setitem__(
+    dies(edit('quick-shard', PREWARM, '--collect-only ', ''))
+    dies(edit('quick-shard', PREWARM, '-p no:xdist', '-n 8'))
+    dies(edit('quick-shard', PREWARM, 'i % 8', 'i % 1'))
+    dies(lambda t: named(t, 'quick-shard', PREWARM).__setitem__(
         'continue-on-error', False))
-    dies(lambda t: named(t, 'quick', PREWARM).pop('timeout-minutes'))
-    dies(lambda t: named(t, 'quick', PREWARM).pop('if'))
+    dies(lambda t: named(t, 'quick-shard', PREWARM).pop('timeout-minutes'))
+    dies(lambda t: named(t, 'quick-shard', PREWARM).pop('if'))
 
     def prewarm_after_tier(trial):
-        s = steps(trial, 'quick')
+        s = steps(trial, 'quick-shard')
         at = next(i for i, step in enumerate(s) if step.get('name') == PREWARM)
         s.insert(at + 1, s.pop(at))
     dies(prewarm_after_tier)
@@ -1062,7 +1062,7 @@ PROBE_WARN_RUNNERS = (
 
 
 def _probe_run(doc: dict) -> str:
-    steps = doc['jobs']['quick']['steps']
+    steps = doc['jobs']['quick-shard']['steps']
     matching = [step for step in steps if step.get('name') == PROBE]
     assert len(matching) == 1, PROBE
     return str(matching[0].get('run', ''))

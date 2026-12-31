@@ -124,10 +124,10 @@ def test_hardware_yml_calls_the_preflight_scripts():
     jobs = _hardware()['jobs']
     fem = _named(jobs['fem'], 'Preflight MOOSE and gmsh')
     assert str(fem.get('run', '')).strip() == 'bash ci/preflight_fem.sh'
-    conda = _named(jobs['quick'], 'Preflight conda')
+    conda = _named(jobs['quick-shard'], 'Preflight conda')
     assert str(conda.get('run', '')).strip() == 'bash ci/preflight_conda.sh'
     fem_names = [step.get('name') for step in jobs['fem']['steps']]
-    quick_names = [step.get('name') for step in jobs['quick']['steps']]
+    quick_names = [step.get('name') for step in jobs['quick-shard']['steps']]
     assert fem_names.index('Preflight MOOSE and gmsh') == (
         fem_names.index('Runner kind') + 1)
     assert fem_names.index('Preflight conda') == (

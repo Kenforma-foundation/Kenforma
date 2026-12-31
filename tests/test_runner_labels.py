@@ -368,11 +368,12 @@ def assert_hardware_labels(doc: dict, runners=None) -> None:
     assert_runner_table(table)
     jobs = doc['jobs']
     assert set(jobs) == {
-        'quick', 'start-t4', 'full', 'laptop-display', 'fem', 'quarantine',
+        'quick', 'quick-shard', 'start-t4', 'full', 'laptop-display', 'fem', 'quarantine',
     }, sorted(jobs)
     cloud = QUICK_CLOUD_RUNNERS | QUICK_ONLY_RUNNERS
     want = {
         'quick': (QUICK_LABELS, cloud),
+        'quick-shard': (QUICK_LABELS, cloud),
         'start-t4': (CI_LABELS, CPU_RUNNERS),
         'full': (FULL_LABELS, {'kf-runner-gpu-1'}),
         'laptop-display': (LAPTOP_DISPLAY_LABELS, {'aduggleby'}),

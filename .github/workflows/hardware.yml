@@ -239,9 +239,9 @@ env:
 
 jobs:
 
-  # ── Pull requests: the pure-Python tier only ────────────────────────
-  quick:
-    name: quick (pytest -n 8, pure-Python)
+  # ── Pull requests: 3-way sharded pure-Python tier + aggregator gate ─
+  quick-shard:
+    name: quick-shard (${{ matrix.shard }}/3)
     if: (github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # `kf-hw-quick` is on the cloud pool: kf-runner-cpu-1, gate-3,
     # gate-4, cpu-2, l4-1, gpu2, gpu-1 (RUNNING L4) and quick-5. Not on
@@ -250,6 +250,10 @@ jobs:
     # 2026-11-01. quick needs conda and the display stack, not CUDA.
     # tests/test_runner_labels.py pins who matches.
     runs-on: [self-hosted, linux, kf-hw-quick]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
     # Lead ruling 2026-09-27: 20, measured on kf-runner-gpu2 (the L4,
     # the primary cloud GPU) after #2728's rewrite cache pre-warm: quick
     # took 10m50s there (run 36350338782). It was 30 while the T4 collected
@@ -320,6 +324,7 @@ jobs:
       # not a failure. The repo-wide cleanup is a separate backlog item;
       # do not widen this step back to `.`.
       - name: ruff check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.shard == 0 }}
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -372,7 +377,7 @@ jobs:
       # or install; a red changed-file check above does not hide the
       # count. The tier below is the test signal.
       - name: ruff check (advisory, full tree)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.shard == 0 }}
         continue-on-error: true
         shell: bash
         run: |
@@ -523,6 +528,8 @@ jobs:
           EGL_PLATFORM: surfaceless
           PYTHONUNBUFFERED: "1"
           QUICK_SCOPE_MODE: ${{ steps.scope.outputs.mode }}
+          QUICK_SHARD: ${{ matrix.shard }}
+          QUICK_TOTAL_SHARDS: "3"
         run: |
           : "${KF_RUNNER_KIND:?set by the Runner kind step}"
           echo "import probe start: $(date -u +%H:%M:%S.%N)"
@@ -538,15 +545,23 @@ jobs:
           # A hung test fails in <=5 min with a stack instead of eating
           # the 60-min job cap; quick's Pure-Python pytest had none.
           if [[ "${QUICK_SCOPE_MODE:-full}" == "affected" && -s "$RUNNER_TEMP/quick_plain_files.txt" ]]; then
-            mapfile -t quick_targets < "$RUNNER_TEMP/quick_plain_files.txt"
-            echo "Running PR-scoped plain-tier (${#quick_targets[@]} files)"
+            mapfile -t quick_targets < <("$RUNNER_TEMP/kf-venv/bin/python" scripts/shard_pytest_targets.py \
+              --shard "${QUICK_SHARD}" --total "${QUICK_TOTAL_SHARDS}" \
+              --file-list "$RUNNER_TEMP/quick_plain_files.txt")
+            if [[ ${#quick_targets[@]} -eq 0 ]]; then
+              echo "::notice::PR-scoped shard ${QUICK_SHARD}/${QUICK_TOTAL_SHARDS} has 0 assigned files; skipping pytest cleanly."
+              exit 0
+            fi
+            echo "Running PR-scoped plain-tier shard ${QUICK_SHARD}/${QUICK_TOTAL_SHARDS} (${#quick_targets[@]} files)"
             "$RUNNER_TEMP/kf-venv/bin/python" -m pytest "${quick_targets[@]}" -v -rfE --durations=25 --tb=short -n 8 --dist worksteal \
               --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \
               -m "not occ and not gpu and not display and not latex" \
               -p no:cacheprovider
           else
-            echo "Running full plain-tier (tests/)"
-            "$RUNNER_TEMP/kf-venv/bin/python" -m pytest tests -v -rfE --durations=25 --tb=short -n 8 --dist worksteal \
+            mapfile -t quick_targets < <("$RUNNER_TEMP/kf-venv/bin/python" scripts/shard_pytest_targets.py \
+              --shard "${QUICK_SHARD}" --total "${QUICK_TOTAL_SHARDS}" --root tests)
+            echo "Running full plain-tier shard ${QUICK_SHARD}/${QUICK_TOTAL_SHARDS} (${#quick_targets[@]} files)"
+            "$RUNNER_TEMP/kf-venv/bin/python" -m pytest "${quick_targets[@]}" -v -rfE --durations=25 --tb=short -n 8 --dist worksteal \
               --timeout 300 --timeout-method thread -o faulthandler_timeout=240 \
               -m "not occ and not gpu and not display and not latex" \
               -p no:cacheprovider
@@ -559,7 +574,7 @@ jobs:
       # instead: it would be lost coverage. tests/test_runner_kind.py.
       - name: Probe xvfb and xcb libraries
         id: xvfb
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.scope.outputs.run_xvfb == 'true' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.scope.outputs.run_xvfb == 'true' && matrix.shard == 0 }}
         shell: bash
         run: |
           apt_install='sudo apt-get install -y xvfb libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-xkb1 libgl1-mesa-dri libegl1 libegl-mesa0'
@@ -796,10 +811,10 @@ jobs:
       # native stack (cpu-1 jobs 124634486919, 124622341578,
       # 124880881969).
       - name: Upload xvfb crash logs
-        if: always()
+        if: always() && matrix.shard == 0
         uses: actions/upload-artifact@v4
         with:
-          name: xvfb-faulthandler-${{ github.run_id }}-${{ github.run_attempt }}
+          name: xvfb-faulthandler-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/xvfb.log
             ${{ runner.temp }}/xvfb-pytest.log
@@ -817,7 +832,7 @@ jobs:
       # file run here. KENFORMA_REQUIRE_JAX=1 makes a missing jax fail
       # those nodes instead of skipping them.
       - name: JAX pins (CPU jax)
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.shard == 0 }}
         timeout-minutes: 10
         shell: bash
         env:
@@ -835,6 +850,25 @@ jobs:
         if: always()
         shell: bash
         run: rm -rf "$RUNNER_TEMP/kf-venv"
+
+  # ── Aggregator gate preserving exact required-check name ────────────
+  quick:
+    name: quick (pytest -n 8, pure-Python)
+    needs: [quick-shard]
+    if: (github.event_name == 'pull_request' && github.event.action != 'labeled' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, linux, kf-hw-quick]
+    timeout-minutes: 5
+    env:
+      PYTHONNOUSERSITE: '1'
+    steps:
+      - name: Verify all quick shards succeeded
+        shell: bash
+        run: |
+          if [[ "${{ needs.quick-shard.result }}" != "success" ]]; then
+            echo "::error::quick-shard did not succeed (result=${{ needs.quick-shard.result }})"
+            exit 1
+          fi
+          echo "All 3 quick-shard matrix jobs succeeded."
 
   # ── kf-runner-gpu-1 start (cpu runner; does not block full) ────────
   # Docs never shipped the 2026-09-27 starter. This job is that starter:
