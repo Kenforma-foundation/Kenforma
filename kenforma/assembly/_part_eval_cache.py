@@ -283,24 +283,41 @@ def gpu_aabb_overlap_pairs(
 
     backend = 'numpy-cpu'
     if len(finite_idx) >= 2:
-        from kenforma.gpu._cuda_engineering_kernels import gpu_batch_clearance_aabb
-
         # Pad by 1e-4 mm for float32 rounding safety so touching faces are never dropped;
         # avoid cold JAX JIT overhead on small N < 64 where vectorized NumPy is < 0.1 ms.
         pad = max(float(tolerance_mm), 0.0) + 1e-4
-        mins_arr = np.asarray(mins_list, dtype=np.float32)
-        maxs_arr = np.asarray(maxs_list, dtype=np.float32)
-        res = gpu_batch_clearance_aabb(
-            mins_arr, maxs_arr, use_gpu=(use_gpu and len(finite_idx) >= 64),
-        )
-        backend = res.backend
-        mat = res.clearance_matrix
-        tri_i, tri_j = np.triu_indices(len(finite_idx), k=1)
-        hits = np.nonzero(mat[tri_i, tri_j] <= pad)[0]
-        for k in hits:
-            a = finite_idx[int(tri_i[k])]
-            b = finite_idx[int(tri_j[k])]
-            pairs.add((a, b) if a < b else (b, a))
+        native_pairs = None
+        if use_gpu:
+            from kenforma._native import aabb_overlap_pairs_native
+
+            native_pairs = aabb_overlap_pairs_native(
+                np.asarray(mins_list, dtype=np.float64),
+                np.asarray(maxs_list, dtype=np.float64),
+                margin=pad,
+            )
+
+        if native_pairs is not None:
+            backend = 'cpp-openmp'
+            for idx_a, idx_b in native_pairs.tolist():
+                a = finite_idx[idx_a]
+                b = finite_idx[idx_b]
+                pairs.add((a, b) if a < b else (b, a))
+        else:
+            from kenforma.gpu._cuda_engineering_kernels import gpu_batch_clearance_aabb
+
+            mins_arr = np.asarray(mins_list, dtype=np.float32)
+            maxs_arr = np.asarray(maxs_list, dtype=np.float32)
+            res = gpu_batch_clearance_aabb(
+                mins_arr, maxs_arr, use_gpu=(use_gpu and len(finite_idx) >= 64),
+            )
+            backend = res.backend
+            mat = res.clearance_matrix
+            tri_i, tri_j = np.triu_indices(len(finite_idx), k=1)
+            hits = np.nonzero(mat[tri_i, tri_j] <= pad)[0]
+            for k in hits:
+                a = finite_idx[int(tri_i[k])]
+                b = finite_idx[int(tri_j[k])]
+                pairs.add((a, b) if a < b else (b, a))
 
     return sorted(pairs), backend
 

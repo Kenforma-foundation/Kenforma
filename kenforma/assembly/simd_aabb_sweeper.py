@@ -68,6 +68,22 @@ def sweep_and_prune_aabb_overlaps(
             elapsed_ms=elapsed_ms,
         )
 
+    from kenforma._native import aabb_overlap_pairs_native
+
+    native_pairs = aabb_overlap_pairs_native(
+        lo_raw, hi_raw, margin=2.0 * float(padding), axis=sweep_axis,
+    )
+    if native_pairs is not None:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        return AabbOverlapReport(
+            pairs=native_pairs,
+            n_boxes=n,
+            sweep_axis=sweep_axis,
+            candidate_checks=int(native_pairs.shape[0]),
+            overlap_count=int(native_pairs.shape[0]),
+            elapsed_ms=elapsed_ms,
+        )
+
     lo = lo_raw - padding if padding > 0.0 else lo_raw
     hi = hi_raw + padding if padding > 0.0 else hi_raw
 
