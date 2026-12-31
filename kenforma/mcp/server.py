@@ -641,7 +641,20 @@ class KenformaMCPServer:
         self._dispatch.update(tools_v33_dispatch())
         self._dispatch.update(tools_v34_dispatch())
         self._dispatch.update(tools_v35_dispatch())
+        from kenforma.mcp.diagnostics_tools import handle_diagnose_assembly, handle_diagnose_part
+        from kenforma.mcp.optimize_tools import optimize_tool_dispatch
         from kenforma.mcp.visual_inspect_tools import visual_inspect_dispatch
+
+        def _jailed_diagnose(fn):
+            def _wrapped(args: dict[str, Any]) -> dict[str, Any]:
+                clean = dict(args or {})
+                raw_path = clean.get('path')
+                if isinstance(raw_path, str) and raw_path.strip():
+                    clean['path'] = str(self.jail.resolve(raw_path))
+                if fn is handle_diagnose_part and not self.allow_occ:
+                    clean['use_occ'] = False
+                return {'ok': True, **fn(clean)}
+            return _wrapped
 
         self._dispatch.update(
             visual_inspect_dispatch(
@@ -649,6 +662,15 @@ class KenformaMCPServer:
                 run_file=self._run_file,
                 allow_occ=self.allow_occ,
             )
+        )
+        self._dispatch.update({
+            'diagnose_part': _jailed_diagnose(handle_diagnose_part),
+            'diagnose_assembly': _jailed_diagnose(handle_diagnose_assembly),
+            'kenforma_diagnose_part': _jailed_diagnose(handle_diagnose_part),
+            'kenforma_diagnose_assembly': _jailed_diagnose(handle_diagnose_assembly),
+        })
+        self._dispatch.update(
+            optimize_tool_dispatch(jail=self.jail, run_file=self._run_file)
         )
 
     # ── Helpers ───────────────────────────────────────────────────────────────
@@ -1526,50 +1548,61 @@ class KenformaMCPServer:
             from kenforma.mcp.tools_v31 import tools_v31_definitions
             from kenforma.mcp.tools_v32 import tools_v32_definitions
             from kenforma.mcp.tools_v33 import tools_v33_definitions
+            from kenforma.mcp.diagnostics_tools import diagnostics_tool_definitions
+            from kenforma.mcp.optimize_tools import optimize_tool_definitions
             from kenforma.mcp.tools_v34 import tools_v34_definitions
             from kenforma.mcp.tools_v35 import tools_v35_definitions
+            from kenforma.mcp.visual_inspect_tools import visual_inspect_tool_definitions
 
+            core_tools = (
+                _tool_definitions()
+                + parity_tool_definitions()
+                + mfg_tool_definitions()
+                + engineering_tool_definitions()
+                + physics_and_mfg_tool_definitions()
+                + advanced_mfg_tool_definitions()
+                + extended_eng_tool_definitions()
+                + tools_v8_definitions()
+                + tools_v9_definitions()
+                + tools_v10_definitions()
+                + tools_v11_definitions()
+                + tools_v12_definitions()
+                + tools_v13_definitions()
+                + tools_v14_definitions()
+                + tools_v15_definitions()
+                + tools_v16_definitions()
+                + tools_v17_definitions()
+                + tools_v18_definitions()
+                + tools_v19_definitions()
+                + tools_v20_definitions()
+                + tools_v21_definitions()
+                + tools_v22_definitions()
+                + tools_v23_definitions()
+                + tools_v24_definitions()
+                + tools_v25_definitions()
+                + tools_v26_definitions()
+                + tools_v27_definitions()
+                + tools_v28_definitions()
+                + tools_v29_definitions()
+                + tools_v30_definitions()
+                + tools_v31_definitions()
+                + tools_v32_definitions()
+                + tools_v33_definitions()
+                + tools_v34_definitions()
+                + tools_v35_definitions()
+            )
+            ai_native_tools = (
+                visual_inspect_tool_definitions()
+                + diagnostics_tool_definitions()
+                + optimize_tool_definitions()
+            )
+            include_ai = isinstance(params, dict) and bool(params.get('include_ai_native', False))
             return {
                 'jsonrpc': '2.0',
                 'id': req_id,
                 'result': {
-                    'tools': (
-                        _tool_definitions()
-                        + parity_tool_definitions()
-                        + mfg_tool_definitions()
-                        + engineering_tool_definitions()
-                        + physics_and_mfg_tool_definitions()
-                        + advanced_mfg_tool_definitions()
-                        + extended_eng_tool_definitions()
-                        + tools_v8_definitions()
-                        + tools_v9_definitions()
-                        + tools_v10_definitions()
-                        + tools_v11_definitions()
-                        + tools_v12_definitions()
-                        + tools_v13_definitions()
-                        + tools_v14_definitions()
-                        + tools_v15_definitions()
-                        + tools_v16_definitions()
-                        + tools_v17_definitions()
-                        + tools_v18_definitions()
-                        + tools_v19_definitions()
-                        + tools_v20_definitions()
-                        + tools_v21_definitions()
-                        + tools_v22_definitions()
-                        + tools_v23_definitions()
-                        + tools_v24_definitions()
-                        + tools_v25_definitions()
-                        + tools_v26_definitions()
-                        + tools_v27_definitions()
-                        + tools_v28_definitions()
-                        + tools_v29_definitions()
-                        + tools_v30_definitions()
-                        + tools_v31_definitions()
-                        + tools_v32_definitions()
-                        + tools_v33_definitions()
-                        + tools_v34_definitions()
-                        + tools_v35_definitions()
-                    ),
+                    'tools': core_tools + ai_native_tools if include_ai else core_tools,
+                    'ai_native_tools': ai_native_tools,
                 },
             }
 
