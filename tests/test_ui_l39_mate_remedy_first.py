@@ -24,6 +24,7 @@ import os
 import pytest
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+pytest.importorskip('PyQt6')
 
 from PyQt6.QtCore import QPoint, QRect, Qt  # noqa: E402
 from PyQt6.QtGui import QFontMetrics, QScreen  # noqa: E402
