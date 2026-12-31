@@ -538,6 +538,8 @@ def _compile_expr_rows(
     """Compile one ConstraintExpr into analytic rows, or return None if unsupported."""
     if getattr(expr, 'is_reference', False):
         return []
+    if not hasattr(expr, 'lhs'):
+        return None
     kind = getattr(expr, 'kind', None)
 
     def p_idx(pt: SketchPoint) -> Optional[tuple[int, int]]:
@@ -968,10 +970,13 @@ def try_build_analytic_system(
     emitted_derived: set[frozenset[int]] = set()
     for item in constraints:
         expr = getattr(item, 'expr', item)
-        built = _compile_expr_rows(
-            expr, name_to_all, sketch, emitted_derived,
-            rank_rows=(rank_rows and getattr(expr, 'kind', None) == 'tangent'),
-        )
+        try:
+            built = _compile_expr_rows(
+                expr, name_to_all, sketch, emitted_derived,
+                rank_rows=(rank_rows and getattr(expr, 'kind', None) == 'tangent'),
+            )
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
         if built is None:
             return None
         rows.extend(built)
