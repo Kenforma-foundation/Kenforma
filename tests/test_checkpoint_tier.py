@@ -646,7 +646,7 @@ def _step(job: dict, prefix: str) -> dict:
 
 
 def _quick_markers(hardware: dict) -> str:
-    run = _step(hardware['jobs']['quick'], 'Pure-Python').get('run', '')
+    run = _step(hardware['jobs']['quick-shard'], 'Pure-Python').get('run', '')
     return run.split('-m "', 1)[1].split('"', 1)[0]
 
 

@@ -652,13 +652,15 @@ def test_hardware_still_collects_the_timing_node():
             pytrace=False,
         )
     doc = yaml.safe_load(HARDWARE.read_text(encoding='utf-8'))
-    quick = _named_step(doc['jobs']['quick'], 'Pure-Python tier')['run']
+    quick = _named_step(doc['jobs']['quick-shard'], 'Pure-Python tier')['run']
     full = _named_step(doc['jobs']['full'], 'Pure-Python and occ tiers')['run']
     exprs = []
-    # quick has two mutually-exclusive affected/full branches (#4700);
+    # quick-shard has two mutually-exclusive affected/full branches (#4700);
     # both must carry the exact same marker expression.
     for run, count in ((quick, 2), (full, 1)):
-        assert '-m pytest tests ' in run
+        assert '-m pytest tests ' in run or (
+            'scripts/shard_pytest_targets.py' in run and '--test-dir tests' in run
+        )
         assert '--deselect' not in run
         assert 'ci_targeted_subset' not in run
         exprs.append(_marker_expr(run, expected_count=count))

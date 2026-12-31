@@ -66,20 +66,20 @@ _MAPS_SAMPLE = (
 VENV_PYTHON = '"$RUNNER_TEMP/kf-venv/bin/python"'
 VENV_RUFF = '"$RUNNER_TEMP/kf-venv/bin/ruff"'
 BOOTSTRAP = 'python -m venv "$RUNNER_TEMP/kf-venv"'
-_JOBS = ('quick', 'full', 'fem', 'quarantine', 'laptop-display')
-_START_JOBS = ('start-t4',)
+_JOBS = ('quick-shard', 'full', 'fem', 'quarantine', 'laptop-display')
+_START_JOBS = ('start-t4', 'quick')
 # ci.yml jobs that run a stdlib script with ci/fetch_python.sh's python3
 # and install nothing, so they need no job venv (ci.yml skip-tokens).
 CI_STDLIB_JOBS = ('skip-tokens',)
 _RUFF_STEPS = {
-    'quick': ('ruff check', 'ruff check (advisory, full tree)'),
+    'quick-shard': ('ruff check', 'ruff check (advisory, full tree)'),
     'full': ('ruff check',),
     'laptop-display': (),
     'fem': (),
     'quarantine': (),
 }
 _PYTEST_STEPS = {
-    'quick': ('Pure-Python tier', 'Quick display tier (xvfb, llvmpipe)'),
+    'quick-shard': ('Pure-Python tier', 'Quick display tier (xvfb, llvmpipe)'),
     'full': (
         'Pure-Python and occ tiers',
         'GPU and display tiers',
@@ -777,7 +777,7 @@ def test_each_isolation_rule_fails_when_reverted():
             return
         raise AssertionError('mutant survived')
 
-    def install(trial, job='quick'):
+    def install(trial, job='quick-shard'):
         return _named(trial['jobs'][job], 'Install kenforma and the test tools')
 
     def script_override(trial, old: str, new: str) -> None:
@@ -793,18 +793,18 @@ def test_each_isolation_rule_fails_when_reverted():
     dies(lambda trial: patch_setup(
         trial, f'{VENV_PYTHON} -m pip install', 'python -m pip install'))
     dies(lambda trial: patch_setup(trial, '--no-user', '--no-user --user'))
-    dies(lambda trial: trial['jobs']['quick']['env'].__delitem__(
+    dies(lambda trial: trial['jobs']['quick-shard']['env'].__delitem__(
         'PYTHONNOUSERSITE'))
     dies(lambda trial: trial['jobs']['full']['env'].__setitem__(
         'PYTHONNOUSERSITE', '0'))
     dies(lambda trial: _named(
-        trial['jobs']['quick'], 'Pure-Python tier').__setitem__(
+        trial['jobs']['quick-shard'], 'Pure-Python tier').__setitem__(
         'run', _named(
-            trial['jobs']['quick'], 'Pure-Python tier')['run'].replace(
+            trial['jobs']['quick-shard'], 'Pure-Python tier')['run'].replace(
             f'{VENV_PYTHON} -m pytest', 'python -m pytest', 1)))
     dies(lambda trial: script_override(trial, 'site-packages', 'dist-packages'))
     dies(lambda trial: _named(
-        trial['jobs']['quick'], 'Remove job-local venv').__setitem__(
+        trial['jobs']['quick-shard'], 'Remove job-local venv').__setitem__(
         'if', None))
     dies(lambda trial: patch_setup(
         trial, BOOTSTRAP, BOOTSTRAP + ' --system-site-packages'))
@@ -850,7 +850,7 @@ def test_each_isolation_rule_fails_when_reverted():
             'jax devices',
             1)))
 
-    def cleanup(trial, job='quick'):
+    def cleanup(trial, job='quick-shard'):
         return _named(trial['jobs'][job], 'Remove job-local venv')
 
     def append_cleanup(snippet: str):
@@ -875,7 +875,7 @@ def test_each_isolation_rule_fails_when_reverted():
         }],
     }))
     dies(lambda trial: _named(
-        trial['jobs']['quick'],
+        trial['jobs']['quick-shard'],
         'Quick display tier (xvfb, llvmpipe)',
     )['env'].__setitem__('LD_LIBRARY_PATH', '/opt/conda/lib'))
     dies(lambda trial: _named(
@@ -883,17 +883,17 @@ def test_each_isolation_rule_fails_when_reverted():
         'Quick display tier (xvfb, llvmpipe)',
     )['env'].__setitem__(
         'QT_PLUGIN_PATH', '/opt/conda/lib/qt6/plugins'))
-    dies(lambda trial: trial['jobs']['quick']['env'].__setitem__(
+    dies(lambda trial: trial['jobs']['quick-shard']['env'].__setitem__(
         'QT_QPA_PLATFORM_PLUGIN_PATH', '/opt/conda/plugins/platforms'))
     dies(lambda trial: trial['env'].__setitem__(
         'LD_LIBRARY_PATH', '/opt/conda/lib'))
     dies(lambda trial: _named(
-        trial['jobs']['quick'],
+        trial['jobs']['quick-shard'],
         'Quick display tier (xvfb, llvmpipe)',
     ).__setitem__(
         'run',
         _named(
-            trial['jobs']['quick'],
+            trial['jobs']['quick-shard'],
             'Quick display tier (xvfb, llvmpipe)',
         )['run'] + '\nexport QT_QPA_PLATFORM_PLUGIN_PATH=/opt/conda/platforms\n',
     ))
@@ -969,7 +969,7 @@ def test_each_isolation_rule_fails_when_reverted():
         'env', {'PIP_PREFIX': '/tmp'}))
     dies(lambda trial: install(trial, 'full').__setitem__(
         'env', {'PIP_TARGET': '/tmp'}))
-    dies(lambda trial: trial['jobs']['quick']['env'].__setitem__(
+    dies(lambda trial: trial['jobs']['quick-shard']['env'].__setitem__(
         'PIP_USER', '1'))
     dies(lambda trial: trial['env'].__setitem__('PIP_PREFIX', '/tmp'))
     dies(append_install('PIP_TARGET=/tmp'))
