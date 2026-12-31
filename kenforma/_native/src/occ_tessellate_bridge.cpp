@@ -1,0 +1,247 @@
+// Direct C++20 + OpenMP OpenCASCADE tessellation & bbox bridge for Kenforma.
+//
+// Receives raw TopoDS_Shape* pointers via pythonocc-core's ``int(shape.this)``
+// and executes BRepMesh_IncrementalMesh + face triangulation extraction in a
+// single GIL-free OpenMP parallel pass into flat contiguous C buffers.
+
+#include <Bnd_Box.hxx>
+#include <BRepBndLib.hxx>
+#include <BRepMesh_IncrementalMesh.hxx>
+#include <BRep_Tool.hxx>
+#include <Poly_Triangulation.hxx>
+#include <TopAbs_Orientation.hxx>
+#include <TopAbs_ShapeEnum.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopLoc_Location.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Face.hxx>
+#include <TopoDS_Shape.hxx>
+#include <gp_Pnt.hxx>
+#include <gp_Trsf.hxx>
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <vector>
+
+#if defined(_WIN32)
+#define KF_OCC_API __declspec(dllexport)
+#else
+#define KF_OCC_API __attribute__((visibility("default")))
+#endif
+
+namespace {
+
+constexpr double kMmToMeters = 1.0e-3;
+
+struct FaceTriInfo {
+    TopoDS_Face face;
+    Handle(Poly_Triangulation) tri;
+    gp_Trsf trsf;
+    bool is_identity = true;
+    bool is_reversed = false;
+    uint32_t v_offset = 0;
+    uint32_t t_offset = 0;
+    int32_t n_nodes = 0;
+    int32_t n_tris = 0;
+};
+
+}  // namespace
+
+extern "C" {
+
+KF_OCC_API int32_t kf_occ_tessellate_shape(
+    uintptr_t shape_ptr,
+    double linear_deflection,
+    double angular_deflection,
+    float** out_verts,
+    float** out_normals,
+    uint32_t** out_indices,
+    uint32_t* out_n_verts,
+    uint32_t* out_n_tris) {
+    if (!out_verts || !out_normals || !out_indices || !out_n_verts || !out_n_tris) {
+        return -1;
+    }
+    *out_verts = nullptr;
+    *out_normals = nullptr;
+    *out_indices = nullptr;
+    *out_n_verts = 0;
+    *out_n_tris = 0;
+
+    if (shape_ptr == 0 || linear_deflection <= 0.0 || angular_deflection <= 0.0) {
+        return -2;
+    }
+
+    try {
+        const auto* shape = reinterpret_cast<const TopoDS_Shape*>(shape_ptr);
+        if (shape->IsNull()) {
+            return -3;
+        }
+
+        BRepMesh_IncrementalMesh mesher(
+            *shape, linear_deflection, Standard_False, angular_deflection, Standard_True);
+        mesher.Perform();
+
+        std::vector<FaceTriInfo> faces;
+        uint64_t total_verts = 0;
+        uint64_t total_tris = 0;
+
+        for (TopExp_Explorer exp(*shape, TopAbs_FACE); exp.More(); exp.Next()) {
+            TopoDS_Face face = TopoDS::Face(exp.Current());
+            TopLoc_Location loc;
+            Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(face, loc);
+            if (tri.IsNull()) {
+                continue;
+            }
+            const int32_t nn = static_cast<int32_t>(tri->NbNodes());
+            const int32_t nt = static_cast<int32_t>(tri->NbTriangles());
+            if (nn <= 0 || nt <= 0) {
+                continue;
+            }
+            FaceTriInfo info;
+            info.face = face;
+            info.tri = tri;
+            info.trsf = loc.Transformation();
+            info.is_identity = (info.trsf.Form() == gp_Identity);
+            info.is_reversed = (face.Orientation() == TopAbs_REVERSED);
+            info.v_offset = static_cast<uint32_t>(total_verts);
+            info.t_offset = static_cast<uint32_t>(total_tris);
+            info.n_nodes = nn;
+            info.n_tris = nt;
+            faces.push_back(std::move(info));
+            total_verts += static_cast<uint64_t>(nn);
+            total_tris += static_cast<uint64_t>(nt);
+        }
+
+        if (total_verts == 0 || total_tris == 0) {
+            return 0;
+        }
+        if (total_verts > UINT32_MAX || total_tris > UINT32_MAX) {
+            return -4;
+        }
+
+        auto* verts = static_cast<float*>(std::malloc(total_verts * 3ULL * sizeof(float)));
+        auto* normals = static_cast<float*>(std::malloc(total_tris * 3ULL * sizeof(float)));
+        auto* indices = static_cast<uint32_t*>(std::malloc(total_tris * 3ULL * sizeof(uint32_t)));
+        if (!verts || !normals || !indices) {
+            std::free(verts);
+            std::free(normals);
+            std::free(indices);
+            return -5;
+        }
+
+        const int64_t n_faces = static_cast<int64_t>(faces.size());
+#pragma omp parallel for schedule(dynamic, 4)
+        for (int64_t f = 0; f < n_faces; ++f) {
+            const FaceTriInfo& info = faces[static_cast<size_t>(f)];
+            const uint32_t v_off = info.v_offset;
+            const uint32_t t_off = info.t_offset;
+
+            for (int32_t i = 1; i <= info.n_nodes; ++i) {
+                gp_Pnt p = info.tri->Node(i);
+                if (!info.is_identity) {
+                    p.Transform(info.trsf);
+                }
+                const size_t base = static_cast<size_t>(v_off + static_cast<uint32_t>(i - 1)) * 3ULL;
+                verts[base + 0] = static_cast<float>(p.X() * kMmToMeters);
+                verts[base + 1] = static_cast<float>(p.Y() * kMmToMeters);
+                verts[base + 2] = static_cast<float>(p.Z() * kMmToMeters);
+            }
+
+            for (int32_t j = 1; j <= info.n_tris; ++j) {
+                Standard_Integer n1 = 0, n2 = 0, n3 = 0;
+                info.tri->Triangle(j).Get(n1, n2, n3);
+                if (info.is_reversed) {
+                    const Standard_Integer tmp = n2;
+                    n2 = n3;
+                    n3 = tmp;
+                }
+                const uint32_t i1 = v_off + static_cast<uint32_t>(n1 - 1);
+                const uint32_t i2 = v_off + static_cast<uint32_t>(n2 - 1);
+                const uint32_t i3 = v_off + static_cast<uint32_t>(n3 - 1);
+
+                const size_t tbase = static_cast<size_t>(t_off + static_cast<uint32_t>(j - 1)) * 3ULL;
+                indices[tbase + 0] = i1;
+                indices[tbase + 1] = i2;
+                indices[tbase + 2] = i3;
+
+                const size_t b1 = static_cast<size_t>(i1) * 3ULL;
+                const size_t b2 = static_cast<size_t>(i2) * 3ULL;
+                const size_t b3 = static_cast<size_t>(i3) * 3ULL;
+                const double ux = static_cast<double>(verts[b2 + 0]) - static_cast<double>(verts[b1 + 0]);
+                const double uy = static_cast<double>(verts[b2 + 1]) - static_cast<double>(verts[b1 + 1]);
+                const double uz = static_cast<double>(verts[b2 + 2]) - static_cast<double>(verts[b1 + 2]);
+                const double vx = static_cast<double>(verts[b3 + 0]) - static_cast<double>(verts[b1 + 0]);
+                const double vy = static_cast<double>(verts[b3 + 1]) - static_cast<double>(verts[b1 + 1]);
+                const double vz = static_cast<double>(verts[b3 + 2]) - static_cast<double>(verts[b1 + 2]);
+                const double nx = uy * vz - uz * vy;
+                const double ny = uz * vx - ux * vz;
+                const double nz = ux * vy - uy * vx;
+                const double len = std::sqrt(nx * nx + ny * ny + nz * nz);
+                if (len > 1.0e-15) {
+                    normals[tbase + 0] = static_cast<float>(nx / len);
+                    normals[tbase + 1] = static_cast<float>(ny / len);
+                    normals[tbase + 2] = static_cast<float>(nz / len);
+                } else {
+                    normals[tbase + 0] = 0.0f;
+                    normals[tbase + 1] = 0.0f;
+                    normals[tbase + 2] = 1.0f;
+                }
+            }
+        }
+
+        *out_verts = verts;
+        *out_normals = normals;
+        *out_indices = indices;
+        *out_n_verts = static_cast<uint32_t>(total_verts);
+        *out_n_tris = static_cast<uint32_t>(total_tris);
+        return 0;
+    } catch (...) {
+        return -99;
+    }
+}
+
+KF_OCC_API int32_t kf_occ_shape_bbox_and_faces(
+    uintptr_t shape_ptr,
+    double out_bbox[6],
+    int32_t* out_n_faces) {
+    if (!out_bbox || !out_n_faces || shape_ptr == 0) {
+        return -1;
+    }
+    *out_n_faces = 0;
+    try {
+        const auto* shape = reinterpret_cast<const TopoDS_Shape*>(shape_ptr);
+        if (shape->IsNull()) {
+            return -2;
+        }
+        Bnd_Box bbox;
+        BRepBndLib::AddOptimal(*shape, bbox, Standard_True, Standard_False);
+        if (bbox.IsVoid()) {
+            return -3;
+        }
+        Standard_Real xmin = 0.0, ymin = 0.0, zmin = 0.0;
+        Standard_Real xmax = 0.0, ymax = 0.0, zmax = 0.0;
+        bbox.Get(xmin, ymin, zmin, xmax, ymax, zmax);
+        out_bbox[0] = static_cast<double>(xmin) * kMmToMeters;
+        out_bbox[1] = static_cast<double>(ymin) * kMmToMeters;
+        out_bbox[2] = static_cast<double>(zmin) * kMmToMeters;
+        out_bbox[3] = static_cast<double>(xmax) * kMmToMeters;
+        out_bbox[4] = static_cast<double>(ymax) * kMmToMeters;
+        out_bbox[5] = static_cast<double>(zmax) * kMmToMeters;
+
+        int32_t n_faces = 0;
+        for (TopExp_Explorer exp(*shape, TopAbs_FACE); exp.More(); exp.Next()) {
+            ++n_faces;
+        }
+        *out_n_faces = n_faces;
+        return 0;
+    } catch (...) {
+        return -99;
+    }
+}
+
+KF_OCC_API void kf_occ_free_buffer(void* ptr) {
+    std::free(ptr);
+}
+
+}  // extern "C"

@@ -106,6 +106,16 @@ def tessellate_shape(shape, *, deflection_mm: float = DEFAULT_DEFLECTION_MM
             "pythonocc-core is required to tessellate a STEP body. "
             "Install with: conda install -c conda-forge pythonocc-core"
         )
+    try:
+        from kenforma._native.occ_bridge import tessellate_shape_native
+
+        native_mesh = tessellate_shape_native(
+            shape, linear_deflection=float(deflection_mm),
+        )
+        if native_mesh is not None:
+            return native_mesh
+    except Exception:
+        pass
     _run_incremental_mesh(shape, deflection_mm)
     positions, indices, normals = _extract_triangles(shape)
     return TessellationMesh(
