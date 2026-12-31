@@ -55,6 +55,10 @@ class TessellationMesh:
     bbox_si: Optional[tuple] = None
     n_roots: int = 1
     albedo: Optional[tuple] = None
+    prototype_key: Optional[str] = None
+    instance_transform: Optional[Any] = None
+    prototype_positions: Optional[Any] = None
+    prototype_normals: Optional[Any] = None
 
     @property
     def n_triangles(self) -> int:

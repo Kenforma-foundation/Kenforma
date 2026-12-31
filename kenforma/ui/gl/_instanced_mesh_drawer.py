@@ -1,0 +1,259 @@
+"""GPU-instanced GLSL 330 mesh drawer for repeated OCC assembly prototypes.
+
+Groups ``TessellationMesh`` instances sharing a ``prototype_key`` into
+:class:`InstancedMeshGroup` batches and draws each prototype once via
+``glDrawArraysInstanced`` with per-instance ``mat4`` model rows and ``vec3``
+albedo attributes (``glVertexAttribDivisor(..., 1)``).
+
+Zero eager OCC, PyQt6, or OpenGL imports at module load.
+"""
+
+from __future__ import annotations
+
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+_INSTANCED_VERT_SRC = """
+#version 330
+uniform mat4 uMVP;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec4 aModelRow0;
+layout(location = 3) in vec4 aModelRow1;
+layout(location = 4) in vec4 aModelRow2;
+layout(location = 5) in vec4 aModelRow3;
+layout(location = 6) in vec3 aInstanceAlbedo;
+out vec3 vNormal;
+out vec3 vPos;
+out vec3 vAlbedo;
+void main() {
+    vec4 p = vec4(aPos, 1.0);
+    vec3 wPos = vec3(dot(aModelRow0, p), dot(aModelRow1, p), dot(aModelRow2, p));
+    vec3 wNrm = vec3(dot(aModelRow0.xyz, aNormal), dot(aModelRow1.xyz, aNormal), dot(aModelRow2.xyz, aNormal));
+    vPos = wPos;
+    vNormal = normalize(wNrm);
+    vAlbedo = aInstanceAlbedo;
+    gl_Position = uMVP * vec4(wPos, 1.0);
+}
+"""
+
+_INSTANCED_FRAG_SRC = """
+#version 330
+in vec3 vNormal;
+in vec3 vPos;
+in vec3 vAlbedo;
+uniform vec3 uCamPos;
+uniform vec3 uAlbedo;
+uniform int uUseOverrideAlbedo;
+uniform int uClipEnabled;
+uniform vec4 uClipPlane;
+uniform int uFlatColor;
+out vec4 FragColor;
+void main() {
+    if (uClipEnabled != 0 && dot(vPos, uClipPlane.xyz) - uClipPlane.w > 0.0) { discard; }
+    vec3 baseCol = (uUseOverrideAlbedo != 0) ? uAlbedo : vAlbedo;
+    if (uFlatColor != 0) { FragColor = vec4(baseCol, 1.0); return; }
+    vec3 n = normalize(vNormal);
+    vec3 l = normalize(uCamPos - vPos);
+    FragColor = vec4(baseCol * max(abs(dot(n, l)), 0.18), 1.0);
+}
+"""
+
+
+@dataclass
+class InstancedMeshGroup:
+    """One prototype geometry paired with K per-instance transforms and albedos."""
+
+    prototype_key: str
+    positions: np.ndarray   # (M*3, 3) float32 local prototype vertices
+    normals: np.ndarray     # (M*3, 3) float32 local prototype normals
+    transforms: np.ndarray  # (K, 4, 4) float32 row-major model matrices
+    albedos: np.ndarray     # (K, 3) float32 per-instance RGB albedos
+
+    @property
+    def n_instances(self) -> int: return int(self.transforms.shape[0])
+    @property
+    def n_vertices(self) -> int: return int(self.positions.shape[0])
+    @property
+    def n_triangles(self) -> int: return int(self.positions.shape[0]) // 3
+    @property
+    def total_triangles(self) -> int: return self.n_triangles * self.n_instances
+
+
+def supports_instancing(gl: Any) -> bool:
+    """True when ``gl`` exposes ``glDrawArraysInstanced`` and ``glVertexAttribDivisor``."""
+    return callable(getattr(gl, 'glDrawArraysInstanced', None)) and callable(getattr(gl, 'glVertexAttribDivisor', None))
+
+
+def should_use_instanced_draw(meshes: Any) -> bool:
+    """True when ``meshes`` has at least one repeated prototype (count >= 2)."""
+    if meshes is None or meshes.is_empty():
+        return False
+    seen: set[str] = set()
+    for mesh in meshes:
+        pkey = getattr(mesh, 'prototype_key', None)
+        if not pkey or getattr(mesh, 'prototype_positions', None) is None:
+            continue
+        if pkey in seen:
+            return True
+        seen.add(pkey)
+    return False
+
+
+def _unpack_prototype(mesh: Any) -> tuple[np.ndarray, np.ndarray] | None:
+    idx = np.asarray(mesh.indices, dtype=np.int32)
+    if idx.size == 0:
+        return None
+    idx = idx.reshape(-1, 3)
+    pos = np.asarray(mesh.prototype_positions, dtype=np.float32).reshape(-1, 3)
+    nrm = np.asarray(mesh.prototype_normals, dtype=np.float32).reshape(-1, 3)
+    n_tri = min(idx.shape[0], nrm.shape[0])
+    if n_tri <= 0:
+        return None
+    return (
+        np.ascontiguousarray(pos[idx[:n_tri].reshape(-1)], dtype=np.float32),
+        np.ascontiguousarray(np.repeat(nrm[:n_tri], 3, axis=0), dtype=np.float32),
+    )
+
+
+def build_instanced_groups(
+    meshes: Any,
+    default_albedo: tuple[float, float, float] = (0.7, 0.72, 0.75),
+) -> tuple[list[InstancedMeshGroup], list[Any]]:
+    """Collapse repeated prototypes into ``InstancedMeshGroup`` batches."""
+    buckets: OrderedDict[str, tuple[Any, list[np.ndarray], list[tuple[float, float, float]]]] = OrderedDict()
+    ungrouped: list[Any] = []
+    for mesh in meshes:
+        pkey = getattr(mesh, 'prototype_key', None)
+        ppos, pnrm = getattr(mesh, 'prototype_positions', None), getattr(mesh, 'prototype_normals', None)
+        xform = getattr(mesh, 'instance_transform', None)
+        if not pkey or ppos is None or pnrm is None or xform is None:
+            ungrouped.append(mesh)
+            continue
+        mat = np.asarray(xform, dtype=np.float32)
+        if mat.shape != (4, 4):
+            mat = np.eye(4, dtype=np.float32)
+        rgb = getattr(mesh, 'albedo', None) or default_albedo
+        rgb_t = (float(rgb[0]), float(rgb[1]), float(rgb[2]))
+        if pkey not in buckets:
+            buckets[pkey] = (mesh, [mat], [rgb_t])
+        else:
+            buckets[pkey][1].append(mat)
+            buckets[pkey][2].append(rgb_t)
+
+    groups: list[InstancedMeshGroup] = []
+    for pkey, (proto_mesh, mats, rgbs) in buckets.items():
+        unpacked = _unpack_prototype(proto_mesh)
+        if unpacked is None:
+            continue
+        groups.append(InstancedMeshGroup(
+            prototype_key=pkey, positions=unpacked[0], normals=unpacked[1],
+            transforms=np.ascontiguousarray(np.stack(mats, axis=0), dtype=np.float32),
+            albedos=np.ascontiguousarray(np.asarray(rgbs, dtype=np.float32).reshape(-1, 3)),
+        ))
+    return groups, ungrouped
+
+
+def _compile_shader(gl: Any, kind: Any, src: str):
+    shader = gl.glCreateShader(kind)
+    gl.glShaderSource(shader, src)
+    gl.glCompileShader(shader)
+    return shader if gl.glGetShaderiv(shader, gl.GL_COMPILE_STATUS) else None
+
+
+class InstancedMeshDrawer:
+    """Draws ``InstancedMeshGroup`` batches with ``glDrawArraysInstanced``."""
+
+    def __init__(self) -> None:
+        self._program = None
+        self._upload_key = None
+        self._gpu_batches: list[dict[str, Any]] = []
+        self._ungrouped: list[Any] = []
+        self.upload_count = 0
+
+    def _build_program(self, gl: Any) -> bool:
+        vs = _compile_shader(gl, gl.GL_VERTEX_SHADER, _INSTANCED_VERT_SRC)
+        fs = _compile_shader(gl, gl.GL_FRAGMENT_SHADER, _INSTANCED_FRAG_SRC)
+        if vs is None or fs is None:
+            return False
+        prog = gl.glCreateProgram()
+        gl.glAttachShader(prog, vs)
+        gl.glAttachShader(prog, fs)
+        gl.glLinkProgram(prog)
+        if not gl.glGetProgramiv(prog, gl.GL_LINK_STATUS):
+            return False
+        self._program = prog
+        return True
+
+    def _upload_groups(self, gl: Any, groups: list[InstancedMeshGroup]) -> None:
+        self._gpu_batches = []
+        for grp in groups:
+            vao = int(gl.glGenVertexArrays(1))
+            vbos = [int(gl.glGenBuffers(1)) for _ in range(4)]
+            gl.glBindVertexArray(vao)
+            for loc, vbo, data in ((0, vbos[0], grp.positions), (1, vbos[1], grp.normals)):
+                gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbo)
+                gl.glBufferData(gl.GL_ARRAY_BUFFER, data.nbytes, data, gl.GL_STATIC_DRAW)
+                gl.glEnableVertexAttribArray(loc)
+                gl.glVertexAttribPointer(loc, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, None)
+                gl.glVertexAttribDivisor(loc, 0)
+            gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbos[2])
+            gl.glBufferData(gl.GL_ARRAY_BUFFER, grp.transforms.nbytes, grp.transforms, gl.GL_STATIC_DRAW)
+            for row in range(4):
+                loc = 2 + row
+                gl.glEnableVertexAttribArray(loc)
+                gl.glVertexAttribPointer(loc, 4, gl.GL_FLOAT, gl.GL_FALSE, 64, row * 16)
+                gl.glVertexAttribDivisor(loc, 1)
+            gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbos[3])
+            gl.glBufferData(gl.GL_ARRAY_BUFFER, grp.albedos.nbytes, grp.albedos, gl.GL_STATIC_DRAW)
+            gl.glEnableVertexAttribArray(6)
+            gl.glVertexAttribPointer(6, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, None)
+            gl.glVertexAttribDivisor(6, 1)
+            gl.glBindVertexArray(0)
+            self._gpu_batches.append({
+                'vao': vao, 'n_vertices': grp.n_vertices,
+                'n_instances': grp.n_instances, 'total_triangles': grp.total_triangles,
+            })
+        self.upload_count += 1
+
+    def draw(
+        self, gl: Any, meshes: Any, camera: Any, mvp: np.ndarray,
+        *, albedo: tuple[float, float, float], use_override_albedo: bool,
+        clip_plane=None, flat_color: bool = False,
+    ) -> tuple[int, list[Any]] | None:
+        """Draw instanced groups and return ``(triangles_drawn, ungrouped_meshes)`` or ``None``."""
+        if not supports_instancing(gl) or (self._program is None and not self._build_program(gl)):
+            return None
+        key = (id(meshes), getattr(meshes, 'n_triangles', 0))
+        if key != self._upload_key:
+            groups, ungrouped = build_instanced_groups(meshes, default_albedo=albedo)
+            if not groups:
+                return None
+            self._upload_groups(gl, groups)
+            self._ungrouped = ungrouped
+            self._upload_key = key
+
+        eye = camera.position()
+        gl.glUseProgram(self._program)
+        gl.glUniformMatrix4fv(gl.glGetUniformLocation(self._program, 'uMVP'), 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
+        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uCamPos'), float(eye[0]), float(eye[1]), float(eye[2]))
+        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uAlbedo'), float(albedo[0]), float(albedo[1]), float(albedo[2]))
+        for name, val in (('uUseOverrideAlbedo', 1 if (use_override_albedo or flat_color) else 0),
+                          ('uFlatColor', 1 if flat_color else 0), ('uClipEnabled', 0 if clip_plane is None else 1)):
+            loc = gl.glGetUniformLocation(self._program, name)
+            if loc != -1:
+                gl.glUniform1i(loc, val)
+        ploc = gl.glGetUniformLocation(self._program, 'uClipPlane')
+        if ploc != -1:
+            p = clip_plane or (0.0, 0.0, 1.0, 0.0)
+            gl.glUniform4f(ploc, float(p[0]), float(p[1]), float(p[2]), float(p[3]))
+        total_tris = 0
+        for batch in self._gpu_batches:
+            gl.glBindVertexArray(batch['vao'])
+            gl.glDrawArraysInstanced(gl.GL_TRIANGLES, 0, batch['n_vertices'], batch['n_instances'])
+            total_tris += batch['total_triangles']
+        gl.glBindVertexArray(0)
+        return total_tris, self._ungrouped
