@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-import copy
+def _fast_deepcopy(obj):
+    from kenforma.part._part_rollback_copy import fast_deepcopy
+
+    return fast_deepcopy(obj)
 from typing import TYPE_CHECKING
 
 from kenforma.part.configuration import (
@@ -87,7 +90,7 @@ class PartUndoCoreMixin:
         deep = bool(getattr(self, '_snapshot_state_deep', False))
         if deep:
             live = list(self._features)
-            features = copy.deepcopy(live)
+            features = _fast_deepcopy(live)
             _preserve_config_ids(live, features)
         else:
             features = list(self._features)
@@ -124,7 +127,7 @@ class PartUndoCoreMixin:
         ``self`` is written until :meth:`_install_restored_state`.
         """
         snap_features = list(snapshot['features'])
-        features = copy.deepcopy(snap_features)
+        features = _fast_deepcopy(snap_features)
         _preserve_config_ids(snap_features, features)
         feature_index = OccurrenceFeatureIndex(features)
         candidate = _RestoreCandidate(
@@ -195,7 +198,7 @@ class PartUndoCoreMixin:
                 or default_configuration_table()),
             'active_configuration': snapshot.get(
                 'active_configuration', DEFAULT_CONFIGURATION_NAME),
-            'config_factory': copy.deepcopy(
+            'config_factory': _fast_deepcopy(
                 snapshot.get('config_factory') or {}),
             'next_config_id': int(snapshot.get('next_config_id') or 1),
             'freeze_after': snapshot.get('freeze_after'),
@@ -206,7 +209,7 @@ class PartUndoCoreMixin:
                 for name, state in (snapshot.get('display_states') or {}).items()
             },
             'active_display_state': snapshot.get('active_display_state'),
-            'library_inserts': copy.deepcopy(
+            'library_inserts': _fast_deepcopy(
                 snapshot.get('library_inserts') or []),
         }
 
@@ -237,7 +240,7 @@ class PartUndoCoreMixin:
             or default_configuration_table())
         self._active_configuration = prepared.get(
             'active_configuration', DEFAULT_CONFIGURATION_NAME)
-        self._config_factory = copy.deepcopy(
+        self._config_factory = _fast_deepcopy(
             prepared.get('config_factory') or {})
         self._next_config_id = int(prepared.get('next_config_id') or 1)
         self._restore_freeze(prepared)
@@ -359,7 +362,7 @@ class PartUndoCoreMixin:
             for index, node in enumerate(feats):
                 if node is feature:
                     if frozen is None:
-                        frozen = copy.deepcopy(feature)
+                        frozen = _fast_deepcopy(feature)
                         _preserve_config_ids((feature,), (frozen,))
                     feats[index] = frozen
 

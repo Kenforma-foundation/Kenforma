@@ -23,7 +23,10 @@ data model and the apply walk.
 
 from __future__ import annotations
 
-import copy
+def _fast_deepcopy(obj):
+    from kenforma.part._part_rollback_copy import fast_deepcopy
+
+    return fast_deepcopy(obj)
 import math
 import warnings
 from dataclasses import dataclass, field
@@ -147,7 +150,7 @@ class PartConfiguration:
     def copy(self) -> 'PartConfiguration':
         return PartConfiguration(
             name=self.name,
-            param_overrides=copy.deepcopy(self.param_overrides),
+            param_overrides=_fast_deepcopy(self.param_overrides),
             suppress_overrides=dict(self.suppress_overrides),
         )
 
@@ -278,7 +281,10 @@ def factory_params(node) -> dict:
     for key, value in params.items():
         if not is_overridable_param(key, value):
             continue
-        out[key] = copy.deepcopy(value)
+        if hasattr(value, 'magnitude') and hasattr(value, 'units'):
+            out[key] = type(value)(value.magnitude, value.units)
+        else:
+            out[key] = _fast_deepcopy(value)
     return out
 
 
@@ -295,7 +301,10 @@ def factory_dimensions(node) -> dict:
         value = getattr(expr, 'value', None)
         if value is None:
             continue
-        out[key] = copy.deepcopy(value)
+        if hasattr(value, 'magnitude') and hasattr(value, 'units'):
+            out[key] = type(value)(value.magnitude, value.units)
+        else:
+            out[key] = _fast_deepcopy(value)
     return out
 
 
@@ -429,7 +438,7 @@ def store_override_value(part, node, key: str, value, *, given: str | None = Non
                     param=public, got=type(value).__name__)
             )
         return _as_si_angle(part, key, value)
-    return copy.deepcopy(value)
+    return _fast_deepcopy(value)
 
 
 def _is_int_param(live) -> bool:
@@ -492,14 +501,14 @@ def resolved_param(factory_rec: dict, cfg: PartConfiguration,
     """Override if present, otherwise the factory value, otherwise None."""
     stored = cfg.param_overrides.get(feature_key) or {}
     if param_key in stored:
-        return copy.deepcopy(stored[param_key])
+        return _fast_deepcopy(stored[param_key])
     if param_key.startswith('dimension:'):
         dims = factory_rec.get('dimensions') or {}
         if param_key in dims:
-            return copy.deepcopy(dims[param_key])
+            return _fast_deepcopy(dims[param_key])
     params = factory_rec.get('params') or {}
     if param_key in params:
-        return copy.deepcopy(params[param_key])
+        return _fast_deepcopy(params[param_key])
     return None
 
 
@@ -549,7 +558,7 @@ def _restore_factory_node(node, rec: dict) -> None:
     if live is not None:
         for key, value in params.items():
             if key in live:
-                live[key] = copy.deepcopy(value)
+                live[key] = _fast_deepcopy(value)
     dims = rec.get('dimensions') or {}
     sketch = _sketch_of(node)
     if sketch is not None:
@@ -566,7 +575,7 @@ def _apply_one_param(node, param_key: str, value) -> None:
         return
     live = getattr(node, 'params', None)
     if live is not None and param_key in live:
-        live[param_key] = copy.deepcopy(value)
+        live[param_key] = _fast_deepcopy(value)
 
 
 def config_id_key(config_id: int) -> str:
@@ -816,7 +825,7 @@ def encode_override_value(value):
             'magnitude': float(value.magnitude),
             'units': unit_s,
         }
-    return copy.deepcopy(value)
+    return _fast_deepcopy(value)
 
 
 def decode_override_value(value):
