@@ -2353,9 +2353,10 @@ class Sketch:
         return clone
 
     def __deepcopy__(self, memo):
+        from kenforma.part._part_rollback_copy import _fast_deepcopy
         clone = type(self).__new__(type(self))
         memo[id(self)] = clone
-        clone.__dict__.update(copy.deepcopy(self.__getstate__(), memo))
+        clone.__dict__.update(_fast_deepcopy(self.__getstate__(), memo))
         return clone
 
     def __repr__(self) -> str:
