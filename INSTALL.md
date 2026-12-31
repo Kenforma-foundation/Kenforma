@@ -5,6 +5,20 @@ GPU-native, text-driven parametric CAD
 
 ---
 
+## 1-Command Quick Install
+
+- **Windows (PowerShell — full OCC + OpenBLAS + UI):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\install_windows.ps1
+  ```
+- **Linux / macOS (Bash — `--occ` conda-forge or `--plain` `.venv`):**
+  ```bash
+  ./scripts/install_unix.sh --occ     # full OpenCASCADE (pythonocc-core=8.0.1.2)
+  ./scripts/install_unix.sh --plain   # pure-Python 3.12 .venv
+  ```
+
+---
+
 ## Quick start (Linux)
 
 A **venv is required**. Modern Debian / Ubuntu mark system Python as
