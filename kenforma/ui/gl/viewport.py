@@ -2791,13 +2791,13 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
 
     def scene_instance_count(self) -> int:
         """Instances the next paint will shade. A lone part counts as 1."""
-        parts = getattr(self, '_assembly_materials', None)
+        parts = _optional_instance_attr(self, '_assembly_materials', None)
         if parts:
             return len(parts)
-        insts = getattr(self, '_assembly_instances', None)
+        insts = _optional_instance_attr(self, '_assembly_instances', None)
         if insts:
             return len(insts)
-        if getattr(self, '_part_ref', None) is not None:
+        if _optional_instance_attr(self, '_part_ref', None) is not None:
             return 1
         return 0
 
@@ -9382,7 +9382,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         self._wheel_anchor_cache = None
         try:
             KenformaGLViewport.end_dense_interactive_paint(self)
-        except RuntimeError:
+        except (AttributeError, RuntimeError, TypeError):
             self._dense_paint_interacting = False
 
     def _arm_wheel_settle_timer(self) -> None:
@@ -9393,7 +9393,9 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 from PyQt6.QtCore import QCoreApplication, QTimer
                 if QCoreApplication.instance() is None:
                     return
-                timer = QTimer()
+                # Parent to self so the timer is destroyed with the widget and
+                # __new__ test stubs (without QObject.__init__) cleanly skip it.
+                timer = QTimer(self)
                 timer.setSingleShot(True)
                 timer.timeout.connect(
                     lambda: KenformaGLViewport._on_wheel_settled(self)
