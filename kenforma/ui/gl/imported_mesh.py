@@ -18,8 +18,6 @@ from kenforma.geometry.step_tessellate import (
     ImportedMeshSet,
     tessellate_imported_bodies,
 )
-
-
 from kenforma.ui.theme import default_face_albedo as _theme_face_albedo
 
 
@@ -424,7 +422,9 @@ def _compile(gl, kind, src):
 
 
 def _buffer_attrib(gl, vbo, location, data) -> None:
+    import ctypes
+    from kenforma.ui.gl._instanced_mesh_drawer import _resolve_vertex_attrib_pointer
     gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbo)
     gl.glBufferData(gl.GL_ARRAY_BUFFER, data.nbytes, data, gl.GL_STATIC_DRAW)
     gl.glEnableVertexAttribArray(location)
-    gl.glVertexAttribPointer(location, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, None)
+    _resolve_vertex_attrib_pointer(gl)(location, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))

@@ -11,6 +11,7 @@ Zero eager OCC, PyQt6, or OpenGL imports at module load.
 from __future__ import annotations
 
 from collections import OrderedDict
+import ctypes
 from dataclasses import dataclass
 from typing import Any
 
@@ -157,6 +158,17 @@ def build_instanced_groups(
     return groups, ungrouped
 
 
+def _resolve_vertex_attrib_pointer(gl: Any):
+    """Bypass PyOpenGL's contextdata wrapper on real ``OpenGL.*`` modules."""
+    if str(getattr(gl, '__name__', '')).startswith('OpenGL.'):
+        try:
+            from OpenGL.raw.GL.VERSION.GL_2_0 import glVertexAttribPointer
+            return glVertexAttribPointer
+        except ImportError:
+            pass
+    return gl.glVertexAttribPointer
+
+
 def _compile_shader(gl: Any, kind: Any, src: str):
     shader = gl.glCreateShader(kind)
     gl.glShaderSource(shader, src)
@@ -211,6 +223,7 @@ class InstancedMeshDrawer:
 
     def _upload_groups(self, gl: Any, groups: list[InstancedMeshGroup]) -> None:
         self._gpu_batches = []
+        vap = _resolve_vertex_attrib_pointer(gl)
         for grp in groups:
             vao = int(gl.glGenVertexArrays(1))
             vbos = [int(gl.glGenBuffers(1)) for _ in range(4)]
@@ -219,19 +232,19 @@ class InstancedMeshDrawer:
                 gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbo)
                 gl.glBufferData(gl.GL_ARRAY_BUFFER, data.nbytes, data, gl.GL_STATIC_DRAW)
                 gl.glEnableVertexAttribArray(loc)
-                gl.glVertexAttribPointer(loc, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, None)
+                vap(loc, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
                 gl.glVertexAttribDivisor(loc, 0)
             gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbos[2])
             gl.glBufferData(gl.GL_ARRAY_BUFFER, grp.transforms.nbytes, grp.transforms, gl.GL_STATIC_DRAW)
             for row in range(4):
                 loc = 2 + row
                 gl.glEnableVertexAttribArray(loc)
-                gl.glVertexAttribPointer(loc, 4, gl.GL_FLOAT, gl.GL_FALSE, 64, row * 16)
+                vap(loc, 4, gl.GL_FLOAT, gl.GL_FALSE, 64, ctypes.c_void_p(row * 16))
                 gl.glVertexAttribDivisor(loc, 1)
             gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbos[3])
             gl.glBufferData(gl.GL_ARRAY_BUFFER, grp.albedos.nbytes, grp.albedos, gl.GL_STATIC_DRAW)
             gl.glEnableVertexAttribArray(6)
-            gl.glVertexAttribPointer(6, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, None)
+            vap(6, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
             gl.glVertexAttribDivisor(6, 1)
             gl.glBindVertexArray(0)
             self._gpu_batches.append({
