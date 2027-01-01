@@ -1314,6 +1314,9 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                         f'({len(full_meshes.meshes)} meshes)'
                     )
         self._assembly_occ_mesh_routed = bool(routed_by_sdf_cap)
+        if self._imported_meshes is not None and not self._imported_meshes.is_empty():
+            from kenforma.ui.gl._instanced_mesh_drawer import tag_meshes_with_instance_indices
+            tag_meshes_with_instance_indices(self._imported_meshes, assembly)
         from kenforma.ui.gl._occ_mesh_fallback import filter_resolved_assembly_undrawn
         self._show_undrawn_notice(
             filter_resolved_assembly_undrawn(
@@ -3733,14 +3736,29 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if meshes is None or meshes.is_empty():
             return
         pick = getattr(self, '_pick_mode', False)
+        occ_routed = bool(_optional_instance_attr(
+            self, '_assembly_occ_mesh_routed', False))
         if pick:
-            kwargs = {
-                'albedo': KenformaGLViewport._imported_pick_albedo(self),
-                'depth_test': False,
-                'flat_color': True,
-            }
+            if occ_routed:
+                kwargs = {
+                    'albedo': KenformaGLViewport._imported_pick_albedo(self),
+                    'depth_test': True,
+                    'flat_color': True,
+                    'pick_per_instance': True,
+                }
+            else:
+                kwargs = {
+                    'albedo': KenformaGLViewport._imported_pick_albedo(self),
+                    'depth_test': False,
+                    'flat_color': True,
+                }
         else:
-            kwargs = {'depth_test': True}
+            sel_idx = int(_optional_instance_attr(self, '_selected_instance', -1))
+            kwargs = {
+                'depth_test': True,
+                'selected_instance': sel_idx,
+                'show_edges': True,
+            }
         injected = getattr(self, '_imported_gl', None)
         try:
             from kenforma.ui.gl.imported_mesh import ImportedMeshDrawer

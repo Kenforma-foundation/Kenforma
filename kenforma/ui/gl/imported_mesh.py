@@ -306,12 +306,10 @@ class ImportedMeshDrawer:
 
     def draw(self, gl, meshes: ImportedMeshSet, camera, width, height,
              *, albedo=None, depth_test=False, mvp=None,
-             clip_plane=None, flat_color=False) -> int:
-        """Draw and return the triangle count uploaded, or 0.
-
-        ``depth_test`` is off for the import overlay and on for a
-        refused-loft fallback that must occlude against the SDF hit.
-        """
+             clip_plane=None, flat_color=False,
+             pick_per_instance=False, selected_instance=-1,
+             select_tint=(0.20, 0.55, 1.0), show_edges=True) -> int:
+        """Draw and return the triangle count uploaded, or 0."""
         explicit_albedo = albedo is not None
         if albedo is None:
             albedo = default_face_albedo()
@@ -327,7 +325,9 @@ class ImportedMeshDrawer:
                     gl.glDepthMask(gl.GL_TRUE)
                 inst_res = self._instanced.draw(
                     gl, meshes, camera, look_at_mvp(camera, width, height) if mvp is None else mvp,
-                    albedo=albedo, use_override_albedo=explicit_albedo, clip_plane=clip_plane, flat_color=flat_color)
+                    albedo=albedo, use_override_albedo=explicit_albedo, clip_plane=clip_plane,
+                    flat_color=flat_color, pick_per_instance=pick_per_instance,
+                    selected_instance=selected_instance, select_tint=select_tint, show_edges=show_edges)
             finally:
                 _restore_imported_depth(gl, prev_depth)
             if inst_res is not None and not inst_res[1]:

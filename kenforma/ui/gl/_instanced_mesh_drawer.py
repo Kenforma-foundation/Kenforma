@@ -27,9 +27,13 @@ layout(location = 3) in vec4 aModelRow1;
 layout(location = 4) in vec4 aModelRow2;
 layout(location = 5) in vec4 aModelRow3;
 layout(location = 6) in vec3 aInstanceAlbedo;
+layout(location = 7) in vec4 aInstancePickColor;
+layout(location = 8) in float aInstanceId;
 out vec3 vNormal;
 out vec3 vPos;
 out vec3 vAlbedo;
+out vec4 vPickColor;
+out float vInstanceId;
 void main() {
     vec4 p = vec4(aPos, 1.0);
     vec3 wPos = vec3(dot(aModelRow0, p), dot(aModelRow1, p), dot(aModelRow2, p));
@@ -37,6 +41,8 @@ void main() {
     vPos = wPos;
     vNormal = normalize(wNrm);
     vAlbedo = aInstanceAlbedo;
+    vPickColor = aInstancePickColor;
+    vInstanceId = aInstanceId;
     gl_Position = uMVP * vec4(wPos, 1.0);
 }
 """
@@ -46,22 +52,84 @@ _INSTANCED_FRAG_SRC = """
 in vec3 vNormal;
 in vec3 vPos;
 in vec3 vAlbedo;
+in vec4 vPickColor;
+in float vInstanceId;
 uniform vec3 uCamPos;
 uniform vec3 uAlbedo;
 uniform int uUseOverrideAlbedo;
 uniform int uClipEnabled;
 uniform vec4 uClipPlane;
 uniform int uFlatColor;
+uniform int uPickPerInstance;
+uniform int uSelectedInstance;
+uniform vec3 uSelectTint;
+uniform int uShowEdges;
 out vec4 FragColor;
 void main() {
     if (uClipEnabled != 0 && dot(vPos, uClipPlane.xyz) - uClipPlane.w > 0.0) { discard; }
+    if (uPickPerInstance != 0) { FragColor = vPickColor; return; }
     vec3 baseCol = (uUseOverrideAlbedo != 0) ? uAlbedo : vAlbedo;
     if (uFlatColor != 0) { FragColor = vec4(baseCol, 1.0); return; }
+    if (uSelectedInstance >= 0 && int(vInstanceId + 0.5) == uSelectedInstance) {
+        baseCol = mix(baseCol, uSelectTint, 0.55);
+    }
     vec3 n = normalize(vNormal);
     vec3 l = normalize(uCamPos - vPos);
-    FragColor = vec4(baseCol * max(abs(dot(n, l)), 0.18), 1.0);
+    vec3 lit = baseCol * max(abs(dot(n, l)), 0.18);
+    if (uShowEdges != 0) {
+        float crease = smoothstep(0.18, 0.45, length(fwidth(n)));
+        lit *= (1.0 - 0.55 * crease);
+    }
+    FragColor = vec4(lit, 1.0);
 }
 """
+
+
+def encode_instance_pick_rgba(
+    instance_id: int, total_instances: int = 1
+) -> tuple[float, float, float, float]:
+    """Encode ``instance_id`` into normalized RGBA matching ``face_pick.decode_instance_id``."""
+    from kenforma.gpu.face_pick import (
+        PICK_ID_BITS_WIDE,
+        encode_instance_id,
+        miss_id_for_bits,
+        pick_id_bits_for_count,
+    )
+
+    bits = pick_id_bits_for_count(max(1, int(total_instances)))
+    if int(instance_id) < 0:
+        return (1.0, 1.0, 0.0, 1.0) if bits == PICK_ID_BITS_WIDE else (1.0, 0.0, 0.0, 1.0)
+    enc = encode_instance_id(int(instance_id), bits=bits)
+    if bits == PICK_ID_BITS_WIDE:
+        r, g, a = enc
+        return (r / 255.0, g / 255.0, 0.0, a / 255.0)
+    r, a = enc
+    return (r / 255.0, 0.0, 0.0, a / 255.0)
+
+
+def tag_meshes_with_instance_indices(meshes: Any, assembly: Any) -> int:
+    """Attach 0-based ``instance_index`` on each mesh matching an assembly leaf."""
+    if meshes is None or assembly is None:
+        return 0
+    from kenforma.ui.gl._occ_assembly_parallel import iter_visible_assembly_leaves
+
+    name_to_idx: dict[str, int] = {}
+    for idx, (qual_name, inst) in enumerate(iter_visible_assembly_leaves(assembly)):
+        raw = str(getattr(inst, 'name', '') or '')
+        if qual_name and qual_name not in name_to_idx:
+            name_to_idx[qual_name] = idx
+        if raw and raw not in name_to_idx:
+            name_to_idx[raw] = idx
+
+    tagged = 0
+    for mesh in getattr(meshes, 'meshes', ()) or ():
+        fname = str(getattr(mesh, 'feature_name', '') or '')
+        prefix = fname.rsplit('.', 1)[0] if '.' in fname else fname
+        idx = name_to_idx.get(prefix, name_to_idx.get(prefix.rsplit('.', 1)[-1], -1))
+        mesh.instance_index = idx
+        if idx >= 0:
+            tagged += 1
+    return tagged
 
 
 @dataclass
@@ -73,6 +141,8 @@ class InstancedMeshGroup:
     normals: np.ndarray     # (M*3, 3) float32 local prototype normals
     transforms: np.ndarray  # (K, 4, 4) float32 row-major model matrices
     albedos: np.ndarray     # (K, 3) float32 per-instance RGB albedos
+    pick_colors: np.ndarray | None = None   # (K, 4) float32 per-instance RGBA pick IDs
+    instance_ids: np.ndarray | None = None  # (K,) float32 per-instance 0-based indices
 
     @property
     def n_instances(self) -> int: return int(self.transforms.shape[0])
@@ -125,9 +195,11 @@ def build_instanced_groups(
     default_albedo: tuple[float, float, float] = (0.7, 0.72, 0.75),
 ) -> tuple[list[InstancedMeshGroup], list[Any]]:
     """Collapse repeated prototypes into ``InstancedMeshGroup`` batches."""
-    buckets: OrderedDict[str, tuple[Any, list[np.ndarray], list[tuple[float, float, float]]]] = OrderedDict()
+    buckets: OrderedDict[str, tuple[Any, list[np.ndarray], list[tuple[float, float, float]], list[int]]] = OrderedDict()
     ungrouped: list[Any] = []
-    for mesh in meshes:
+    mesh_list = list(meshes)
+    total_instances = max(1, len(mesh_list))
+    for mesh in mesh_list:
         pkey = getattr(mesh, 'prototype_key', None)
         ppos, pnrm = getattr(mesh, 'prototype_positions', None), getattr(mesh, 'prototype_normals', None)
         xform = getattr(mesh, 'instance_transform', None)
@@ -139,21 +211,39 @@ def build_instanced_groups(
             mat = np.eye(4, dtype=np.float32)
         rgb = getattr(mesh, 'albedo', None) or default_albedo
         rgb_t = (float(rgb[0]), float(rgb[1]), float(rgb[2]))
+        inst_id = int(getattr(mesh, 'instance_index', -1))
         if pkey not in buckets:
-            buckets[pkey] = (mesh, [mat], [rgb_t])
+            buckets[pkey] = (mesh, [mat], [rgb_t], [inst_id])
         else:
             buckets[pkey][1].append(mat)
             buckets[pkey][2].append(rgb_t)
+            buckets[pkey][3].append(inst_id)
 
     groups: list[InstancedMeshGroup] = []
-    for pkey, (proto_mesh, mats, rgbs) in buckets.items():
+    for pkey, (proto_mesh, mats, rgbs, inst_ids) in buckets.items():
         unpacked = _unpack_prototype(proto_mesh)
         if unpacked is None:
             continue
+        has_ids = any(i >= 0 for i in inst_ids)
+        pick_cols = (
+            np.ascontiguousarray(
+                np.asarray(
+                    [encode_instance_pick_rgba(i, total_instances) for i in inst_ids],
+                    dtype=np.float32,
+                ).reshape(-1, 4)
+            )
+            if has_ids else None
+        )
+        id_arr = (
+            np.ascontiguousarray(np.asarray(inst_ids, dtype=np.float32))
+            if has_ids else None
+        )
         groups.append(InstancedMeshGroup(
             prototype_key=pkey, positions=unpacked[0], normals=unpacked[1],
             transforms=np.ascontiguousarray(np.stack(mats, axis=0), dtype=np.float32),
             albedos=np.ascontiguousarray(np.asarray(rgbs, dtype=np.float32).reshape(-1, 3)),
+            pick_colors=pick_cols,
+            instance_ids=id_arr,
         ))
     return groups, ungrouped
 
@@ -191,6 +281,7 @@ class InstancedMeshDrawer:
         names = (
             'uMVP', 'uCamPos', 'uAlbedo', 'uUseOverrideAlbedo',
             'uFlatColor', 'uClipEnabled', 'uClipPlane',
+            'uPickPerInstance', 'uSelectedInstance', 'uSelectTint', 'uShowEdges',
         )
         self._uniform_locs = {
             name: int(gl.glGetUniformLocation(prog, name)) for name in names
@@ -246,6 +337,20 @@ class InstancedMeshDrawer:
             gl.glEnableVertexAttribArray(6)
             vap(6, 3, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
             gl.glVertexAttribDivisor(6, 1)
+            if grp.pick_colors is not None:
+                p_vbo = int(gl.glGenBuffers(1))
+                gl.glBindBuffer(gl.GL_ARRAY_BUFFER, p_vbo)
+                gl.glBufferData(gl.GL_ARRAY_BUFFER, grp.pick_colors.nbytes, grp.pick_colors, gl.GL_STATIC_DRAW)
+                gl.glEnableVertexAttribArray(7)
+                vap(7, 4, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
+                gl.glVertexAttribDivisor(7, 1)
+            if grp.instance_ids is not None:
+                id_vbo = int(gl.glGenBuffers(1))
+                gl.glBindBuffer(gl.GL_ARRAY_BUFFER, id_vbo)
+                gl.glBufferData(gl.GL_ARRAY_BUFFER, grp.instance_ids.nbytes, grp.instance_ids, gl.GL_STATIC_DRAW)
+                gl.glEnableVertexAttribArray(8)
+                vap(8, 1, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
+                gl.glVertexAttribDivisor(8, 1)
             gl.glBindVertexArray(0)
             self._gpu_batches.append({
                 'vao': vao, 'n_vertices': grp.n_vertices,
@@ -257,6 +362,10 @@ class InstancedMeshDrawer:
         self, gl: Any, meshes: Any, camera: Any, mvp: np.ndarray,
         *, albedo: tuple[float, float, float], use_override_albedo: bool,
         clip_plane=None, flat_color: bool = False,
+        pick_per_instance: bool = False,
+        selected_instance: int = -1,
+        select_tint: tuple[float, float, float] = (0.20, 0.55, 1.0),
+        show_edges: bool = True,
     ) -> tuple[int, list[Any]] | None:
         """Draw instanced groups and return ``(triangles_drawn, ungrouped_meshes)`` or ``None``."""
         if not supports_instancing(gl) or (self._program is None and not self._build_program(gl)):
@@ -276,11 +385,20 @@ class InstancedMeshDrawer:
         gl.glUniformMatrix4fv(locs['uMVP'], 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
         gl.glUniform3f(locs['uCamPos'], float(eye[0]), float(eye[1]), float(eye[2]))
         gl.glUniform3f(locs['uAlbedo'], float(albedo[0]), float(albedo[1]), float(albedo[2]))
-        for name, val in (('uUseOverrideAlbedo', 1 if (use_override_albedo or flat_color) else 0),
-                          ('uFlatColor', 1 if flat_color else 0), ('uClipEnabled', 0 if clip_plane is None else 1)):
+        for name, val in (
+            ('uUseOverrideAlbedo', 1 if (use_override_albedo or flat_color) else 0),
+            ('uFlatColor', 1 if flat_color else 0),
+            ('uClipEnabled', 0 if clip_plane is None else 1),
+            ('uPickPerInstance', 1 if pick_per_instance else 0),
+            ('uSelectedInstance', int(selected_instance)),
+            ('uShowEdges', 1 if (show_edges and not flat_color and not pick_per_instance) else 0),
+        ):
             loc = locs.get(name, -1)
             if loc != -1:
                 gl.glUniform1i(loc, val)
+        tloc = locs.get('uSelectTint', -1)
+        if tloc != -1:
+            gl.glUniform3f(tloc, float(select_tint[0]), float(select_tint[1]), float(select_tint[2]))
         ploc = locs.get('uClipPlane', -1)
         if ploc != -1:
             p = clip_plane or (0.0, 0.0, 1.0, 0.0)
