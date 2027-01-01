@@ -138,9 +138,9 @@ KF_OCC_API int32_t kf_occ_tessellate_shape(
             return -5;
         }
 
-        const int64_t n_faces = static_cast<int64_t>(faces.size());
+        const int n_faces = static_cast<int>(faces.size());
 #pragma omp parallel for schedule(dynamic, 4)
-        for (int64_t f = 0; f < n_faces; ++f) {
+        for (int f = 0; f < n_faces; ++f) {
             const FaceTriInfo& info = faces[static_cast<size_t>(f)];
             const uint32_t v_off = info.v_offset;
             const uint32_t t_off = info.t_offset;
@@ -273,12 +273,12 @@ KF_OCC_API int32_t kf_occ_extract_face_fingerprints(
         for (TopExp_Explorer exp(*shape, TopAbs_FACE); exp.More(); exp.Next()) {
             seen.Add(exp.Current());
         }
-        const int32_t n_faces = static_cast<int32_t>(seen.Extent());
+        const int n_faces = static_cast<int>(seen.Extent());
         if (n_faces <= 0) {
             return 0;
         }
         std::vector<TopoDS_Face> faces(static_cast<size_t>(n_faces));
-        for (int32_t i = 1; i <= n_faces; ++i) {
+        for (int i = 1; i <= n_faces; ++i) {
             faces[static_cast<size_t>(i - 1)] = TopoDS::Face(seen.FindKey(i));
         }
 
@@ -293,7 +293,7 @@ KF_OCC_API int32_t kf_occ_extract_face_fingerprints(
         }
 
 #pragma omp parallel for schedule(dynamic, 8)
-        for (int32_t i = 0; i < n_faces; ++i) {
+        for (int i = 0; i < n_faces; ++i) {
             const TopoDS_Face& face = faces[static_cast<size_t>(i)];
             BRepAdaptor_Surface adapt(face, Standard_False);
             surf_types[i] = static_cast<int32_t>(adapt.GetType());
