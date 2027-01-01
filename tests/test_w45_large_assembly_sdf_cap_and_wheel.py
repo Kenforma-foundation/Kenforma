@@ -138,9 +138,12 @@ def test_sdf_line_cap_zero_disables_routing_and_small_assembly_stays_on_sdf(
     KenformaGLViewport.load_assembly(vp_off, asm, keep_camera=True)
     assert vp_off._sdf_glsl == giant_glsl
 
-    # Default cap (6000) keeps small assemblies on the SDF raymarcher.
+    # Default cap (1200) keeps small assemblies on the SDF raymarcher, and
+    # _EMPTY_ASSEMBLY_SDF_GLSL defines both sdf_scene and sdf_instance_id.
     monkeypatch.delenv('KENFORMA_MAX_SDF_GLSL_LINES', raising=False)
-    assert max_assembly_sdf_glsl_lines() == MAX_ASSEMBLY_SDF_GLSL_LINES == 6000
+    assert max_assembly_sdf_glsl_lines() == MAX_ASSEMBLY_SDF_GLSL_LINES == 1200
+    assert 'int sdf_instance_id(vec3 p)' in _EMPTY_ASSEMBLY_SDF_GLSL
+    assert 'float sdf_scene(vec3 p)' in _EMPTY_ASSEMBLY_SDF_GLSL
     vp_small = _make_stub_load_host(small_glsl)
     KenformaGLViewport.load_assembly(vp_small, asm, keep_camera=True)
     assert vp_small._sdf_glsl == small_glsl

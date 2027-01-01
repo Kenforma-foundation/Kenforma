@@ -255,10 +255,11 @@ def _alt_orbit_modifiers(modifiers) -> bool:
 #: minimal 5-line empty SDF shader so giant assemblies (e.g. 39k-line CyberCar)
 #: never stall ``glCompileShader`` or freeze interactive orbit/wheel frames.
 #: Override with ``KENFORMA_MAX_SDF_GLSL_LINES`` (``0`` disables the cap).
-MAX_ASSEMBLY_SDF_GLSL_LINES: int = 6000
+MAX_ASSEMBLY_SDF_GLSL_LINES: int = 1200
 MAX_SDF_GLSL_LINES_ENV: str = 'KENFORMA_MAX_SDF_GLSL_LINES'
 _EMPTY_ASSEMBLY_SDF_GLSL: str = (
     '\n\nfloat sdf_scene(vec3 p) {\n    float d1 = 1e9;\n    return d1;\n}\n'
+    '\nint sdf_instance_id(vec3 p) {\n    return 0;\n}\n'
 )
 _WHEEL_SETTLE_MS: int = 150
 
@@ -2790,13 +2791,13 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
 
     def scene_instance_count(self) -> int:
         """Instances the next paint will shade. A lone part counts as 1."""
-        parts = getattr(self, '_assembly_materials', None)
+        parts = _optional_instance_attr(self, '_assembly_materials', None)
         if parts:
             return len(parts)
-        insts = getattr(self, '_assembly_instances', None)
+        insts = _optional_instance_attr(self, '_assembly_instances', None)
         if insts:
             return len(insts)
-        if getattr(self, '_part_ref', None) is not None:
+        if _optional_instance_attr(self, '_part_ref', None) is not None:
             return 1
         return 0
 
@@ -9381,7 +9382,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         self._wheel_anchor_cache = None
         try:
             KenformaGLViewport.end_dense_interactive_paint(self)
-        except RuntimeError:
+        except (AttributeError, RuntimeError, TypeError):
             self._dense_paint_interacting = False
 
     def _arm_wheel_settle_timer(self) -> None:
@@ -9392,7 +9393,9 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 from PyQt6.QtCore import QCoreApplication, QTimer
                 if QCoreApplication.instance() is None:
                     return
-                timer = QTimer()
+                # Parent to self so the timer is destroyed with the widget and
+                # __new__ test stubs (without QObject.__init__) cleanly skip it.
+                timer = QTimer(self)
                 timer.setSingleShot(True)
                 timer.timeout.connect(
                     lambda: KenformaGLViewport._on_wheel_settled(self)
