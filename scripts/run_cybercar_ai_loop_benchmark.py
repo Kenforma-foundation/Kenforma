@@ -15,7 +15,7 @@ from pathlib import Path
 from kenforma.optimize import DesignConstraint, run_design_loop
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SOURCE = REPO_ROOT / 'examples' / 'ai_design_loop_suspension_bracket.kenforma'
+DEFAULT_SOURCE = REPO_ROOT / 'docs' / 'examples' / 'ai_design_loop_suspension_bracket.kenforma'
 
 
 def _parse_bounds(raw_bounds: list[str]) -> dict[str, tuple[float, float]]:

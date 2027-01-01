@@ -13,7 +13,7 @@ from kenforma.optimize import DesignConstraint, DesignLoopResult, run_design_loo
 from kenforma.runner import KenformaRunner, kenforma_check
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-BRACKET_EXAMPLE = REPO_ROOT / 'examples' / 'ai_design_loop_suspension_bracket.kenforma'
+BRACKET_EXAMPLE = REPO_ROOT / 'docs' / 'examples' / 'ai_design_loop_suspension_bracket.kenforma'
 
 
 def test_design_loop_zero_eager_occ_qt_imports():
