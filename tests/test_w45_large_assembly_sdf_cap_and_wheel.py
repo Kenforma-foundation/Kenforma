@@ -112,10 +112,24 @@ def test_sdf_line_cap_routes_large_assembly_to_occ_meshes_and_skips_giant_shader
     KenformaGLViewport.load_assembly(vp, asm, keep_camera=True)
 
     assert vp._sdf_glsl == _EMPTY_ASSEMBLY_SDF_GLSL
+    assert vp._assembly_occ_mesh_routed is True
     assert vp._bvh_nodes_pending is None
     assert vp._transforms_pending is None
     assert vp._imported_meshes is fake_meshes
     assert vp.shown_undrawn == []
+
+    # Wave 47 P0 regression: orbit / pan / zoom / LOD relink must NOT rebuild
+    # the giant SDF shader when the assembly is routed to OCC meshes!
+    rebuild_calls = {'n': 0}
+    vp._rebuild_shader = lambda: rebuild_calls.__setitem__('n', rebuild_calls['n'] + 1)
+    vp.isValid = lambda: True
+    vp._camera.orbit(10.0, 5.0)
+    vp._camera.pan(2.0, -1.0)
+    vp._camera.zoom(1.0)
+    assert KenformaGLViewport.begin_interactive_lod(vp, relink=True) is False
+    KenformaGLViewport._relink_lod_shader(vp)
+    assert rebuild_calls['n'] == 0
+    assert vp._sdf_glsl == _EMPTY_ASSEMBLY_SDF_GLSL
 
 
 def test_sdf_line_cap_zero_disables_routing_and_small_assembly_stays_on_sdf(
