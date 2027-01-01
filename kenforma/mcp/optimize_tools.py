@@ -61,6 +61,7 @@ def optimize_tool_definitions() -> list[dict[str, Any]]:
                     'default': 'nelder_mead',
                 },
                 'check_clashes': {'type': 'boolean', 'default': True},
+                'workers': {'type': 'integer', 'default': 1, 'description': 'Parallel worker threads for batch candidate evaluation.'},
                 'out_json': {'type': 'string', 'description': 'Optional workspace path to write JSON report.'},
             },
         },
@@ -195,6 +196,7 @@ def optimize_tool_dispatch(
         out_json_raw = args.get('out_json')
         out_json_path = jail.resolve(out_json_raw) if isinstance(out_json_raw, str) and out_json_raw.strip() else None
         max_evals = max(1, min(120, int(args.get('max_evals', 20))))
+        workers = max(1, min(16, int(args.get('workers', 1))))
         res = run_design_loop(
             resolved,
             objective=str(args.get('objective', 'mass_kg')),
@@ -202,6 +204,7 @@ def optimize_tool_dispatch(
             max_evals=max_evals,
             method=str(args.get('method', 'nelder_mead')),
             check_clashes=bool(args.get('check_clashes', True)),
+            workers=workers,
             out_json=out_json_path,
         )
         payload = res.as_dict()

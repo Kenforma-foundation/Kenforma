@@ -364,6 +364,7 @@ def run_design_loop(
     method: str = 'nelder_mead',
     check_clashes: bool = True,
     solve_assembly: bool = True,
+    workers: int = 1,
     out_json: Optional[str | Path] = None,
 ) -> DesignLoopResult:
     """Run a closed-loop parametric design optimization over a ``.kenforma`` file."""
@@ -380,24 +381,14 @@ def run_design_loop(
     if np.any(lo > hi):
         raise ValueError('Each parameter bound must satisfy lo <= hi')
     budget = max(1, int(max_evals))
+    n_workers = max(1, int(workers))
     cons = list(constraints or ())
     param_units = _discover_param_units(path)
 
     history: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
 
-    def _eval_vec(vec: np.ndarray) -> float:
-        clipped = np.clip(np.asarray(vec, dtype=np.float64), lo, hi)
-        pdict = {keys[i]: float(clipped[i]) for i in range(len(keys))}
-        rec = _evaluate_candidate(
-            path,
-            pdict,
-            param_units=param_units,
-            objective=objective,
-            constraints=cons,
-            check_clashes=check_clashes,
-            solve_assembly=solve_assembly,
-        )
+    def _record_result(rec: dict[str, Any]) -> float:
         rec['eval'] = len(history)
         history.append({
             'eval': rec['eval'],
@@ -416,6 +407,36 @@ def run_design_loop(
             })
         return float(rec['penalized'])
 
+    def _run_one(pdict: dict[str, float]) -> dict[str, Any]:
+        return _evaluate_candidate(
+            path,
+            pdict,
+            param_units=param_units,
+            objective=objective,
+            constraints=cons,
+            check_clashes=check_clashes,
+            solve_assembly=solve_assembly,
+        )
+
+    def _eval_batch(vecs: Sequence[np.ndarray]) -> list[float]:
+        if not vecs:
+            return []
+        pdicts = [
+            {keys[i]: float(c[i]) for i in range(len(keys))}
+            for c in (np.clip(np.asarray(v, dtype=np.float64), lo, hi) for v in vecs)
+        ]
+        if n_workers > 1 and len(pdicts) > 1:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=min(n_workers, len(pdicts))) as pool:
+                recs = list(pool.map(_run_one, pdicts))
+        else:
+            recs = [_run_one(p) for p in pdicts]
+        return [_record_result(rec) for rec in recs]
+
+    def _eval_vec(vec: np.ndarray) -> float:
+        return _eval_batch([vec])[0]
+
     x0 = 0.5 * (lo + hi)
     mode = str(method).strip().lower()
     if mode == 'grid':
@@ -423,26 +444,28 @@ def run_design_loop(
         axes = [np.linspace(lo[i], hi[i], n_per) for i in range(len(keys))]
         mesh = np.meshgrid(*axes, indexing='ij')
         pts = np.stack([m.ravel() for m in mesh], axis=1)
-        for idx_pt in range(min(budget, len(pts))):
-            _eval_vec(pts[idx_pt])
+        _eval_batch([pts[idx_pt] for idx_pt in range(min(budget, len(pts)))])
     elif mode == 'coordinate':
         best_x = x0.copy()
         best_val = _eval_vec(best_x)
         step = 0.25 * (hi - lo)
         while len(history) < budget:
-            improved = False
+            probes: list[np.ndarray] = []
             for d in range(len(keys)):
                 for sgn in (-1.0, 1.0):
-                    if len(history) >= budget:
+                    if len(history) + len(probes) >= budget:
                         break
                     cand = best_x.copy()
                     cand[d] = np.clip(cand[d] + sgn * step[d], lo[d], hi[d])
-                    val = _eval_vec(cand)
-                    if val < best_val:
-                        best_val = val
-                        best_x = cand
-                        improved = True
-            if not improved:
+                    probes.append(cand)
+            if not probes:
+                break
+            vals = _eval_batch(probes)
+            best_idx = int(np.argmin(vals))
+            if vals[best_idx] < best_val:
+                best_val = vals[best_idx]
+                best_x = probes[best_idx].copy()
+            else:
                 step *= 0.5
                 if float(np.max(step)) <= 1e-6:
                     break
