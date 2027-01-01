@@ -250,6 +250,49 @@ def _alt_orbit_modifiers(modifiers) -> bool:
     return alt and not ctrl
 
 
+#: Above this line count, ``load_assembly`` routes the entire assembly to the
+#: GPU-instanced OCC mesh drawer (``InstancedMeshDrawer``) and compiles a
+#: minimal 5-line empty SDF shader so giant assemblies (e.g. 39k-line CyberCar)
+#: never stall ``glCompileShader`` or freeze interactive orbit/wheel frames.
+#: Override with ``KENFORMA_MAX_SDF_GLSL_LINES`` (``0`` disables the cap).
+MAX_ASSEMBLY_SDF_GLSL_LINES: int = 6000
+MAX_SDF_GLSL_LINES_ENV: str = 'KENFORMA_MAX_SDF_GLSL_LINES'
+_EMPTY_ASSEMBLY_SDF_GLSL: str = (
+    '\n\nfloat sdf_scene(vec3 p) {\n    float d1 = 1e9;\n    return d1;\n}\n'
+)
+_WHEEL_SETTLE_MS: int = 150
+
+
+def max_assembly_sdf_glsl_lines() -> int:
+    """Active assembly GLSL SDF line cap (``0`` disables auto-routing)."""
+    raw = os.environ.get(MAX_SDF_GLSL_LINES_ENV, '').strip()
+    if not raw:
+        return MAX_ASSEMBLY_SDF_GLSL_LINES
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return MAX_ASSEMBLY_SDF_GLSL_LINES
+
+
+def _occ_mesh_routing_available() -> bool:
+    """True when ``pythonocc-core`` is importable for OCC mesh rasterization."""
+    try:
+        from kenforma.geometry.step_import import occ_available
+        return bool(occ_available())
+    except Exception:
+        return False
+
+
+def _synthetic_undrawn_for_all_leaves(assembly) -> list[tuple[str, str, str]]:
+    """Build synthetic undrawn markers so every visible leaf tessellates to OCC meshes."""
+    from kenforma.ui.gl._occ_assembly_parallel import iter_visible_assembly_leaves
+    rows: list[tuple[str, str, str]] = []
+    for idx, (qual_name, inst) in enumerate(iter_visible_assembly_leaves(assembly)):
+        name = qual_name or str(getattr(inst, 'name', None) or f'instance{idx}')
+        rows.append((f'{name}.__sdf_cap__', 'loft', 'routed by SDF line cap'))
+    return rows
+
+
 def camera_drag_for(button, modifiers=None, *, right_drag_orbit: bool = False):
     """What a drag with this mouse button does to the camera.
 
@@ -1249,6 +1292,25 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                 skip_sdf_instances=resolved_occ,
                 force_rebuild=(first_stats is None or first_stats.update == REBUILD),
             )
+        routed_by_sdf_cap = False
+        sdf_cap = max_assembly_sdf_glsl_lines()
+        sdf_lines = self._sdf_glsl.count('\n') + 1 if self._sdf_glsl else 0
+        if sdf_cap > 0 and sdf_lines > sdf_cap and _occ_mesh_routing_available():
+            all_undrawn = _synthetic_undrawn_for_all_leaves(assembly)
+            if all_undrawn:
+                full_meshes, full_rem = collect_assembly_imported_meshes(
+                    assembly, all_undrawn,
+                )
+                if full_meshes is not None and not full_meshes.is_empty():
+                    self._imported_meshes = full_meshes
+                    asm_undrawn = full_rem
+                    self._sdf_glsl = _EMPTY_ASSEMBLY_SDF_GLSL
+                    routed_by_sdf_cap = True
+                    print(
+                        f'[GL] Assembly SDF ({sdf_lines} lines > {sdf_cap} cap) '
+                        f'routed to GPU-instanced OCC meshes '
+                        f'({len(full_meshes.meshes)} meshes)'
+                    )
         from kenforma.ui.gl._occ_mesh_fallback import filter_resolved_assembly_undrawn
         self._show_undrawn_notice(
             filter_resolved_assembly_undrawn(
@@ -1256,19 +1318,21 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             )
         )
         stats = compiler.last_compile_stats
-        plan = plan_for_kind(REBUILD if stats is None else stats.update)
+        plan = plan_for_kind(
+            REBUILD if (routed_by_sdf_cap or stats is None) else stats.update
+        )
         self._last_upload_plan = plan
         # The emitted traversal indexes a node texture now, so the nodes
         # it was built from have to reach the GPU with it. Taken from the
         # compiler rather than rebuilt, so the table uploaded and the
         # table the shader indexes cannot be two different trees.
-        self._bvh_nodes_pending = compiler.last_bvh_nodes
+        self._bvh_nodes_pending = None if routed_by_sdf_cap else compiler.last_bvh_nodes
         # R1 stage 1b, and the same argument: the shape-dispatch shader
         # resolves an instance's transform from a texture, so the
         # transforms the compiler emitted the dispatch against are the
         # ones that have to reach the GPU. Taken here in both dispatch
         # modes; only the shape-dispatch shader samples them.
-        self._transforms_pending = compiler.last_instance_transforms
+        self._transforms_pending = None if routed_by_sdf_cap else compiler.last_instance_transforms
         if plan.upload_bvh:
             self._bvh_uploaded = None
             # Refit returns a new list, but a caller that writes leaf
@@ -9312,9 +9376,46 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             gap = None
         return None, gap
 
+    def _on_wheel_settled(self) -> None:
+        """Clear burst wheel-anchor cache and restore full-quality idle paint."""
+        self._wheel_anchor_cache = None
+        try:
+            KenformaGLViewport.end_dense_interactive_paint(self)
+        except RuntimeError:
+            self._dense_paint_interacting = False
+
+    def _arm_wheel_settle_timer(self) -> None:
+        """Start or restart the 150 ms wheel-burst settle timer (safe in stubs)."""
+        timer = _optional_instance_attr(self, '_wheel_settle_timer', None)
+        if timer is None:
+            try:
+                from PyQt6.QtCore import QCoreApplication, QTimer
+                if QCoreApplication.instance() is None:
+                    return
+                timer = QTimer()
+                timer.setSingleShot(True)
+                timer.timeout.connect(
+                    lambda: KenformaGLViewport._on_wheel_settled(self)
+                )
+                self._wheel_settle_timer = timer
+            except Exception:
+                return
+        try:
+            timer.start(_WHEEL_SETTLE_MS)
+        except Exception:
+            pass
+
     def wheelEvent(self, e: QWheelEvent):
         dx, dy = _wheel_axis_deltas(e)
         mods = e.modifiers()
+
+        # Enter interactive LOD on wheel bursts and arm the 150 ms settle timer.
+        if dx != 0 or dy != 0:
+            try:
+                KenformaGLViewport.begin_dense_interactive_paint(self)
+            except Exception:
+                pass
+            KenformaGLViewport._arm_wheel_settle_timer(self)
 
         # Trackpad orbit: Ctrl/Alt + two-finger scroll orbits intuitively
         # without triggering Windows menu-bar Alt hijack or palm rejection.
@@ -9340,15 +9441,23 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
             # count, fractional for a trackpad or a pixel-delta wheel.
             # Zoom clamps |delta| to three notches so a 1200 angleDelta
             # is not ten steps. Zoom-in re-anchors on the cursor hit
-            # (see OrbitCamera.zoom). Zoom-out is the historical
-            # uncapped-by-gap dolly and does not pick.
+            # (cached for the duration of a rapid wheel burst to avoid
+            # per-tick CPU raymarch stalls). Zoom-out is uncapped and
+            # does not pick.
             delta = dy / 120.0
             anchor = None
             surface_gap = None
             if delta > 0.0:
-                finder = getattr(self, '_wheel_cursor_anchor', None)
-                if finder is not None:
-                    anchor, surface_gap = _split_wheel_anchor(finder(e))
+                cached = _optional_instance_attr(
+                    self, '_wheel_anchor_cache', None
+                )
+                if cached is not None:
+                    anchor, surface_gap = cached
+                else:
+                    finder = getattr(self, '_wheel_cursor_anchor', None)
+                    if finder is not None:
+                        anchor, surface_gap = _split_wheel_anchor(finder(e))
+                        self._wheel_anchor_cache = (anchor, surface_gap)
             self._camera.zoom(delta, anchor=anchor, surface_gap=surface_gap)
         else:
             return

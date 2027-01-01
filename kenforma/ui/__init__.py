@@ -55,11 +55,36 @@ def _is_missing_pyqt6_error(exc: ImportError) -> bool:
     return "No module named 'PyQt6" in msg
 
 
+def configure_linux_wayland_fallback(
+    env: dict[str, str] | None = None,
+    *,
+    platform: str | None = None,
+) -> str | None:
+    """Prefer Qt ``xcb`` on Linux Wayland+XWayland when ``QT_QPA_PLATFORM`` is unset.
+
+    Prevents ``Cannot find EGLConfig`` segfaults on Ubuntu Wayland + NVIDIA
+    while respecting any explicit ``QT_QPA_PLATFORM`` (e.g. ``offscreen`` or
+    ``wayland``).
+    """
+    plat = sys.platform if platform is None else platform
+    target = os.environ if env is None else env
+    if (
+        plat.startswith('linux')
+        and target.get('WAYLAND_DISPLAY')
+        and target.get('DISPLAY')
+        and 'QT_QPA_PLATFORM' not in target
+    ):
+        target['QT_QPA_PLATFORM'] = 'xcb'
+        return 'xcb'
+    return None
+
+
 def launch():
     """Launch the Kenforma GUI."""
     from kenforma.ui.dof_process import maybe_run_worker
     maybe_run_worker()
     _preload_windows_system_icu()
+    configure_linux_wayland_fallback()
     try:
         from kenforma.tools.clash_subprocess import enable_frozen_workers
         enable_frozen_workers()
