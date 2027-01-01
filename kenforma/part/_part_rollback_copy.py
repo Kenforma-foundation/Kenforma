@@ -60,6 +60,8 @@ _PART_DEEP_COPY_SKIP = frozenset({
     '_undo_group_savepoints',
     '_feature_index',
     '_history_changed_hooks',
+    '_cow_shared',
+    '_cow_migrated_nodes',
 })
 
 
@@ -332,8 +334,12 @@ class PartRollbackCopyMixin:
         if isinstance(feature, str):
             self._suppress_named(feature, suppressed=True)
             return
+        feature = self._resolve_cow_handle(feature)
         self._require_live_feature(feature)
         self._assert_datum_deactivation_ok(feature, action='suppress')
+        idx = next(i for i, f in enumerate(self._features) if f is feature)
+        if self._ensure_owned():
+            feature = self._features[idx]
         self._push_undo()
         self._set_suppressed_and_rebuild(feature, True)
 
@@ -351,13 +357,19 @@ class PartRollbackCopyMixin:
         if isinstance(feature, str):
             self._suppress_named(feature, suppressed=False)
             return
+        feature = self._resolve_cow_handle(feature)
         self._require_live_feature(feature)
+        idx = next(i for i, f in enumerate(self._features) if f is feature)
+        if self._ensure_owned():
+            feature = self._features[idx]
         self._push_undo()
         self._set_suppressed_and_rebuild(feature, False)
 
     def _suppress_named(self, name: str, *, suppressed: bool) -> None:
         """String form. No undo entry. A miss is pending only in a file."""
         from kenforma.part.active import in_source_run
+
+        self._ensure_owned()
 
         try:
             node = self.get_feature(name)
@@ -478,8 +490,10 @@ class PartRollbackCopyMixin:
         refuse_delete_source(self, node)
         self._assert_datum_deactivation_ok(node, action='delete')
         self._refuse_delete_of_linked_source(node)
-        self._push_undo()
         index = self._features.index(node)
+        if self._ensure_owned():
+            node = self._features[index]
+        self._push_undo()
         axes = dict(getattr(self, '_datum_axes', {}) or {})
         points = dict(getattr(self, '_datum_points', {}) or {})
         csys = dict(getattr(self, '_datum_csys', {}) or {})
@@ -541,12 +555,14 @@ class PartRollbackCopyMixin:
             part.rollback_to(None)       # full rebuild
         """
         if isinstance(feature, FeatureNode):
+            feature = self._resolve_cow_handle(feature)
             self._require_live_feature(feature)
         # Resolve before any history write. A missing name must not
         # push an entry or clear redo, grouped or not.
         index = self._rollback_index_for(feature)
         self._assert_datum_deactivation_ok(
             None, action='rollback', rollback_index=index)
+        self._ensure_owned()
         if record:
             self._push_undo()
         self._rollback_index = index
@@ -598,10 +614,65 @@ class PartRollbackCopyMixin:
 
     def clear_rollback(self, *, record: bool = True) -> None:
         """Remove rollback bar — all features active."""
+        self._ensure_owned()
         if record:
             self._push_undo()
         self._rollback_index = None
         self._rebuild_face_registry()
+
+    def cow_copy(self) -> 'Part':
+        """O(1) shallow copy-on-write shell sharing read-only prototype internals.
+
+        Returns a distinct ``Part`` object (``clone is not self``) with
+        ``_kenforma_share_brep = True`` and fresh undo-group state. Any
+        subsequent mutating operation on either ``self`` or ``clone``
+        materializes an independent deep copy via :meth:`_ensure_owned`
+        before writing, preserving 100% per-instance isolation while
+        eliminating eager ``_fast_deepcopy`` overhead on assembly loads.
+        """
+        clone = self.__class__.__new__(self.__class__)
+        for key, value in self.__dict__.items():
+            if key in _PART_DEEP_COPY_SKIP or key.startswith('_cached_'):
+                continue
+            clone.__dict__[key] = value
+        if '_feature_index' in self.__dict__:
+            clone.__dict__['_feature_index'] = self.__dict__['_feature_index']
+        clone._history_changed_hooks = []
+        clone._reset_undo_group_state()
+        clone._kenforma_share_brep = True
+        clone.__dict__['_cow_shared'] = True
+        self.__dict__['_cow_shared'] = True
+        return clone
+
+    def _resolve_cow_handle(self, feature):
+        """Translate a pre-CoW FeatureNode handle to this Part's owned node."""
+        migrated = self.__dict__.get('_cow_migrated_nodes')
+        if migrated:
+            mapped = migrated.get(id(feature))
+            if mapped is not None:
+                return mapped
+        return feature
+
+    def _ensure_owned(self) -> bool:
+        """Materialize a deep copy in-place if this Part is copy-on-write shared.
+
+        Returns ``True`` iff a copy was materialized, ``False`` on the
+        common already-owned fast path.
+        """
+        if not self.__dict__.get('_cow_shared', False):
+            return False
+        old_features = list(self.__dict__.get('_features') or ())
+        fresh = self.__deepcopy__({})
+        self.__dict__.clear()
+        self.__dict__.update(fresh.__dict__)
+        self._prepare_independent_copy()
+        self.__dict__['_cow_shared'] = False
+        new_features = self.__dict__.get('_features') or ()
+        if len(old_features) == len(new_features):
+            self.__dict__['_cow_migrated_nodes'] = {
+                id(old): new for old, new in zip(old_features, new_features)
+            }
+        return True
 
     def independent_copy(self) -> 'Part':
         """A second Part with the same geometry and its own mutable state.

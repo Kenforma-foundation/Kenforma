@@ -28,6 +28,7 @@ from typing import Iterator, Optional
 
 INSERT_MEMO_ENV = 'KENFORMA_INSERT_MEMO'
 RUN_MEMO_DISABLE_ENV = 'KENFORMA_DISABLE_RUN_MEMO'
+COW_PART_ENV = 'KENFORMA_COW_PART'
 
 #: Sentinel for a parameter value that cannot be part of a memo key.
 UNCACHEABLE = object()
@@ -66,6 +67,12 @@ def run_memo_enabled() -> bool:
         return False
     raw = os.environ.get(RUN_MEMO_DISABLE_ENV, '')
     return raw.strip().lower() not in {'1', 'true', 'yes', 'on'}
+
+
+def cow_part_enabled() -> bool:
+    """True unless ``KENFORMA_COW_PART=0`` disables copy-on-write Part shells."""
+    raw = os.environ.get(COW_PART_ENV, '1')
+    return raw.strip().lower() not in {'0', 'false', 'no', 'off'}
 
 
 def current_nested_run_cache() -> Optional[dict]:
@@ -159,8 +166,11 @@ def nested_run_cache_key(
 
 
 def clone_cached_run_result(cached):
-    """Return a fresh ``RunResult`` with an independent deep-copied ``Part``."""
-    part_copy = cached.part.independent_copy()
+    """Return a fresh ``RunResult`` with a copy-on-write (or deep) ``Part`` copy."""
+    if cow_part_enabled() and hasattr(cached.part, 'cow_copy'):
+        part_copy = cached.part.cow_copy()
+    else:
+        part_copy = cached.part.independent_copy()
     ns_copy = dict(cached.namespace)
     for k, v in list(ns_copy.items()):
         if v is cached.part:

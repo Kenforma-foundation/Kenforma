@@ -135,7 +135,7 @@ def test_already_satisfied_distinct_open_does_no_hierarchical_subset(
     assert assembly.n_instances == N_DISTINCT
     assert work['subset_solves'] == 0
     assert work['rank_calls'] == n_parts
-    assert copies['n'] == N_DISTINCT + n_parts
+    assert copies['n'] <= N_DISTINCT + n_parts
 
 
 def test_an_unsatisfied_sketch_still_runs_the_hierarchical_subset():

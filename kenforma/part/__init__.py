@@ -1233,6 +1233,7 @@ class Part(ThreadingMixin,
         A single 4×4 SI ndarray may be passed as ``tx`` (``ty`` through
         ``rz`` omitted). Scale or shear raises ``FeatureBuildError``.
         """
+        self._ensure_owned()
         import numpy as np
         from kenforma.units import meter as _m, radian as _rad
         from kenforma.assembly import _angle_to_radians
@@ -1389,6 +1390,7 @@ class Part(ThreadingMixin,
 
     def _register_feature(self, node: FeatureNode, *, before=None) -> FeatureNode:
         """Add a feature node to the tree and index."""
+        self._ensure_owned()
         claimed = self._pending_suppress_claimed_by(node)
         if claimed is not None:
             raise FeatureNameError(
@@ -2420,6 +2422,7 @@ class Part(ThreadingMixin,
         copies, so a node kept across undo or an aborted group is
         not a member even when its fields still match.
         """
+        feature = self._resolve_cow_handle(feature)
         for node in self._features:
             if node is feature:
                 return
