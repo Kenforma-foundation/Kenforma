@@ -795,6 +795,25 @@ class KenformaRunner:
         is_nested = current_nested_run_cache() is not None
         with run_memo_scope(), sketch_disk_cache_scope(), param_override_scope(params):
             nested_cache = current_nested_run_cache() if is_nested else None
+            if (
+                not is_nested
+                and source is None
+                and context is None
+                and file_path
+            ):
+                from kenforma.assembly._parallel_prewarm import (
+                    discover_assembly_part_paths,
+                    parallel_prewarm_enabled,
+                    prewarm_assembly_parts,
+                )
+                if parallel_prewarm_enabled():
+                    cold_candidates = discover_assembly_part_paths(file_path)
+                    if len(cold_candidates) >= 2:
+                        prewarm_assembly_parts(
+                            cold_candidates,
+                            runner=self,
+                            nested_cache=current_nested_run_cache(),
+                        )
             cache_key = None
             disk_key = None
             if (
