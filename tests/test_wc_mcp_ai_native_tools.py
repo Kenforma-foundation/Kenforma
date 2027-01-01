@@ -17,6 +17,7 @@ _EXPECTED_AI_NATIVE = {
     'diagnose_part',
     'diagnose_assembly',
     'optimize_part',
+    'run_design_loop',
 }
 
 _BOX_PART = (
@@ -72,6 +73,7 @@ def test_tool_catalog_classifies_ai_native_tools() -> None:
     assert classify_tool('inspect_part') == 'cad_core'
     assert classify_tool('render_annotated_views') == 'cad_core'
     assert classify_tool('optimize_part') == 'surfacing_routing_gpu_ai'
+    assert classify_tool('run_design_loop') == 'surfacing_routing_gpu_ai'
     assert classify_tool('diagnose_part') == 'cad_core'
     assert classify_tool('diagnose_assembly') == 'cad_core'
 
