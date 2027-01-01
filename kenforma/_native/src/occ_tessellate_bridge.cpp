@@ -5,19 +5,27 @@
 // single GIL-free OpenMP parallel pass into flat contiguous C buffers.
 
 #include <Bnd_Box.hxx>
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepGProp.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRep_Tool.hxx>
+#include <GProp_GProps.hxx>
 #include <Poly_Triangulation.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopExp_Explorer.hxx>
 #include <TopLoc_Location.hxx>
+#include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
+#ifdef KENFORMA_OCC_HAS_STEP
+#include <IFSelect_ReturnStatus.hxx>
+#include <STEPControl_Reader.hxx>
+#endif
 
 #include <cmath>
 #include <cstdint>
@@ -238,6 +246,145 @@ KF_OCC_API int32_t kf_occ_shape_bbox_and_faces(
     } catch (...) {
         return -99;
     }
+}
+
+KF_OCC_API int32_t kf_occ_extract_face_fingerprints(
+    uintptr_t shape_ptr,
+    int32_t** out_surf_types,
+    double** out_props,
+    int32_t** out_n_edges,
+    int32_t* out_n_faces) {
+    if (!out_surf_types || !out_props || !out_n_edges || !out_n_faces) {
+        return -1;
+    }
+    *out_surf_types = nullptr;
+    *out_props = nullptr;
+    *out_n_edges = nullptr;
+    *out_n_faces = 0;
+    if (shape_ptr == 0) {
+        return -2;
+    }
+    try {
+        const auto* shape = reinterpret_cast<const TopoDS_Shape*>(shape_ptr);
+        if (shape->IsNull()) {
+            return -3;
+        }
+        TopTools_IndexedMapOfShape seen;
+        for (TopExp_Explorer exp(*shape, TopAbs_FACE); exp.More(); exp.Next()) {
+            seen.Add(exp.Current());
+        }
+        const int32_t n_faces = static_cast<int32_t>(seen.Extent());
+        if (n_faces <= 0) {
+            return 0;
+        }
+        std::vector<TopoDS_Face> faces(static_cast<size_t>(n_faces));
+        for (int32_t i = 1; i <= n_faces; ++i) {
+            faces[static_cast<size_t>(i - 1)] = TopoDS::Face(seen.FindKey(i));
+        }
+
+        auto* surf_types = static_cast<int32_t*>(std::malloc(static_cast<size_t>(n_faces) * sizeof(int32_t)));
+        auto* props = static_cast<double*>(std::malloc(static_cast<size_t>(n_faces) * 10ULL * sizeof(double)));
+        auto* n_edges = static_cast<int32_t*>(std::malloc(static_cast<size_t>(n_faces) * sizeof(int32_t)));
+        if (!surf_types || !props || !n_edges) {
+            std::free(surf_types);
+            std::free(props);
+            std::free(n_edges);
+            return -4;
+        }
+
+#pragma omp parallel for schedule(dynamic, 8)
+        for (int32_t i = 0; i < n_faces; ++i) {
+            const TopoDS_Face& face = faces[static_cast<size_t>(i)];
+            BRepAdaptor_Surface adapt(face, Standard_False);
+            surf_types[i] = static_cast<int32_t>(adapt.GetType());
+
+            GProp_GProps gprops;
+            BRepGProp::SurfaceProperties(face, gprops);
+            const gp_Pnt c = gprops.CentreOfMass();
+
+            Bnd_Box fbox;
+            BRepBndLib::Add(face, fbox);
+            Standard_Real x0 = 0.0, y0 = 0.0, z0 = 0.0, x1 = 0.0, y1 = 0.0, z1 = 0.0;
+            if (!fbox.IsVoid()) {
+                fbox.Get(x0, y0, z0, x1, y1, z1);
+            }
+
+            const size_t base = static_cast<size_t>(i) * 10ULL;
+            props[base + 0] = static_cast<double>(gprops.Mass());
+            props[base + 1] = static_cast<double>(c.X());
+            props[base + 2] = static_cast<double>(c.Y());
+            props[base + 3] = static_cast<double>(c.Z());
+            props[base + 4] = static_cast<double>(x0);
+            props[base + 5] = static_cast<double>(y0);
+            props[base + 6] = static_cast<double>(z0);
+            props[base + 7] = static_cast<double>(x1);
+            props[base + 8] = static_cast<double>(y1);
+            props[base + 9] = static_cast<double>(z1);
+
+            int32_t ec = 0;
+            for (TopExp_Explorer eexp(face, TopAbs_EDGE); eexp.More(); eexp.Next()) {
+                ++ec;
+            }
+            n_edges[i] = ec;
+        }
+
+        *out_surf_types = surf_types;
+        *out_props = props;
+        *out_n_edges = n_edges;
+        *out_n_faces = n_faces;
+        return 0;
+    } catch (...) {
+        return -99;
+    }
+}
+
+KF_OCC_API int32_t kf_occ_read_step_bbox_and_faces(
+    const char* step_path,
+    double out_bbox[6],
+    int32_t* out_n_faces) {
+    if (!step_path || !out_bbox || !out_n_faces) {
+        return -1;
+    }
+    *out_n_faces = 0;
+#ifdef KENFORMA_OCC_HAS_STEP
+    try {
+        STEPControl_Reader reader;
+        const IFSelect_ReturnStatus status = reader.ReadFile(step_path);
+        if (status != IFSelect_RetDone) {
+            return -2;
+        }
+        reader.TransferRoots();
+        TopoDS_Shape shape = reader.OneShape();
+        if (shape.IsNull()) {
+            return -3;
+        }
+        Bnd_Box bbox;
+        BRepBndLib::AddOptimal(shape, bbox, Standard_True, Standard_False);
+        if (bbox.IsVoid()) {
+            return -4;
+        }
+        Standard_Real xmin = 0.0, ymin = 0.0, zmin = 0.0;
+        Standard_Real xmax = 0.0, ymax = 0.0, zmax = 0.0;
+        bbox.Get(xmin, ymin, zmin, xmax, ymax, zmax);
+        out_bbox[0] = static_cast<double>(xmin) * kMmToMeters;
+        out_bbox[1] = static_cast<double>(ymin) * kMmToMeters;
+        out_bbox[2] = static_cast<double>(zmin) * kMmToMeters;
+        out_bbox[3] = static_cast<double>(xmax) * kMmToMeters;
+        out_bbox[4] = static_cast<double>(ymax) * kMmToMeters;
+        out_bbox[5] = static_cast<double>(zmax) * kMmToMeters;
+
+        TopTools_IndexedMapOfShape seen;
+        for (TopExp_Explorer exp(shape, TopAbs_FACE); exp.More(); exp.Next()) {
+            seen.Add(exp.Current());
+        }
+        *out_n_faces = static_cast<int32_t>(seen.Extent());
+        return 0;
+    } catch (...) {
+        return -99;
+    }
+#else
+    return -10;
+#endif
 }
 
 KF_OCC_API void kf_occ_free_buffer(void* ptr) {

@@ -51,6 +51,26 @@ def _configure_lib(lib: ctypes.CDLL) -> ctypes.CDLL:
     ]
     lib.kf_occ_shape_bbox_and_faces.restype = ctypes.c_int32
 
+    if hasattr(lib, 'kf_occ_extract_face_fingerprints'):
+        c_int32_p = ctypes.POINTER(ctypes.c_int32)
+        c_double_p = ctypes.POINTER(ctypes.c_double)
+        lib.kf_occ_extract_face_fingerprints.argtypes = [
+            ctypes.c_size_t,
+            ctypes.POINTER(c_int32_p),
+            ctypes.POINTER(c_double_p),
+            ctypes.POINTER(c_int32_p),
+            c_int32_p,
+        ]
+        lib.kf_occ_extract_face_fingerprints.restype = ctypes.c_int32
+
+    if hasattr(lib, 'kf_occ_read_step_bbox_and_faces'):
+        lib.kf_occ_read_step_bbox_and_faces.argtypes = [
+            ctypes.c_char_p,
+            ctypes.POINTER(ctypes.c_double),
+            ctypes.POINTER(ctypes.c_int32),
+        ]
+        lib.kf_occ_read_step_bbox_and_faces.restype = ctypes.c_int32
+
     lib.kf_occ_free_buffer.argtypes = [ctypes.c_void_p]
     lib.kf_occ_free_buffer.restype = None
     return lib
@@ -180,25 +200,32 @@ def build_occ_native(
     dest_dir.mkdir(parents=True, exist_ok=True)
     out_path = dest_dir / _LIB_BASENAME
 
+    has_step_hdr = (inc_dir / 'STEPControl_Reader.hxx').is_file()
     if sys.platform == 'win32':
         cxx = compiler or shutil.which('cl')
         if not cxx:
             raise RuntimeError('MSVC cl.exe not found on PATH.')
+        step_lib = 'TKDESTEP.lib' if (lib_dir / 'TKDESTEP.lib').exists() else ('TKSTEP.lib' if (lib_dir / 'TKSTEP.lib').exists() else None)
+        step_defs = ['/DKENFORMA_OCC_HAS_STEP=1'] if (has_step_hdr and step_lib) else []
+        extra_libs = [step_lib] if (has_step_hdr and step_lib) else []
         cmd = [
-            cxx, '/std:c++20', '/O2', '/openmp', '/LD', '/EHsc',
+            cxx, '/std:c++20', '/O2', '/openmp', '/LD', '/EHsc', *step_defs,
             f'/I{inc_dir}', str(_CPP_SRC), f'/Fe:{out_path}',
             '/link', f'/LIBPATH:{lib_dir}',
-            'TKBRep.lib', 'TKMesh.lib', 'TKTopAlgo.lib', 'TKMath.lib', 'TKernel.lib',
+            'TKBRep.lib', 'TKMesh.lib', 'TKTopAlgo.lib', 'TKMath.lib', 'TKernel.lib', *extra_libs,
         ]
     else:
         cxx = compiler or shutil.which('g++') or shutil.which('clang++')
         if not cxx:
             raise RuntimeError('No C++20 compiler (g++ or clang++) found on PATH.')
+        step_flag = '-lTKDESTEP' if (lib_dir / 'libTKDESTEP.so').exists() else ('-lTKSTEP' if (lib_dir / 'libTKSTEP.so').exists() else None)
+        step_defs = ['-DKENFORMA_OCC_HAS_STEP=1'] if (has_step_hdr and step_flag) else []
+        extra_libs = [step_flag] if (has_step_hdr and step_flag) else []
         cmd = [
-            cxx, '-std=c++20', '-O3', '-fopenmp', '-shared', '-fPIC',
+            cxx, '-std=c++20', '-O3', '-fopenmp', '-shared', '-fPIC', *step_defs,
             f'-I{inc_dir}', str(_CPP_SRC),
             f'-L{lib_dir}', f'-Wl,-rpath,{lib_dir}',
-            '-lTKBRep', '-lTKMesh', '-lTKTopAlgo', '-lTKMath', '-lTKernel',
+            '-lTKBRep', '-lTKMesh', '-lTKTopAlgo', '-lTKMath', '-lTKernel', *extra_libs,
             '-o', str(out_path),
         ]
 
@@ -309,3 +336,66 @@ def tessellate_shape_native(
         normals=np.ascontiguousarray(n_arr, dtype=np.float32),
         bbox_si=bbox_si,
     )
+
+
+def extract_face_fingerprints_native(
+    shape: Any,
+    *,
+    lib_path: str | Path | None = None,
+) -> dict[str, Any] | None:
+    """Extract per-face ``(surf_type, area, centroid, bbox, n_edges)`` via C++20/OpenMP."""
+    lib = load_occ_native(lib_path=lib_path)
+    if lib is None or not hasattr(lib, 'kf_occ_extract_face_fingerprints'):
+        return None
+    ptr = _shape_pointer(shape)
+    if ptr is None:
+        return None
+
+    out_types = ctypes.POINTER(ctypes.c_int32)()
+    out_props = ctypes.POINTER(ctypes.c_double)()
+    out_edges = ctypes.POINTER(ctypes.c_int32)()
+    n_faces = ctypes.c_int32(0)
+    rc = lib.kf_occ_extract_face_fingerprints(
+        ctypes.c_size_t(ptr),
+        ctypes.byref(out_types),
+        ctypes.byref(out_props),
+        ctypes.byref(out_edges),
+        ctypes.byref(n_faces),
+    )
+    if rc != 0:
+        return None
+    try:
+        nf = int(n_faces.value)
+        if nf > 0:
+            types_arr = np.ctypeslib.as_array(out_types, shape=(nf,)).copy()
+            props_arr = np.ctypeslib.as_array(out_props, shape=(nf, 10)).copy()
+            edges_arr = np.ctypeslib.as_array(out_edges, shape=(nf,)).copy()
+        else:
+            types_arr = np.empty((0,), dtype=np.int32)
+            props_arr = np.empty((0, 10), dtype=np.float64)
+            edges_arr = np.empty((0,), dtype=np.int32)
+    finally:
+        for buf in (out_types, out_props, out_edges):
+            if buf:
+                lib.kf_occ_free_buffer(ctypes.cast(buf, ctypes.c_void_p))
+    return {'n_faces': nf, 'surf_types': types_arr, 'props': props_arr, 'n_edges': edges_arr}
+
+
+def read_step_bbox_and_faces_native(
+    step_path: str | Path,
+    *,
+    lib_path: str | Path | None = None,
+) -> tuple[tuple[tuple[float, float, float], tuple[float, float, float]], int] | None:
+    """Read a STEP file's SI bbox and unique face count directly in C++ OCCT."""
+    lib = load_occ_native(lib_path=lib_path)
+    if lib is None or not hasattr(lib, 'kf_occ_read_step_bbox_and_faces'):
+        return None
+    raw_path = os.fsencode(os.fspath(step_path))
+    bbox_buf = (ctypes.c_double * 6)()
+    n_faces = ctypes.c_int32(0)
+    rc = lib.kf_occ_read_step_bbox_and_faces(raw_path, bbox_buf, ctypes.byref(n_faces))
+    if rc != 0:
+        return None
+    lo = (float(bbox_buf[0]), float(bbox_buf[1]), float(bbox_buf[2]))
+    hi = (float(bbox_buf[3]), float(bbox_buf[4]), float(bbox_buf[5]))
+    return (lo, hi), int(n_faces.value)

@@ -1940,9 +1940,39 @@ def named_import_face_pairs(
     version = import_s1_naming(node=node, s1_naming=s1_naming)
     with_tie = version == S1_NAMING_V2
     grouped: dict[str, list] = {}
-    for face in iter_faces(shape):
-        rec = _record_import_face(face, with_tie=with_tie)
-        grouped.setdefault(rec.kind, []).append(rec)
+    faces = iter_faces(shape)
+    native_fp = None
+    if not with_tie and faces:
+        try:
+            from kenforma._native.occ_bridge import extract_face_fingerprints_native
+
+            cand = extract_face_fingerprints_native(shape)
+            if cand is not None and int(cand.get('n_faces', -1)) == len(faces):
+                native_fp = cand
+        except Exception:
+            native_fp = None
+
+    if native_fp is not None:
+        kind_table = _surface_kind_table()
+        surf_types = native_fp['surf_types']
+        props = native_fp['props']
+        for idx, face in enumerate(faces):
+            kind = kind_table.get(int(surf_types[idx]), 'other')
+            row = props[idx]
+            rec = _ImportFaceRecord(
+                kind=kind,
+                area=float(row[0]),
+                centroid=(float(row[1]), float(row[2]), float(row[3])),
+                normal=(0.0, 0.0, 0.0),
+                bbox_min=(0.0, 0.0, 0.0),
+                convex=0.0,
+                face=face,
+            )
+            grouped.setdefault(kind, []).append(rec)
+    else:
+        for face in faces:
+            rec = _record_import_face(face, with_tie=with_tie)
+            grouped.setdefault(rec.kind, []).append(rec)
 
     diagonal = _bbox_diagonal_mm(shape) if with_tie else 0.0
     pairs: list[tuple] = []
