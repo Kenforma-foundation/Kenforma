@@ -215,6 +215,7 @@ class PartUndoCoreMixin:
 
     def _install_restored_state(self, prepared: dict) -> None:
         """Swap a prepared image in. The caller has already validated it."""
+        self.__dict__.pop('_cow_migrated_nodes', None)
         self._features = prepared['features']
         self._face_registry_dirty = False
         self._feature_index = prepared['feature_index']

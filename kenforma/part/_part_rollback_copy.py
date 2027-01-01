@@ -61,6 +61,7 @@ _PART_DEEP_COPY_SKIP = frozenset({
     '_feature_index',
     '_history_changed_hooks',
     '_cow_shared',
+    '_cow_migrated_nodes',
 })
 
 
@@ -333,6 +334,7 @@ class PartRollbackCopyMixin:
         if isinstance(feature, str):
             self._suppress_named(feature, suppressed=True)
             return
+        feature = self._resolve_cow_handle(feature)
         self._require_live_feature(feature)
         self._assert_datum_deactivation_ok(feature, action='suppress')
         idx = next(i for i, f in enumerate(self._features) if f is feature)
@@ -355,6 +357,7 @@ class PartRollbackCopyMixin:
         if isinstance(feature, str):
             self._suppress_named(feature, suppressed=False)
             return
+        feature = self._resolve_cow_handle(feature)
         self._require_live_feature(feature)
         idx = next(i for i, f in enumerate(self._features) if f is feature)
         if self._ensure_owned():
@@ -552,6 +555,7 @@ class PartRollbackCopyMixin:
             part.rollback_to(None)       # full rebuild
         """
         if isinstance(feature, FeatureNode):
+            feature = self._resolve_cow_handle(feature)
             self._require_live_feature(feature)
         # Resolve before any history write. A missing name must not
         # push an entry or clear redo, grouped or not.
@@ -640,6 +644,15 @@ class PartRollbackCopyMixin:
         self.__dict__['_cow_shared'] = True
         return clone
 
+    def _resolve_cow_handle(self, feature):
+        """Translate a pre-CoW FeatureNode handle to this Part's owned node."""
+        migrated = self.__dict__.get('_cow_migrated_nodes')
+        if migrated:
+            mapped = migrated.get(id(feature))
+            if mapped is not None:
+                return mapped
+        return feature
+
     def _ensure_owned(self) -> bool:
         """Materialize a deep copy in-place if this Part is copy-on-write shared.
 
@@ -648,11 +661,17 @@ class PartRollbackCopyMixin:
         """
         if not self.__dict__.get('_cow_shared', False):
             return False
+        old_features = list(self.__dict__.get('_features') or ())
         fresh = self.__deepcopy__({})
         self.__dict__.clear()
         self.__dict__.update(fresh.__dict__)
         self._prepare_independent_copy()
         self.__dict__['_cow_shared'] = False
+        new_features = self.__dict__.get('_features') or ()
+        if len(old_features) == len(new_features):
+            self.__dict__['_cow_migrated_nodes'] = {
+                id(old): new for old, new in zip(old_features, new_features)
+            }
         return True
 
     def independent_copy(self) -> 'Part':

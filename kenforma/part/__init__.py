@@ -2422,6 +2422,7 @@ class Part(ThreadingMixin,
         copies, so a node kept across undo or an aborted group is
         not a member even when its fields still match.
         """
+        feature = self._resolve_cow_handle(feature)
         for node in self._features:
             if node is feature:
                 return
