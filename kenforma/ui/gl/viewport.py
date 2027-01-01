@@ -255,10 +255,11 @@ def _alt_orbit_modifiers(modifiers) -> bool:
 #: minimal 5-line empty SDF shader so giant assemblies (e.g. 39k-line CyberCar)
 #: never stall ``glCompileShader`` or freeze interactive orbit/wheel frames.
 #: Override with ``KENFORMA_MAX_SDF_GLSL_LINES`` (``0`` disables the cap).
-MAX_ASSEMBLY_SDF_GLSL_LINES: int = 6000
+MAX_ASSEMBLY_SDF_GLSL_LINES: int = 1200
 MAX_SDF_GLSL_LINES_ENV: str = 'KENFORMA_MAX_SDF_GLSL_LINES'
 _EMPTY_ASSEMBLY_SDF_GLSL: str = (
     '\n\nfloat sdf_scene(vec3 p) {\n    float d1 = 1e9;\n    return d1;\n}\n'
+    '\nint sdf_instance_id(vec3 p) {\n    return 0;\n}\n'
 )
 _WHEEL_SETTLE_MS: int = 150
 
