@@ -79,38 +79,22 @@ def rib_profile(sk):
 part.extrude(rib_profile, depth=rib_height, name='StiffeningRib')
 
 half_sp = hole_spacing * 0.5
-hole_r = 4.0 * mm
+flange_top = part.plane_from_face('BaseFlange.top')
 
+part.hole(
+    plane=flange_top,
+    center=(-half_sp, 0.0 * mm),
+    kind='simple',
+    size='M8',
+    through=True,
+    name='LeftMountHole',
+)
 
-@part.sketch(part.plane_from_face('BaseFlange.top'), name='LeftHoleSketch')
-def left_hole_profile(sk):
-    sk.polyline(
-        [
-            (-half_sp - hole_r, -hole_r),
-            (-half_sp + hole_r, -hole_r),
-            (-half_sp + hole_r, hole_r),
-            (-half_sp - hole_r, hole_r),
-        ],
-        name='left_hole_outline',
-    )
-    return sk
-
-
-part.cut_extrude(left_hole_profile, depth=flange_thickness, name='LeftMountSlot')
-
-
-@part.sketch(part.plane_from_face('BaseFlange.top'), name='RightHoleSketch')
-def right_hole_profile(sk):
-    sk.polyline(
-        [
-            (half_sp - hole_r, -hole_r),
-            (half_sp + hole_r, -hole_r),
-            (half_sp + hole_r, hole_r),
-            (half_sp - hole_r, hole_r),
-        ],
-        name='right_hole_outline',
-    )
-    return sk
-
-
-part.cut_extrude(right_hole_profile, depth=flange_thickness, name='RightMountSlot')
+part.hole(
+    plane=flange_top,
+    center=(half_sp, 0.0 * mm),
+    kind='simple',
+    size='M8',
+    through=True,
+    name='RightMountHole',
+)

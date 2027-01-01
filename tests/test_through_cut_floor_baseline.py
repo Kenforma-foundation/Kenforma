@@ -209,7 +209,7 @@ EXAMPLES = Path(__file__).parent.parent / 'examples'
 #: stations). ``plane-phantom`` 58 → **53**.
 BASELINE = {
     'nonexistent':   65,   # unchanged since the residual-3 close
-    'plane-bound':   200,  # + variable_radius_fillet|Box.bottom
+    'plane-bound':   201,  # + ai_design_loop_suspension_bracket|BaseFlange.bottom
     'plane-phantom': 53,   # castle_dice_tower polygon cuts; lifting_eye arc phantoms gone
     'unknown':       2,    # pipe_expansion_loop line+arc spine
 }
