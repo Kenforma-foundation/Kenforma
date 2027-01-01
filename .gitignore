@@ -52,3 +52,13 @@ public-export-report.md
 # OS
 .DS_Store
 visitlog.py
+
+# Compiled native C++20/OpenMP libraries (rebuilt via scripts/build_native.py)
+kenforma/_native/*.so
+kenforma/_native/*.dll
+kenforma/_native/*.dylib
+kenforma/_native/*.lib
+kenforma/_native/*.exp
+kenforma/_native/*.pdb
+kenforma/_native/*.obj
+kenforma/_native/build/
