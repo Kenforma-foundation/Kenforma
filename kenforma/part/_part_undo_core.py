@@ -270,6 +270,7 @@ class PartUndoCoreMixin:
         snapshot iff the part's state differs at exit. The dirty
         flag is not that decision.
         """
+        self._ensure_owned()
         if self._undo_group_depth:
             # Bookkeeping only. Commit compares the part with the
             # entry snapshot, so a caught failure that never changes
@@ -303,6 +304,7 @@ class PartUndoCoreMixin:
 
     def _refuse_history_edit_inside_group(self) -> None:
         """undo/redo would split a group that has not committed yet."""
+        self._ensure_owned()
         if self._undo_group_depth:
             raise RuntimeError('undo/redo inside an open undo_group')
 
@@ -317,6 +319,7 @@ class PartUndoCoreMixin:
         A failure there leaves this part and both stacks as they were.
         """
         self._refuse_history_edit_inside_group()
+        self._ensure_owned()
         if not self._undo_stack:
             return False
         label = self._undo_labels[-1]
@@ -377,6 +380,7 @@ class PartUndoCoreMixin:
         A failure there leaves this part and both stacks as they were.
         """
         self._refuse_history_edit_inside_group()
+        self._ensure_owned()
         if not self._redo_stack:
             return False
         label = self._redo_labels[-1]

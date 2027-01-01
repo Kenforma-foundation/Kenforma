@@ -256,6 +256,7 @@ class ConfigurationMixin:
 
     def _maybe_push_config_undo(self) -> None:
         """Program-API undo. A ``.kenforma`` run records nothing extra."""
+        self._ensure_owned()
         if in_source_run():
             return
         self._push_undo()
@@ -299,6 +300,7 @@ class ConfigurationMixin:
         resolves to the factory snapshot (registration-time params,
         unsuppressed unless the feature was suppressed at register).
         """
+        self._ensure_owned()
         name = require_configuration_name(name)
         self._refuse_existing_configuration(name)
         source = None
@@ -316,6 +318,7 @@ class ConfigurationMixin:
 
     def remove_configuration(self, name: str) -> None:
         """Drop a configuration. Default and the active row are refused."""
+        self._ensure_owned()
         name = require_configuration_name(name)
         if name == DEFAULT_CONFIGURATION_NAME:
             raise ValueError(CONFIGURATION_DEFAULT_LOCKED)
@@ -329,6 +332,7 @@ class ConfigurationMixin:
 
     def rename_configuration(self, old: str, new: str) -> None:
         """Rename a configuration. The new name must be free."""
+        self._ensure_owned()
         old = require_configuration_name(old)
         new = require_configuration_name(new)
         cfg = self._require_configuration(old)
@@ -467,6 +471,7 @@ class ConfigurationMixin:
         SystemExit skip rollback; a failed release still notes
         them and cannot replace the interrupt.
         """
+        self._ensure_owned()
         name = require_configuration_name(name)
         cfg = self._require_configuration(name)
         if name == self._active_configuration:
@@ -811,6 +816,7 @@ class ConfigurationMixin:
         evaluator reads. The live tree updates only when ``name`` is
         the active configuration.
         """
+        self._ensure_owned()
         name = require_configuration_name(name)
         cfg = self._require_configuration(name)
         node = self._resolve_config_feature(feature)
@@ -848,6 +854,7 @@ class ConfigurationMixin:
         param: Optional[str] = None,
     ) -> None:
         """Drop one override, or every override on ``feature``."""
+        self._ensure_owned()
         name = require_configuration_name(name)
         cfg = self._require_configuration(name)
         node = self._resolve_config_feature(feature)
@@ -878,6 +885,7 @@ class ConfigurationMixin:
         suppressed: bool = True,
     ) -> None:
         """Set the suppression override for ``feature`` on ``name``."""
+        self._ensure_owned()
         name = require_configuration_name(name)
         cfg = self._require_configuration(name)
         node = self._resolve_config_feature(feature)
@@ -906,6 +914,7 @@ class ConfigurationMixin:
         iterables of feature names. One undo entry when called from
         the program API.
         """
+        self._ensure_owned()
         name = require_configuration_name(name)
         self._require_configuration(name)
         items = list(_flatten_overrides(overrides))

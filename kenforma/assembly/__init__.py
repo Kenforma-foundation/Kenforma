@@ -3162,10 +3162,13 @@ def _record_part_diagnostics(assembly, path: Path, errors, warnings) -> None:
 
 
 def _copy_cached_part(part):
-    """An independent copy of a memoised part, or None if there was none."""
+    """A copy-on-write (or independent) copy of a memoised part, or None."""
     if part is None:
         return None
+    from kenforma.assembly.insert_memo import cow_part_enabled
     try:
+        if cow_part_enabled() and hasattr(part, 'cow_copy'):
+            return part.cow_copy()
         return part.independent_copy()
     except Exception:
         return _COPY_FAILED
@@ -3981,12 +3984,17 @@ class Assembly(ConfigurationMixin):
             self._part_memo[key] = (None, errors, warnings)
             return None
         try:
-            # Prototype plus the object this insert receives. Returning
-            # the runner Part left instance 1's NamedEdge endpoints a
-            # ULP off a copy (drawing assembly view), so both sites
-            # are independent_copy — each marked to share B-rep.
-            prototype = part.independent_copy()
-            returned = prototype.independent_copy()
+            # Prototype plus the object this insert receives. Using O(1)
+            # copy-on-write Part shells eliminates eager _fast_deepcopy
+            # overhead while preserving distinct Part objects, zero-ULP
+            # endpoint parity, B-rep sharing, and full mutation isolation.
+            from kenforma.assembly.insert_memo import cow_part_enabled
+            if cow_part_enabled() and hasattr(part, 'cow_copy'):
+                prototype = part.cow_copy()
+                returned = prototype.cow_copy()
+            else:
+                prototype = part.independent_copy()
+                returned = prototype.independent_copy()
         except Exception:
             # A part we cannot copy must not be shared. Re-running next
             # time is the safe behaviour; this insert keeps the object

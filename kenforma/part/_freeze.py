@@ -327,6 +327,7 @@ class FreezeMixin:
                 FREEZE_BROKEN.format(name=node.name, broken=broken.name))
         if getattr(self, '_freeze_after', None) != node.name:
             self._invalidate_frozen_cache()
+        self._ensure_owned()
         if in_source_run_safe():
             self._freeze_after = node.name
             self._frozen_geometry_ready = True
@@ -339,6 +340,7 @@ class FreezeMixin:
         """Clear the freeze bar. The next rebuild ticks frozen features."""
         if getattr(self, '_freeze_after', None) is None:
             return
+        self._ensure_owned()
         if not in_source_run_safe():
             self._push_undo()
         self._freeze_after = None
