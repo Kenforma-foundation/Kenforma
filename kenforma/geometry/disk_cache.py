@@ -973,9 +973,64 @@ def _bintools_read(path: Path):
     return shape
 
 
+_ACTIVE_WRITE_LOCK = threading.Lock()
+_ACTIVE_TEMP_PATHS: set[Path] = set()
+_ACTIVE_SHARDS: dict[Path, int] = {}
+_ACTIVE_STEMS: dict[str, int] = {}
+
+
+class _ActiveWriteGuard:
+    """Protect active temp files, sidecar stems, and shard dirs from sibling sweeps."""
+
+    def __init__(self, kbc: Path, tmp_kbc: Path, tmp_json: Path) -> None:
+        self._shard = kbc.parent
+        self._stem = kbc.stem
+        self._tmps = (tmp_kbc, tmp_json)
+
+    def __enter__(self) -> '_ActiveWriteGuard':
+        with _ACTIVE_WRITE_LOCK:
+            for p in self._tmps:
+                _ACTIVE_TEMP_PATHS.add(p)
+            _ACTIVE_SHARDS[self._shard] = _ACTIVE_SHARDS.get(self._shard, 0) + 1
+            _ACTIVE_STEMS[self._stem] = _ACTIVE_STEMS.get(self._stem, 0) + 1
+        return self
+
+    def __exit__(self, _exc_type, _exc, _tb) -> None:
+        for tmp in self._tmps:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+        with _ACTIVE_WRITE_LOCK:
+            for p in self._tmps:
+                _ACTIVE_TEMP_PATHS.discard(p)
+            rem_shard = _ACTIVE_SHARDS.get(self._shard, 0) - 1
+            if rem_shard <= 0:
+                _ACTIVE_SHARDS.pop(self._shard, None)
+            else:
+                _ACTIVE_SHARDS[self._shard] = rem_shard
+            rem_stem = _ACTIVE_STEMS.get(self._stem, 0) - 1
+            if rem_stem <= 0:
+                _ACTIVE_STEMS.pop(self._stem, None)
+            else:
+                _ACTIVE_STEMS[self._stem] = rem_stem
+
+
 def _atomic_replace(tmp: Path, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(tmp, dest)
+    for attempt in range(3):
+        try:
+            os.replace(tmp, dest)
+            return
+        except PermissionError:
+            if dest.is_file():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                return
+            if attempt == 2:
+                raise
 
 
 def _touch(path: Path) -> None:
@@ -1081,6 +1136,9 @@ def _iter_entries(root: Path) -> list[tuple[Path, Path, int, float]]:
 
 def _sweep_junk(root: Path) -> int:
     """Delete leftover temps and orphan sidecars. Returns bytes actually unlinked."""
+    with _ACTIVE_WRITE_LOCK:
+        active_tmps = set(_ACTIVE_TEMP_PATHS)
+        active_stems = set(_ACTIVE_STEMS)
     freed = 0
     for shard in _scan_shard_dirs(root):
         present_kbc: set[str] = set()
@@ -1088,7 +1146,8 @@ def _sweep_junk(root: Path) -> int:
         temps: list[Path] = []
         for path, name in _shard_files(shard):
             if _is_tmp_name(name):
-                temps.append(path)
+                if path not in active_tmps:
+                    temps.append(path)
                 continue
             if _is_layout_kbc(name):
                 present_kbc.add(name[:-4])
@@ -1096,16 +1155,27 @@ def _sweep_junk(root: Path) -> int:
             if _is_layout_json(name):
                 orphans.append(path)
         for path in temps:
+            with _ACTIVE_WRITE_LOCK:
+                if path in _ACTIVE_TEMP_PATHS:
+                    continue
             freed += _freed_unlink(path)
         for path in orphans:
-            if path.name[:-5] not in present_kbc:
+            stem = path.name[:-5]
+            if stem not in present_kbc and stem not in active_stems:
+                with _ACTIVE_WRITE_LOCK:
+                    if stem in _ACTIVE_STEMS:
+                        continue
                 freed += _freed_unlink(path)
     return freed
 
 
 def _rmdir_hex_shards(root: Path) -> None:
     """Remove empty 2-hex directories only."""
+    with _ACTIVE_WRITE_LOCK:
+        active_shards = set(_ACTIVE_SHARDS)
     for shard in _scan_shard_dirs(root):
+        if shard in active_shards:
+            continue
         try:
             shard.rmdir()
         except OSError:
@@ -1392,11 +1462,11 @@ def store_evaluated(evaluator, compound, shapes) -> bool:
         )
         faces = _sidecar_faces(compound, part)
         kbc, sidecar_path = entry_paths(key, part)
-        kbc.parent.mkdir(parents=True, exist_ok=True)
         tmp_kbc = _temp_beside(kbc)
         tmp_json = _temp_beside(sidecar_path)
         added = 0
-        try:
+        with _ActiveWriteGuard(kbc, tmp_kbc, tmp_json):
+            kbc.parent.mkdir(parents=True, exist_ok=True)
             _bintools_write(packed, tmp_kbc)
             kbc_digest = _sha256_file(tmp_kbc)
             payload = {
@@ -1423,13 +1493,10 @@ def store_evaluated(evaluator, compound, shapes) -> bool:
             )
             _atomic_replace(tmp_json, sidecar_path)
             _atomic_replace(tmp_kbc, kbc)
-            added = kbc.stat().st_size + sidecar_path.stat().st_size
-        finally:
-            for tmp in (tmp_kbc, tmp_json):
-                try:
-                    tmp.unlink()
-                except OSError:
-                    pass
+            try:
+                added = kbc.stat().st_size + sidecar_path.stat().st_size
+            except OSError:
+                added = 0
         root = cache_root(part)
         if cache_root_is_safe(root):
             _sweep_junk(root)
@@ -1606,11 +1673,11 @@ def _write_queued_checkpoint(job: dict) -> bool:
         faces = []
         kbc = job['kbc']
         sidecar_path = job['sidecar']
-        kbc.parent.mkdir(parents=True, exist_ok=True)
         tmp_kbc = _temp_beside(kbc)
         tmp_json = _temp_beside(sidecar_path)
         added = 0
-        try:
+        with _ActiveWriteGuard(kbc, tmp_kbc, tmp_json):
+            kbc.parent.mkdir(parents=True, exist_ok=True)
             _bintools_write(packed, tmp_kbc)
             kbc_digest = _sha256_file(tmp_kbc)
             payload = {
@@ -1655,13 +1722,10 @@ def _write_queued_checkpoint(job: dict) -> bool:
             )
             _atomic_replace(tmp_json, sidecar_path)
             _atomic_replace(tmp_kbc, kbc)
-            added = kbc.stat().st_size + sidecar_path.stat().st_size
-        finally:
-            for tmp in (tmp_kbc, tmp_json):
-                try:
-                    tmp.unlink()
-                except OSError:
-                    pass
+            try:
+                added = kbc.stat().st_size + sidecar_path.stat().st_size
+            except OSError:
+                added = 0
         root = job['root']
         _prune_if_over_cap(root, keep=kbc, added=added)
     except Exception as exc:
