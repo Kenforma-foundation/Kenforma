@@ -667,7 +667,14 @@ class PartRollbackCopyMixin:
         self.__dict__.update(fresh.__dict__)
         self._prepare_independent_copy()
         self.__dict__['_cow_shared'] = False
+        import weakref
+        owner_ref = weakref.ref(self)
         new_features = self.__dict__.get('_features') or ()
+        for feat in new_features:
+            object.__setattr__(feat, '_owning_part_ref', owner_ref)
+        for feats in self._history_feature_lists():
+            for feat in feats:
+                object.__setattr__(feat, '_owning_part_ref', owner_ref)
         if len(old_features) == len(new_features):
             self.__dict__['_cow_migrated_nodes'] = {
                 id(old): new for old, new in zip(old_features, new_features)

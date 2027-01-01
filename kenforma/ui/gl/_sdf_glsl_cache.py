@@ -184,6 +184,7 @@ def assembly_sdf_cache_key(
         return None
     try:
         from kenforma.bvh import child_order as _child_order
+        from kenforma.gpu import transform_texture as _tt
         from kenforma.ui.gl.compiler import assembly_viewport_leaves, dispatch
 
         leaves_meta = []
@@ -205,6 +206,12 @@ def assembly_sdf_cache_key(
             'comp': _compiler_signature(),
             'dispatch': str(dispatch()),
             'child_order': str(_child_order()),
+            'xform_tex': [
+                int(getattr(_tt, 'MAX_INSTANCES', 0)),
+                int(getattr(_tt, 'INSTANCES_PER_TILE', 0)),
+                int(getattr(_tt, 'MAX_TEXTURE_EDGE', 0)),
+                int(getattr(_tt, 'INSTANCES_PER_ROW', 0)),
+            ],
             'lod_cut': compiler._lod_cut_for_keys(keys),
             'bool_cull': str(compiler._bool_cull_token()),
             'skip': skip_sorted,
