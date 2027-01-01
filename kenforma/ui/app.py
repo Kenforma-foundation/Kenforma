@@ -277,6 +277,8 @@ class KenformaApplication(QApplication):
         # and the default surface format are latched at construction.
         # KenformaGLViewport.setFormat cannot repair a share context that
         # was already created as 2.x compatibility.
+        from kenforma.ui import configure_linux_wayland_fallback
+        configure_linux_wayland_fallback()
         from kenforma.ui.gl import configure_opengl_for_application
         configure_opengl_for_application()
         super().__init__(argv)
