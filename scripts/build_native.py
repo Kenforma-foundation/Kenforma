@@ -69,6 +69,80 @@ def parse_targets(raw: str | Sequence[str]) -> tuple[str, ...]:
     return tuple(tokens)
 
 
+def _combine_process_output(proc: subprocess.CompletedProcess[str]) -> str:
+    """Join non-empty stdout and stderr (MSVC prints compiler errors to stdout)."""
+    return '\n'.join(part.strip() for part in (proc.stdout, proc.stderr) if part and part.strip())
+
+
+def find_vcvars64() -> Path | None:
+    """Locate Visual Studio's ``vcvars64.bat`` via ``vswhere.exe`` on Windows."""
+    pf86 = os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')
+    vswhere_candidates = [
+        Path(pf86) / 'Microsoft Visual Studio' / 'Installer' / 'vswhere.exe',
+    ]
+    which_vswhere = shutil.which('vswhere.exe') or shutil.which('vswhere')
+    if which_vswhere:
+        vswhere_candidates.append(Path(which_vswhere))
+
+    vswhere = next((p for p in vswhere_candidates if p.is_file()), None)
+    if vswhere is None:
+        return None
+
+    proc = subprocess.run(
+        [
+            str(vswhere),
+            '-latest',
+            '-products', '*',
+            '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+            '-property', 'installationPath',
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+    for line in proc.stdout.splitlines():
+        install_root = line.strip()
+        if not install_root:
+            continue
+        vcvars = Path(install_root) / 'VC' / 'Auxiliary' / 'Build' / 'vcvars64.bat'
+        if vcvars.is_file():
+            return vcvars
+    return None
+
+
+def activate_msvc_env(vcvars_path: Path | None = None) -> dict[str, str] | None:
+    """Populate ``PATH``/``INCLUDE``/``LIB`` from ``vcvars64.bat`` when ``cl.exe`` is absent."""
+    if shutil.which('cl.exe') or shutil.which('cl'):
+        return None
+    vcvars = vcvars_path if vcvars_path is not None else find_vcvars64()
+    if vcvars is None:
+        return None
+    proc = subprocess.run(
+        ['cmd.exe', '/d', '/s', '/c', f'call "{vcvars}" >nul && set'],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return None
+
+    updated: dict[str, str] = {}
+    for line in proc.stdout.splitlines():
+        if '=' not in line:
+            continue
+        key, val = line.split('=', 1)
+        key = key.strip()
+        if not key:
+            continue
+        upper = key.upper()
+        target_key = upper if upper in ('PATH', 'INCLUDE', 'LIB', 'LIBPATH') else key
+        os.environ[target_key] = val
+        updated[target_key] = val
+    return updated or None
+
+
 def detect_cxx_compiler(explicit: str | None = None) -> tuple[str, str] | None:
     """Return ``(compiler_path, family)`` where family is ``'gnu'`` or ``'msvc'``."""
     if explicit:
@@ -82,7 +156,9 @@ def detect_cxx_compiler(explicit: str | None = None) -> tuple[str, str] | None:
     candidates: list[str] = []
     if env_cxx:
         candidates.append(env_cxx)
-    if platform.system() == 'Windows':
+    if platform.system() == 'Windows' or sys.platform == 'win32':
+        if not (shutil.which('cl.exe') or shutil.which('cl')):
+            activate_msvc_env()
         candidates.extend(['cl.exe', 'cl', 'g++', 'clang++'])
     else:
         candidates.extend(['g++', 'clang++'])
@@ -160,11 +236,13 @@ def _compile_cpp_shared(
         if proc2.returncode == 0 and out_path.is_file():
             return out_path
         raise RuntimeError(
-            f'Native build of {source.name} failed with OpenMP:\n{proc.stderr}\n'
-            f'Fallback without OpenMP also failed:\n{proc2.stderr}'
+            f'Native build of {source.name} failed with OpenMP:\n{_combine_process_output(proc)}\n'
+            f'Fallback without OpenMP also failed:\n{_combine_process_output(proc2)}'
         )
     if proc.returncode != 0 or not out_path.is_file():
-        raise RuntimeError(f'Native build of {source.name} failed ({proc.returncode}):\n{proc.stderr}')
+        raise RuntimeError(
+            f'Native build of {source.name} failed ({proc.returncode}):\n{_combine_process_output(proc)}'
+        )
     return out_path
 
 
@@ -215,6 +293,9 @@ def build_occ_library(
     """Compile ``occ_tessellate_bridge.cpp`` via :mod:`kenforma._native.occ_bridge`."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
+    if (platform.system() == 'Windows' or sys.platform == 'win32') and compiler is None:
+        if not (shutil.which('cl.exe') or shutil.which('cl')):
+            activate_msvc_env()
     from kenforma._native.occ_bridge import build_occ_native
 
     try:

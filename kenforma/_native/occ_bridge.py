@@ -188,6 +188,13 @@ def _discover_occt_dirs(prefix: str | Path | None = None) -> tuple[Path, Path]:
     raise FileNotFoundError(f'OCCT headers/libraries not found under candidate prefixes: {[str(r) for r in roots]}')
 
 
+_WIN32_OCCT_LIBS: tuple[str, ...] = (
+    'TKBRep.lib', 'TKMesh.lib', 'TKTopAlgo.lib', 'TKGeomAlgo.lib',
+    'TKGeomBase.lib', 'TKG3d.lib', 'TKG2d.lib', 'TKMath.lib',
+    'TKernel.lib', 'TKXSBase.lib',
+)
+
+
 def build_occ_native(
     out_dir: str | Path | None = None,
     *,
@@ -198,21 +205,24 @@ def build_occ_native(
     inc_dir, lib_dir = _discover_occt_dirs(prefix=prefix)
     dest_dir = Path(out_dir) if out_dir is not None else _NATIVE_DIR
     dest_dir.mkdir(parents=True, exist_ok=True)
-    out_path = dest_dir / _LIB_BASENAME
+    lib_name = 'kenforma_occ_native.dll' if sys.platform == 'win32' else 'libkenforma_occ_native.so'
+    out_path = dest_dir / lib_name
 
     has_step_hdr = (inc_dir / 'STEPControl_Reader.hxx').is_file()
     if sys.platform == 'win32':
         cxx = compiler or shutil.which('cl')
         if not cxx:
             raise RuntimeError('MSVC cl.exe not found on PATH.')
+        base_libs = [lib for lib in _WIN32_OCCT_LIBS if (lib_dir / lib).exists()]
+        if not base_libs:
+            base_libs = ['TKBRep.lib', 'TKMesh.lib', 'TKTopAlgo.lib', 'TKMath.lib', 'TKernel.lib']
         step_lib = 'TKDESTEP.lib' if (lib_dir / 'TKDESTEP.lib').exists() else ('TKSTEP.lib' if (lib_dir / 'TKSTEP.lib').exists() else None)
         step_defs = ['/DKENFORMA_OCC_HAS_STEP=1'] if (has_step_hdr and step_lib) else []
         extra_libs = [step_lib] if (has_step_hdr and step_lib) else []
         cmd = [
-            cxx, '/std:c++20', '/O2', '/openmp', '/LD', '/EHsc', *step_defs,
-            f'/I{inc_dir}', str(_CPP_SRC), f'/Fe:{out_path}',
-            '/link', f'/LIBPATH:{lib_dir}',
-            'TKBRep.lib', 'TKMesh.lib', 'TKTopAlgo.lib', 'TKMath.lib', 'TKernel.lib', *extra_libs,
+            cxx, '/std:c++20', '/O2', '/openmp', '/LD', '/EHsc', '/DNOMINMAX', '/bigobj',
+            *step_defs, f'/I{inc_dir}', str(_CPP_SRC), f'/Fe:{out_path}',
+            '/link', f'/LIBPATH:{lib_dir}', *base_libs, *extra_libs,
         ]
     else:
         cxx = compiler or shutil.which('g++') or shutil.which('clang++')
@@ -231,7 +241,8 @@ def build_occ_native(
 
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
-        raise RuntimeError(f'Failed to compile {_CPP_SRC.name} (rc={proc.returncode}):\n{proc.stderr}')
+        diag = '\n'.join(part.strip() for part in (proc.stdout, proc.stderr) if part and part.strip())
+        raise RuntimeError(f'Failed to compile {_CPP_SRC.name} (rc={proc.returncode}):\n{diag}')
     return out_path
 
 
