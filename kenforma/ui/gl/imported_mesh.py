@@ -290,6 +290,8 @@ class ImportedMeshDrawer:
         self._gpu_key = None
         self._packed = None
         self._instanced = None
+        self._uniform_locs = {}
+        self._ranges_cache = (None, None)
         self.pack_count = 0
 
     def ensure_packed(self, meshes: ImportedMeshSet):
@@ -348,39 +350,33 @@ class ImportedMeshDrawer:
         if mvp is None:
             mvp = look_at_mvp(camera, width, height)
         eye = camera.position()
+        locs = self._uniform_locs
         gl.glUseProgram(self._program)
-        loc = gl.glGetUniformLocation(self._program, 'uMVP')
-        gl.glUniformMatrix4fv(
-            loc, 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
-        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uCamPos'),
-                       float(eye[0]), float(eye[1]), float(eye[2]))
-        albedo_loc = gl.glGetUniformLocation(self._program, 'uAlbedo')
+        gl.glUniformMatrix4fv(locs['uMVP'], 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
+        gl.glUniform3f(locs['uCamPos'], float(eye[0]), float(eye[1]), float(eye[2]))
+        albedo_loc = locs['uAlbedo']
         gl.glUniform3f(albedo_loc, float(albedo[0]), float(albedo[1]), float(albedo[2]))
-        flat_loc = gl.glGetUniformLocation(self._program, 'uFlatColor')
-        if flat_loc != -1:
-            gl.glUniform1i(flat_loc, 1 if flat_color else 0)
-        clip_loc = gl.glGetUniformLocation(self._program, 'uClipEnabled')
-        if clip_loc != -1:
-            gl.glUniform1i(clip_loc, 0 if clip_plane is None else 1)
-        plane_loc = gl.glGetUniformLocation(self._program, 'uClipPlane')
-        if plane_loc != -1:
-            plane = clip_plane or (0.0, 0.0, 1.0, 0.0)
-            gl.glUniform4f(
-                plane_loc, float(plane[0]), float(plane[1]),
-                float(plane[2]), float(plane[3]))
+        if locs['uFlatColor'] != -1:
+            gl.glUniform1i(locs['uFlatColor'], 1 if flat_color else 0)
+        if locs['uClipEnabled'] != -1:
+            gl.glUniform1i(locs['uClipEnabled'], 0 if clip_plane is None else 1)
+        if locs['uClipPlane'] != -1:
+            p = clip_plane or (0.0, 0.0, 1.0, 0.0)
+            gl.glUniform4f(locs['uClipPlane'], float(p[0]), float(p[1]), float(p[2]), float(p[3]))
         prev_depth = _set_imported_depth(gl, depth_test)
         try:
             if depth_test:
-                func = getattr(gl, 'GL_LEQUAL', 0x0203)
-                depth_fn = getattr(gl, 'glDepthFunc', None)
-                if depth_fn is not None:
-                    depth_fn(func)
+                if getattr(gl, 'glDepthFunc', None) is not None:
+                    gl.glDepthFunc(getattr(gl, 'GL_LEQUAL', 0x0203))
                 gl.glDepthMask(gl.GL_TRUE)
             gl.glBindVertexArray(self._vao)
             if flat_color or explicit_albedo:
                 gl.glDrawArrays(gl.GL_TRIANGLES, 0, self._n_vertices)
             else:
-                for start, count, rgb in _mesh_draw_ranges(meshes, albedo):
+                rkey = (self._upload_key, albedo)
+                if self._ranges_cache[0] != rkey:
+                    self._ranges_cache = (rkey, _mesh_draw_ranges(meshes, albedo))
+                for start, count, rgb in self._ranges_cache[1]:
                     gl.glUniform3f(albedo_loc, rgb[0], rgb[1], rgb[2])
                     gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
             gl.glBindVertexArray(0)
@@ -400,6 +396,10 @@ class ImportedMeshDrawer:
         if not gl.glGetProgramiv(prog, gl.GL_LINK_STATUS):
             return False
         self._program = prog
+        self._uniform_locs = {
+            n: int(gl.glGetUniformLocation(prog, n))
+            for n in ('uMVP', 'uCamPos', 'uAlbedo', 'uFlatColor', 'uClipEnabled', 'uClipPlane')
+        }
         return True
 
     def _upload(self, gl, positions, normals) -> None:
