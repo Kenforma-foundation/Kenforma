@@ -19,6 +19,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from kenforma.geometry._mesh_disk_cache import load_viewport_occ_mesh, save_tessellation_mesh
 from kenforma.ui.gl._viewport_mesh_disk_cache import (
     ASSEMBLY_OCC_COMPLEXITY_THRESHOLD,
     has_angled_datum_cut_extrude,
@@ -172,10 +173,8 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
         if cached is not None:
             _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
             return cached
-    disk_mesh = load_viewport_mesh_from_disk(
-        key, defl, mesh_cls=ViewportOccMesh,
-        part_name=str(getattr(part, 'name', 'Part')), albedo=_part_albedo_rgb(part),
-    )
+    pname, palb = str(getattr(part, 'name', 'Part')), _part_albedo_rgb(part)
+    disk_mesh = load_viewport_occ_mesh(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb) or load_viewport_mesh_from_disk(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb)
     if disk_mesh is not None:
         with _CACHE_LOCK:
             _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
@@ -204,7 +203,7 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
     if mesh is None:
         mesh = _subd_fallback_mesh(part, key)
     if mesh is not None:
-        save_viewport_mesh_to_disk(mesh, defl)
+        save_tessellation_mesh(mesh, defl); save_viewport_mesh_to_disk(mesh, defl)
         with _CACHE_LOCK:
             _VIEWPORT_MESH_CACHE[cache_key] = mesh
             while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
