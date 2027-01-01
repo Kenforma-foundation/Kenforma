@@ -1,4 +1,4 @@
-"""Tests for Issue #233: __version__ and setup.py metadata parity at 0.5.8."""
+"""Tests for Issue #233: __version__ and setup.py metadata parity at 0.6.0."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ def _parse_setup_call() -> ast.Call:
     raise AssertionError('setup() call not found in setup.py')
 
 
-def test_kenforma_version_is_0_5_8() -> None:
-    assert kenforma.__version__ == '0.5.8'
+def test_kenforma_version_is_0_6_0() -> None:
+    assert kenforma.__version__ == '0.6.0'
 
 
 def test_setup_py_reads_version_dynamically_matching_package() -> None:
@@ -38,7 +38,7 @@ def test_setup_py_reads_version_dynamically_matching_package() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == kenforma.__version__ == '0.5.8'
+    assert proc.stdout.strip() == kenforma.__version__ == '0.6.0'
 
 
 def test_setup_py_declares_kenforma_ui_console_script() -> None:
