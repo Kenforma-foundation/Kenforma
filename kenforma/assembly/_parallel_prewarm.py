@@ -222,8 +222,14 @@ def prewarm_assembly_parts(
         # Ensure HMAC key exists on the main thread before spawning workers.
         _get_or_create_hmac_key(create=True)
 
+    child_runner = KenformaRunner(
+        solver_config=getattr(runner, '_solver_config', None),
+        solve_sketches=getattr(runner, '_solve_sketches', True),
+        solve_assembly=True,
+        build_idle_sketches=getattr(runner, '_build_idle_sketches', False),
+    )
     active_params = current_param_overrides() or None
-    rfp = runner_fingerprint(runner)
+    rfp = runner_fingerprint(child_runner)
 
     # Deduplicate and filter to truly cold paths.
     cold_jobs: list[tuple[Path, Optional[tuple], Optional[str]]] = []
@@ -237,7 +243,7 @@ def prewarm_assembly_parts(
             continue
         seen.add(resolved)
 
-        c_key = nested_run_cache_key(runner, str(resolved))
+        c_key = nested_run_cache_key(child_runner, str(resolved))
         if nested_cache is not None and c_key is not None and c_key in nested_cache:
             continue
 
@@ -269,10 +275,10 @@ def prewarm_assembly_parts(
         path, c_key, d_key = job
         try:
             worker_runner = KenformaRunner(
-                solver_config=getattr(runner, '_solver_config', None),
-                solve_sketches=getattr(runner, '_solve_sketches', True),
-                solve_assembly=getattr(runner, '_solve_assembly', True),
-                build_idle_sketches=getattr(runner, '_build_idle_sketches', False),
+                solver_config=getattr(child_runner, '_solver_config', None),
+                solve_sketches=getattr(child_runner, '_solve_sketches', True),
+                solve_assembly=True,
+                build_idle_sketches=getattr(child_runner, '_build_idle_sketches', False),
             )
             res = worker_runner._run_body(str(path))
             return path, c_key, d_key, res

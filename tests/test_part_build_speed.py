@@ -205,6 +205,7 @@ def test_a_sub_tolerance_residual_still_runs_the_hierarchical_subset():
 
 def _shipped_solve_positions(*, force_loop: bool):
     """Solved point positions for every top-level shipped example."""
+    import os
     import kenforma.solver.hierarchical as hierarchical
     from kenforma.solver.solver import ConstraintSolver as Solver
 
@@ -212,6 +213,10 @@ def _shipped_solve_positions(*, force_loop: bool):
     out: dict[str, tuple] = {}
     orig_solve = Solver.solve
     orig_rms = hierarchical._seed_residual_rms
+    prev_disk = os.environ.get('KENFORMA_DISABLE_PART_DISK_CACHE')
+    prev_prewarm = os.environ.get('KENFORMA_PARALLEL_PREWARM')
+    os.environ['KENFORMA_DISABLE_PART_DISK_CACHE'] = '1'
+    os.environ['KENFORMA_PARALLEL_PREWARM'] = '0'
 
     def solve(self, sketch):
         result = orig_solve(self, sketch)
@@ -233,6 +238,14 @@ def _shipped_solve_positions(*, force_loop: bool):
     finally:
         Solver.solve = orig_solve
         hierarchical._seed_residual_rms = orig_rms
+        if prev_disk is None:
+            os.environ.pop('KENFORMA_DISABLE_PART_DISK_CACHE', None)
+        else:
+            os.environ['KENFORMA_DISABLE_PART_DISK_CACHE'] = prev_disk
+        if prev_prewarm is None:
+            os.environ.pop('KENFORMA_PARALLEL_PREWARM', None)
+        else:
+            os.environ['KENFORMA_PARALLEL_PREWARM'] = prev_prewarm
     return out
 
 

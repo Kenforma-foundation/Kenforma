@@ -134,9 +134,9 @@ def test_parallel_prewarm_populates_memo_and_disk_cache_without_races(
 ) -> None:
     _asm, part_paths = _write_multi_part_assembly(tmp_path, n_parts=6)
     cache_dir = tmp_path / 'part_cache'
-    monkeypatch.setenv('KENFORMA_PART_DISK_CACHE_DIR', str(cache_dir))
+    monkeypatch.setenv('KENFORMA_PART_CACHE_DIR', str(cache_dir))
     monkeypatch.delenv('KENFORMA_PARALLEL_PREWARM', raising=False)
-    monkeypatch.delenv('KENFORMA_PART_DISK_CACHE', raising=False)
+    monkeypatch.delenv('KENFORMA_DISABLE_PART_DISK_CACHE', raising=False)
 
     with run_memo_scope():
         nested = current_nested_run_cache()
@@ -159,13 +159,13 @@ def test_assembly_runner_parity_between_parallel_prewarm_on_and_off(
     asm, _part_paths = _write_multi_part_assembly(tmp_path, n_parts=6)
 
     # Cold run with parallel pre-warm enabled.
-    monkeypatch.setenv('KENFORMA_PART_DISK_CACHE_DIR', str(tmp_path / 'cache_on'))
+    monkeypatch.setenv('KENFORMA_PART_CACHE_DIR', str(tmp_path / 'cache_on'))
     monkeypatch.setenv('KENFORMA_PARALLEL_PREWARM', '1')
     res_on = KenformaRunner().run(str(asm))
     assert res_on.success and res_on.assembly is not None
 
     # Cold run with parallel pre-warm disabled.
-    monkeypatch.setenv('KENFORMA_PART_DISK_CACHE_DIR', str(tmp_path / 'cache_off'))
+    monkeypatch.setenv('KENFORMA_PART_CACHE_DIR', str(tmp_path / 'cache_off'))
     monkeypatch.setenv('KENFORMA_PARALLEL_PREWARM', '0')
     res_off = KenformaRunner().run(str(asm))
     assert res_off.success and res_off.assembly is not None
