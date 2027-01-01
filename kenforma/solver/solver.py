@@ -2872,7 +2872,41 @@ class ConstraintSolver:
                 pass
 
         if not warm_start_used:
-            x_sol, history, n_iter = pcg_solver.solve(x0_cold)
+            native_used = False
+            analytic_obj = getattr(system, '_analytic', None)
+            if analytic_obj is not None:
+                import os as _os
+                native_opt = _os.environ.get('KENFORMA_NATIVE_SOLVER', '1').strip().lower()
+            else:
+                native_opt = '0'
+            if (
+                analytic_obj is not None
+                and native_opt not in ('0', 'false', 'no', 'off')
+                and not any(b != (None, None) for b in var_reg.bounds())
+            ):
+                try:
+                    from kenforma._native.solver_bridge import is_solver_native_available
+                    if is_solver_native_available():
+                        x_nat, rms_nat, it_nat, conv_nat = analytic_obj.solve_lm_fast(
+                            x0_cold,
+                            max_iter=self._config.max_iter,
+                            tol=self._config.tol,
+                        )
+                        if (
+                            conv_nat
+                            and np.isfinite(x_nat).all()
+                            and _residuals_meet_tol_at(
+                                residuals, var_reg, system, x_nat,
+                                reduction.substitutions, self._config.tol,
+                                sketch=sketch,
+                            )
+                        ):
+                            x_sol, history, n_iter = x_nat, [float(rms_nat)], int(it_nat)
+                            native_used = True
+                except Exception:
+                    native_used = False
+            if not native_used:
+                x_sol, history, n_iter = pcg_solver.solve(x0_cold)
 
         # As-drawn pull: symbolic UNDER, or a numeric kernel from
         # an inactive inequality (diagnosed UNDER, reduced WELL).

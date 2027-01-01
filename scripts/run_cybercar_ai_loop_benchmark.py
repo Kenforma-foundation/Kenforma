@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--bound', action='append', default=[], help='Parameter bound KEY=LO:HI (repeatable).')
     parser.add_argument('--max-evals', type=int, default=16, help='Maximum candidate evaluations.')
     parser.add_argument('--method', default='nelder_mead', choices=['nelder_mead', 'coordinate', 'grid'])
+    parser.add_argument('--workers', type=int, default=1, help='Parallel worker threads for batch evaluation.')
     parser.add_argument('--min-volume-mm3', type=float, default=None, help='Optional minimum volume constraint.')
     parser.add_argument('--out-json', type=Path, default=None, help='Optional output JSON path.')
     args = parser.parse_args(argv)
@@ -57,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         max_evals=args.max_evals,
         method=args.method,
         check_clashes=True,
+        workers=args.workers,
         out_json=args.out_json,
     )
     print(json.dumps(res.as_dict(), indent=2))
