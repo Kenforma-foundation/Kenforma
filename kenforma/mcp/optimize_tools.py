@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
-OPTIMIZE_TOOL_NAMES: tuple[str, ...] = ('optimize_part',)
+OPTIMIZE_TOOL_NAMES: tuple[str, ...] = ('optimize_part', 'run_design_loop')
 
 
 def optimize_tool_definitions() -> list[dict[str, Any]]:
@@ -33,6 +33,35 @@ def optimize_tool_definitions() -> list[dict[str, Any]]:
                 'max_iter': {'type': 'integer', 'default': 35},
                 'lr': {'type': 'number', 'default': 0.5},
                 'backend': {'type': 'string', 'enum': ['auto', 'numpy', 'jax', 'torch'], 'default': 'auto'},
+            },
+        },
+    }, {
+        'name': 'run_design_loop',
+        'description': (
+            'Run a closed-loop AI engineering design optimization over a '
+            'parameterized .kenforma part or assembly using Part.param overrides, '
+            'sketch/feature diagnostics, sparse_se3 assembly solve, and '
+            'C++20/OpenMP AABB clash checking.'
+        ),
+        'inputSchema': {
+            'type': 'object',
+            'required': ['path', 'param_bounds'],
+            'properties': {
+                'path': {'type': 'string', 'description': 'Workspace .kenforma part or assembly path.'},
+                'objective': {
+                    'type': 'string',
+                    'enum': ['mass_kg', 'volume_mm3', 'bbox_volume_mm3', 'clash_count'],
+                    'default': 'mass_kg',
+                },
+                'param_bounds': {'type': 'object', 'description': 'Mapping of {param_name: [lo, hi]}.'},
+                'max_evals': {'type': 'integer', 'default': 20},
+                'method': {
+                    'type': 'string',
+                    'enum': ['nelder_mead', 'coordinate', 'grid'],
+                    'default': 'nelder_mead',
+                },
+                'check_clashes': {'type': 'boolean', 'default': True},
+                'out_json': {'type': 'string', 'description': 'Optional workspace path to write JSON report.'},
             },
         },
     }]
@@ -151,7 +180,41 @@ def optimize_tool_dispatch(
         mode = str(args.get('mode', 'volume')).strip().lower()
         return _run_clearance_optimize(args, init_params) if mode == 'clearance' else _run_volume_optimize(args, init_params)
 
-    return {'optimize_part': _handle_optimize_part, 'kenforma_optimize_part': _handle_optimize_part}
+    def _handle_run_design_loop(args: dict[str, Any]) -> dict[str, Any]:
+        from kenforma.optimize import format_cli_params, run_design_loop
+
+        raw_path = args.get('path')
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            return {'ok': False, 'error': 'run_design_loop requires a workspace path'}
+        resolved = jail.resolve(raw_path)
+        if not resolved.is_file():
+            return {'ok': False, 'error': f'File not found: {resolved.name}'}
+        bounds = _coerce_bounds(args.get('param_bounds'))
+        if not bounds:
+            return {'ok': False, 'error': 'run_design_loop requires non-empty param_bounds {name: [lo, hi]}'}
+        out_json_raw = args.get('out_json')
+        out_json_path = jail.resolve(out_json_raw) if isinstance(out_json_raw, str) and out_json_raw.strip() else None
+        max_evals = max(1, min(120, int(args.get('max_evals', 20))))
+        res = run_design_loop(
+            resolved,
+            objective=str(args.get('objective', 'mass_kg')),
+            param_bounds=bounds,
+            max_evals=max_evals,
+            method=str(args.get('method', 'nelder_mead')),
+            check_clashes=bool(args.get('check_clashes', True)),
+            out_json=out_json_path,
+        )
+        payload = res.as_dict()
+        payload['ok'] = True
+        payload['cli_params'] = format_cli_params(res.best_params)
+        return payload
+
+    return {
+        'optimize_part': _handle_optimize_part,
+        'kenforma_optimize_part': _handle_optimize_part,
+        'run_design_loop': _handle_run_design_loop,
+        'kenforma_run_design_loop': _handle_run_design_loop,
+    }
 
 
 __all__ = ['OPTIMIZE_TOOL_NAMES', 'optimize_tool_definitions', 'optimize_tool_dispatch']

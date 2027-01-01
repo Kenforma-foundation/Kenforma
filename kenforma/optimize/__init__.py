@@ -5,6 +5,11 @@ Zero eager OCC, JAX, or PyTorch imports at module load.
 
 from __future__ import annotations
 
+from kenforma.optimize.design_loop import (
+    DesignConstraint,
+    DesignLoopResult,
+    run_design_loop,
+)
 from kenforma.optimize.diff_sdf import (
     DifferentiablePart,
     make_quadrature_grid,
@@ -25,6 +30,8 @@ from kenforma.optimize.solver import (
 )
 
 __all__ = [
+    'DesignConstraint',
+    'DesignLoopResult',
     'DifferentiablePart',
     'OptimizationResult',
     'compute_gradient',
@@ -32,6 +39,7 @@ __all__ = [
     'make_quadrature_grid',
     'optimize_part',
     'resolve_backend',
+    'run_design_loop',
     'sdf_box',
     'sdf_cylinder',
     'sdf_intersect',

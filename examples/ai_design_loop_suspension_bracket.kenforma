@@ -1,0 +1,116 @@
+# Classification: UNCONTROLLED
+"""Parameterized suspension mounting bracket for closed-loop AI design optimization.
+
+Exposes three sweepable ``Part.param`` dimensions:
+- ``flange_thickness`` (mm): base mounting flange thickness
+- ``rib_height`` (mm): stiffening rib boss height
+- ``hole_spacing`` (mm): center-to-center mounting bolt spacing
+"""
+
+from kenforma.color import ColorRegistry
+from kenforma.part import Material, Part
+from kenforma.units import UnitSystem, mm
+
+part = Part(
+    name='ai_suspension_bracket',
+    units=UnitSystem('mm', 'degree'),
+    material=Material.aluminum(),
+    registry=ColorRegistry(),
+)
+
+flange_thickness = part.param(
+    'flange_thickness',
+    6.0 * mm,
+    bounds=(3.0 * mm, 12.0 * mm),
+    description='Base mounting flange thickness',
+)
+rib_height = part.param(
+    'rib_height',
+    18.0 * mm,
+    bounds=(10.0 * mm, 35.0 * mm),
+    description='Stiffening rib boss height',
+)
+hole_spacing = part.param(
+    'hole_spacing',
+    50.0 * mm,
+    bounds=(35.0 * mm, 70.0 * mm),
+    description='Center-to-center mounting hole spacing',
+)
+
+flange_len = hole_spacing + 30.0 * mm
+flange_w = 34.0 * mm
+half_l = flange_len * 0.5
+half_w = flange_w * 0.5
+
+
+@part.sketch(part.XY_plane, name='FlangeSketch')
+def flange_profile(sk):
+    sk.polyline(
+        [
+            (-half_l, -half_w),
+            (half_l, -half_w),
+            (half_l, half_w),
+            (-half_l, half_w),
+        ],
+        name='flange_outline',
+    )
+    return sk
+
+
+part.extrude(flange_profile, depth=flange_thickness, name='BaseFlange')
+
+
+@part.sketch(part.plane_from_face('BaseFlange.top'), name='RibSketch')
+def rib_profile(sk):
+    rib_half_l = hole_spacing * 0.35
+    rib_half_w = 4.0 * mm
+    sk.polyline(
+        [
+            (-rib_half_l, -rib_half_w),
+            (rib_half_l, -rib_half_w),
+            (rib_half_l, rib_half_w),
+            (-rib_half_l, rib_half_w),
+        ],
+        name='rib_outline',
+    )
+    return sk
+
+
+part.extrude(rib_profile, depth=rib_height, name='StiffeningRib')
+
+half_sp = hole_spacing * 0.5
+hole_r = 4.0 * mm
+
+
+@part.sketch(part.plane_from_face('BaseFlange.top'), name='LeftHoleSketch')
+def left_hole_profile(sk):
+    sk.polyline(
+        [
+            (-half_sp - hole_r, -hole_r),
+            (-half_sp + hole_r, -hole_r),
+            (-half_sp + hole_r, hole_r),
+            (-half_sp - hole_r, hole_r),
+        ],
+        name='left_hole_outline',
+    )
+    return sk
+
+
+part.cut_extrude(left_hole_profile, depth=flange_thickness, name='LeftMountSlot')
+
+
+@part.sketch(part.plane_from_face('BaseFlange.top'), name='RightHoleSketch')
+def right_hole_profile(sk):
+    sk.polyline(
+        [
+            (half_sp - hole_r, -hole_r),
+            (half_sp + hole_r, -hole_r),
+            (half_sp + hole_r, hole_r),
+            (half_sp - hole_r, hole_r),
+        ],
+        name='right_hole_outline',
+    )
+    return sk
+
+
+part.cut_extrude(right_hole_profile, depth=flange_thickness, name='RightMountSlot')
