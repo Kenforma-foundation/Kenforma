@@ -9398,11 +9398,11 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                     lambda: KenformaGLViewport._on_wheel_settled(self)
                 )
                 self._wheel_settle_timer = timer
-            except Exception:
+            except (ImportError, RuntimeError, TypeError):
                 return
         try:
             timer.start(_WHEEL_SETTLE_MS)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
 
     def wheelEvent(self, e: QWheelEvent):
@@ -9413,7 +9413,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if dx != 0 or dy != 0:
             try:
                 KenformaGLViewport.begin_dense_interactive_paint(self)
-            except Exception:
+            except (AttributeError, RuntimeError, TypeError):
                 pass
             KenformaGLViewport._arm_wheel_settle_timer(self)
 
