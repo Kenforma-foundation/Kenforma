@@ -4073,6 +4073,23 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         return s, None
 
     def _compile_program(self, vert: str, frag: str):
+        from kenforma.ui.gl._shader_binary_cache import (
+            try_load_program_binary,
+            try_save_program_binary,
+        )
+
+        gl_mod = None
+        try:
+            from OpenGL import GL as gl_mod
+        except ImportError:
+            gl_mod = None
+
+        prog = glCreateProgram()
+        if gl_mod is not None and try_load_program_binary(gl_mod, prog, vert, frag):
+            self._uniform_cache = {}
+            self._uniform_cache_program = None
+            return prog, None
+
         vs, e = self._compile_shader(vert, GL_VERTEX_SHADER)
         if vs is None:
             return None, f"Vertex shader error:\n{e}"
@@ -4080,7 +4097,6 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if fs is None:
             glDeleteShader(vs)
             return None, f"Fragment shader error:\n{e}"
-        prog = glCreateProgram()
         glAttachShader(prog, vs)
         glAttachShader(prog, fs)
         glLinkProgram(prog)
@@ -4089,6 +4105,8 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         if not glGetProgramiv(prog, GL_LINK_STATUS):
             log = glGetProgramInfoLog(prog).decode()
             return None, f"Link error:\n{log}"
+        if gl_mod is not None:
+            try_save_program_binary(gl_mod, prog, vert, frag)
         # Drivers reuse freed program names after _rebuild_shader.
         # Drop locations now so a reused name cannot keep stale slots.
         self._uniform_cache = {}

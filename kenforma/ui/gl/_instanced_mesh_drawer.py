@@ -169,23 +169,44 @@ class InstancedMeshDrawer:
 
     def __init__(self) -> None:
         self._program = None
+        self._uniform_locs: dict[str, int] = {}
         self._upload_key = None
         self._gpu_batches: list[dict[str, Any]] = []
         self._ungrouped: list[Any] = []
         self.upload_count = 0
 
+    def _cache_uniform_locations(self, gl: Any, prog: Any) -> None:
+        names = (
+            'uMVP', 'uCamPos', 'uAlbedo', 'uUseOverrideAlbedo',
+            'uFlatColor', 'uClipEnabled', 'uClipPlane',
+        )
+        self._uniform_locs = {
+            name: int(gl.glGetUniformLocation(prog, name)) for name in names
+        }
+
     def _build_program(self, gl: Any) -> bool:
+        from kenforma.ui.gl._shader_binary_cache import (
+            try_load_program_binary,
+            try_save_program_binary,
+        )
+
+        prog = gl.glCreateProgram()
+        if try_load_program_binary(gl, prog, _INSTANCED_VERT_SRC, _INSTANCED_FRAG_SRC):
+            self._program = prog
+            self._cache_uniform_locations(gl, prog)
+            return True
         vs = _compile_shader(gl, gl.GL_VERTEX_SHADER, _INSTANCED_VERT_SRC)
         fs = _compile_shader(gl, gl.GL_FRAGMENT_SHADER, _INSTANCED_FRAG_SRC)
         if vs is None or fs is None:
             return False
-        prog = gl.glCreateProgram()
         gl.glAttachShader(prog, vs)
         gl.glAttachShader(prog, fs)
         gl.glLinkProgram(prog)
         if not gl.glGetProgramiv(prog, gl.GL_LINK_STATUS):
             return False
+        try_save_program_binary(gl, prog, _INSTANCED_VERT_SRC, _INSTANCED_FRAG_SRC)
         self._program = prog
+        self._cache_uniform_locations(gl, prog)
         return True
 
     def _upload_groups(self, gl: Any, groups: list[InstancedMeshGroup]) -> None:
@@ -237,16 +258,17 @@ class InstancedMeshDrawer:
             self._upload_key = key
 
         eye = camera.position()
+        locs = self._uniform_locs
         gl.glUseProgram(self._program)
-        gl.glUniformMatrix4fv(gl.glGetUniformLocation(self._program, 'uMVP'), 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
-        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uCamPos'), float(eye[0]), float(eye[1]), float(eye[2]))
-        gl.glUniform3f(gl.glGetUniformLocation(self._program, 'uAlbedo'), float(albedo[0]), float(albedo[1]), float(albedo[2]))
+        gl.glUniformMatrix4fv(locs['uMVP'], 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
+        gl.glUniform3f(locs['uCamPos'], float(eye[0]), float(eye[1]), float(eye[2]))
+        gl.glUniform3f(locs['uAlbedo'], float(albedo[0]), float(albedo[1]), float(albedo[2]))
         for name, val in (('uUseOverrideAlbedo', 1 if (use_override_albedo or flat_color) else 0),
                           ('uFlatColor', 1 if flat_color else 0), ('uClipEnabled', 0 if clip_plane is None else 1)):
-            loc = gl.glGetUniformLocation(self._program, name)
+            loc = locs.get(name, -1)
             if loc != -1:
                 gl.glUniform1i(loc, val)
-        ploc = gl.glGetUniformLocation(self._program, 'uClipPlane')
+        ploc = locs.get('uClipPlane', -1)
         if ploc != -1:
             p = clip_plane or (0.0, 0.0, 1.0, 0.0)
             gl.glUniform4f(ploc, float(p[0]), float(p[1]), float(p[2]), float(p[3]))
