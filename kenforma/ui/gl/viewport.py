@@ -1061,6 +1061,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         return False so the next first-open still goes to the iso.
         #2658 keeps this guard.
         """
+        self._assembly_occ_mesh_routed = False
         self._compiler.reset_assembly_state()
         self._last_upload_plan = None
         self._assembly  = None
@@ -1312,6 +1313,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
                         f'routed to GPU-instanced OCC meshes '
                         f'({len(full_meshes.meshes)} meshes)'
                     )
+        self._assembly_occ_mesh_routed = bool(routed_by_sdf_cap)
         from kenforma.ui.gl._occ_mesh_fallback import filter_resolved_assembly_undrawn
         self._show_undrawn_notice(
             filter_resolved_assembly_undrawn(
@@ -1480,6 +1482,7 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         self.set_curvature_overlay(None)
 
     def clear(self) -> None:
+        self._assembly_occ_mesh_routed = False
         self._compiler.draft_overlay = None
         self._compiler.last_draft_overlay = None
         self._compiler.curvature_overlay = None
@@ -6681,11 +6684,18 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         and pin the emit. ``load_assembly`` passes ``relink=False``
         because it is about to ``update_assembly`` itself.
         """
+        if bool(_optional_instance_attr(
+                self, '_assembly_occ_mesh_routed', False)):
+            return
         assembly = getattr(self, '_assembly', None)
         compiler = getattr(self, '_compiler', None)
         if assembly is None or compiler is None:
             return
-        self._sdf_glsl = compiler.update_assembly(assembly)
+        glsl = compiler.update_assembly(assembly)
+        cap = max_assembly_sdf_glsl_lines()
+        if cap > 0 and glsl and (glsl.count('\n') + 1) > cap:
+            return
+        self._sdf_glsl = glsl
         self._bvh_nodes_pending = compiler.last_bvh_nodes
         self._transforms_pending = compiler.last_instance_transforms
         rebuild = getattr(self, '_rebuild_shader', None)
@@ -7063,6 +7073,9 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         """
         from kenforma.bvh import lod_cut_enabled, set_lod_cut
 
+        if bool(_optional_instance_attr(
+                self, '_assembly_occ_mesh_routed', False)):
+            return False
         if lod_cut_enabled():
             return False
         if getattr(self, '_assembly', None) is None:
