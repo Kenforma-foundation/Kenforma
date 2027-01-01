@@ -250,7 +250,7 @@ def _alt_orbit_modifiers(modifiers) -> bool:
     return alt and not ctrl
 
 
-def camera_drag_for(button, modifiers=None):
+def camera_drag_for(button, modifiers=None, *, right_drag_orbit: bool = False):
     """What a drag with this mouse button does to the camera.
 
     Returns ``'orbit'``, ``'pan'``, or ``None`` (the button does not
@@ -265,13 +265,20 @@ def camera_drag_for(button, modifiers=None):
     free in this view: Ctrl+Left toggles selection, Shift+scroll pans,
     and nothing else handles Alt. Ctrl+left stays selection even when
     Alt is held too. Right pans, after the UI seat's press/hold/drag
-    split has handed the gesture over.
+    split has handed the gesture over — unless ``right_drag_orbit``
+    (View → Trackpad Orbit mode) is enabled, in which case Right-drag
+    orbits and Shift+Right-drag pans.
     """
     if Qt is None:
         return None
     if button == Qt.MouseButton.MiddleButton:
         return 'orbit'
     if button == Qt.MouseButton.RightButton:
+        if right_drag_orbit:
+            if (modifiers is not None
+                    and bool(modifiers & Qt.KeyboardModifier.ShiftModifier)):
+                return 'pan'
+            return 'orbit'
         return 'pan'
     if (button == Qt.MouseButton.LeftButton
             and _alt_orbit_modifiers(modifiers)):
@@ -9095,10 +9102,24 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
 
     # ── Mouse interaction ─────────────────────────────────────────────────────
 
+    def set_trackpad_right_drag_orbit(self, enabled: bool) -> None:
+        """Toggle View → Trackpad Orbit mode (Right-drag orbits, Shift+Right pans)."""
+        self._trackpad_right_drag_orbit = bool(enabled)
+
+    def trackpad_right_drag_orbit(self) -> bool:
+        """True when Trackpad Orbit (Right-Drag) mode is enabled."""
+        return bool(_optional_instance_attr(
+            self, '_trackpad_right_drag_orbit', False))
+
     def mousePressEvent(self, e: QMouseEvent):
         self._last_mouse = e.pos()
         self._mouse_btn  = e.button()
-        action = camera_drag_for(e.button(), _modifiers_of(e))
+        action = camera_drag_for(
+            e.button(),
+            _modifiers_of(e),
+            right_drag_orbit=bool(_optional_instance_attr(
+                self, '_trackpad_right_drag_orbit', False)),
+        )
         self._camera_drag = action
         # Track for click-vs-drag detection. Alt+left is orbit, so it
         # must not leave a press position that release would pick or
@@ -9121,7 +9142,12 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
         recorded = _optional_instance_attr(
             self, '_camera_drag', _CAMERA_DRAG_UNSET)
         if recorded is _CAMERA_DRAG_UNSET:
-            action = camera_drag_for(self._mouse_btn, _modifiers_of(e))
+            action = camera_drag_for(
+                self._mouse_btn,
+                _modifiers_of(e),
+                right_drag_orbit=bool(_optional_instance_attr(
+                    self, '_trackpad_right_drag_orbit', False)),
+            )
         else:
             action = recorded
         if action == 'orbit':
@@ -9288,10 +9314,19 @@ class KenformaGLViewport(QOpenGLWidget if _GL_AVAILABLE else object):
 
     def wheelEvent(self, e: QWheelEvent):
         dx, dy = _wheel_axis_deltas(e)
+        mods = e.modifiers()
 
+        # Trackpad orbit: Ctrl/Alt + two-finger scroll orbits intuitively
+        # without triggering Windows menu-bar Alt hijack or palm rejection.
+        if mods & (Qt.KeyboardModifier.ControlModifier
+                   | Qt.KeyboardModifier.AltModifier):
+            if dx != 0 or dy != 0:
+                self._camera.orbit(dx * 0.25, dy * 0.25)
+            else:
+                return
         # Two-finger trackpad pan: significant horizontal component
         # or Shift+scroll → pan instead of zoom
-        if e.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+        elif mods & Qt.KeyboardModifier.ShiftModifier:
             # Shift+scroll = horizontal pan (flipped to match drag-pan
             # convention: scroll right → view shifts right → target moves left)
             self._camera.pan(dx / 3.0, 0)

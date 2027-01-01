@@ -9860,6 +9860,12 @@ class KenformaMainWindow(
         self._section_menu(vm)
         self._sketch_on_plane_menu(vm)
         self._box_filter_menu(vm)
+        vm.addSeparator()
+        self._trackpad_orbit_action = QAction('Trackpad Orbit (Right-Drag)', self)
+        self._trackpad_orbit_action.setCheckable(True)
+        self._trackpad_orbit_action.setChecked(False)
+        self._trackpad_orbit_action.toggled.connect(self._on_trackpad_orbit_toggled)
+        vm.addAction(self._trackpad_orbit_action)
 
         # Features — solid-creating prefix, then Hole and the rest.
         feat = add_owned_menu(mb, 'Fea&tures', self)
@@ -11911,6 +11917,13 @@ class KenformaMainWindow(
         self._import_after_edit(edit, 'Import IGES')
 
     # ── View ──────────────────────────────────────────────────────────────────
+
+    def _on_trackpad_orbit_toggled(self, checked: bool) -> None:
+        vp = getattr(self, '_viewport', None)
+        gl_w = getattr(vp, 'gl_widget', None) if vp is not None else None
+        setter = getattr(gl_w, 'set_trackpad_right_drag_orbit', None)
+        if callable(setter):
+            setter(bool(checked))
 
     def _toggle_viewport(self):
         self._viewport.setVisible(not self._viewport.isVisible())

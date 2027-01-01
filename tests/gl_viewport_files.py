@@ -247,6 +247,9 @@ EXCLUDED_GL_WIDGET_IMPORTERS: dict[str, str] = {
     'tests/test_w30_assembly_load_speed.py':
         'calls unbound load_assembly on a stub host; '
         'QOpenGLWidget is not constructed',
+    'tests/test_w44_trackpad_orbit.py':
+        'calls unbound wheelEvent and mouse handlers on a __new__ stub; '
+        'QOpenGLWidget is not constructed',
 }
 
 #: Display-marked files that do not import ``KenformaGLViewport``
