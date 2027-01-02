@@ -59,6 +59,9 @@ class TessellationMesh:
     instance_transform: Optional[Any] = None
     prototype_positions: Optional[Any] = None
     prototype_normals: Optional[Any] = None
+    instance_name: Optional[str] = None
+    hidden: bool = False
+    alpha: float = 1.0
 
     @property
     def n_triangles(self) -> int:
@@ -78,6 +81,13 @@ class ImportedMeshSet:
 
     meshes: list = field(default_factory=list)
     errors: list = field(default_factory=list)
+    visibility_version: int = 0
+
+    def sync_visibility_from_assembly(self, assembly: Any) -> bool:
+        """Update per-mesh ``hidden`` and ``alpha`` from ``assembly`` without re-tessellating."""
+        from kenforma.ui.gl._instanced_mesh_drawer import sync_visibility_from_assembly
+
+        return sync_visibility_from_assembly(self, assembly)
 
     def __iter__(self):
         return iter(self.meshes)

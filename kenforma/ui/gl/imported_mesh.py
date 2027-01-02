@@ -49,6 +49,7 @@ in vec3 vNormal;
 in vec3 vPos;
 uniform vec3 uCamPos;
 uniform vec3 uAlbedo;
+uniform float uAlpha;
 uniform int uClipEnabled;
 uniform vec4 uClipPlane;
 uniform int uFlatColor;
@@ -59,13 +60,13 @@ void main() {
         discard;
     }
     if (uFlatColor != 0) {
-        FragColor = vec4(uAlbedo, 1.0);
+        FragColor = vec4(uAlbedo, uAlpha);
         return;
     }
     vec3 n = normalize(vNormal);
     vec3 l = normalize(uCamPos - vPos);
     float ndotl = max(abs(dot(n, l)), 0.18);
-    FragColor = vec4(uAlbedo * ndotl, 1.0);
+    FragColor = vec4(uAlbedo * ndotl, uAlpha);
 }
 """
 
@@ -203,31 +204,41 @@ def _perspective(fov_deg: float, aspect: float, near: float, far: float
 
 
 def _mesh_draw_ranges(meshes: ImportedMeshSet, default_albedo: tuple) -> list:
-    """Group consecutive meshes by albedo into ``(vertex_offset, vertex_count, rgb)``."""
+    """Group consecutive visible meshes by (albedo, alpha) into ``(vertex_offset, vertex_count, rgb, alpha)``."""
     ranges = []
     offset = 0
     for mesh in meshes:
+        if bool(getattr(mesh, 'hidden', False)):
+            continue
+        alpha = float(getattr(mesh, 'alpha', 1.0))
+        if alpha <= 1e-4:
+            continue
+        alpha = min(1.0, alpha)
         vcount = int(len(mesh.indices)) * 3
         if vcount <= 0:
             continue
         rgb = getattr(mesh, 'albedo', None) or default_albedo
         rgb_t = (float(rgb[0]), float(rgb[1]), float(rgb[2]))
-        if ranges and ranges[-1][2] == rgb_t:
-            prev_off, prev_cnt, _ = ranges[-1]
-            ranges[-1] = (prev_off, prev_cnt + vcount, rgb_t)
+        if ranges and ranges[-1][2] == rgb_t and abs(ranges[-1][3] - alpha) < 1e-6:
+            prev_off, prev_cnt, _, _ = ranges[-1]
+            ranges[-1] = (prev_off, prev_cnt + vcount, rgb_t, alpha)
         else:
-            ranges.append((offset, vcount, rgb_t))
+            ranges.append((offset, vcount, rgb_t, alpha))
         offset += vcount
     return ranges
 
 
 def packed_arrays(meshes: ImportedMeshSet):
-    """Concatenate meshes into GL-uploadable arrays via vectorized NumPy indexing, or ``None``."""
+    """Concatenate visible meshes into GL-uploadable arrays via vectorized NumPy indexing, or ``None``."""
     if meshes is None or meshes.is_empty():
         return None
     pos_chunks = []
     nrm_chunks = []
     for mesh in meshes:
+        if bool(getattr(mesh, 'hidden', False)):
+            continue
+        if float(getattr(mesh, 'alpha', 1.0)) <= 1e-4:
+            continue
         idx = np.asarray(mesh.indices, dtype=np.int32)
         if idx.size == 0:
             continue
@@ -295,7 +306,11 @@ class ImportedMeshDrawer:
     def ensure_packed(self, meshes: ImportedMeshSet):
         """Pack once per upload key. N paints of one load → 1 pack."""
         global _pack_calls
-        key = (id(meshes), getattr(meshes, 'n_triangles', 0))
+        key = (
+            id(meshes),
+            getattr(meshes, 'n_triangles', 0),
+            int(getattr(meshes, 'visibility_version', 0)),
+        )
         if key != self._upload_key or self._packed is None:
             self._packed = packed_arrays(meshes)
             self._upload_key = key
@@ -353,7 +368,10 @@ class ImportedMeshDrawer:
         gl.glUniformMatrix4fv(locs['uMVP'], 1, gl.GL_TRUE, np.ascontiguousarray(mvp, dtype=np.float32))
         gl.glUniform3f(locs['uCamPos'], float(eye[0]), float(eye[1]), float(eye[2]))
         albedo_loc = locs['uAlbedo']
+        alpha_loc = locs.get('uAlpha', -1)
         gl.glUniform3f(albedo_loc, float(albedo[0]), float(albedo[1]), float(albedo[2]))
+        if alpha_loc != -1:
+            gl.glUniform1f(alpha_loc, 1.0)
         if locs['uFlatColor'] != -1:
             gl.glUniform1i(locs['uFlatColor'], 1 if flat_color else 0)
         if locs['uClipEnabled'] != -1:
@@ -374,9 +392,35 @@ class ImportedMeshDrawer:
                 rkey = (self._upload_key, albedo)
                 if self._ranges_cache[0] != rkey:
                     self._ranges_cache = (rkey, _mesh_draw_ranges(meshes, albedo))
-                for start, count, rgb in self._ranges_cache[1]:
+                opaque_ranges = [r for r in self._ranges_cache[1] if r[3] >= 0.999]
+                trans_ranges = [r for r in self._ranges_cache[1] if r[3] < 0.999]
+                for start, count, rgb, alpha in opaque_ranges:
                     gl.glUniform3f(albedo_loc, rgb[0], rgb[1], rgb[2])
+                    if alpha_loc != -1:
+                        gl.glUniform1f(alpha_loc, alpha)
                     gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
+                if trans_ranges:
+                    blend_cap = getattr(gl, 'GL_BLEND', 0x0BE2)
+                    try:
+                        if callable(getattr(gl, 'glEnable', None)):
+                            gl.glEnable(blend_cap)
+                        if callable(getattr(gl, 'glBlendFunc', None)):
+                            gl.glBlendFunc(
+                                getattr(gl, 'GL_SRC_ALPHA', 0x0302),
+                                getattr(gl, 'GL_ONE_MINUS_SRC_ALPHA', 0x0303),
+                            )
+                        if callable(getattr(gl, 'glDepthMask', None)):
+                            gl.glDepthMask(getattr(gl, 'GL_FALSE', 0))
+                        for start, count, rgb, alpha in trans_ranges:
+                            gl.glUniform3f(albedo_loc, rgb[0], rgb[1], rgb[2])
+                            if alpha_loc != -1:
+                                gl.glUniform1f(alpha_loc, alpha)
+                            gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
+                    finally:
+                        if callable(getattr(gl, 'glDepthMask', None)):
+                            gl.glDepthMask(getattr(gl, 'GL_TRUE', 1))
+                        if callable(getattr(gl, 'glDisable', None)):
+                            gl.glDisable(blend_cap)
             gl.glBindVertexArray(0)
             return self._n_vertices // 3
         finally:
@@ -396,7 +440,7 @@ class ImportedMeshDrawer:
         self._program = prog
         self._uniform_locs = {
             n: int(gl.glGetUniformLocation(prog, n))
-            for n in ('uMVP', 'uCamPos', 'uAlbedo', 'uFlatColor', 'uClipEnabled', 'uClipPlane')
+            for n in ('uMVP', 'uCamPos', 'uAlbedo', 'uAlpha', 'uFlatColor', 'uClipEnabled', 'uClipPlane')
         }
         return True
 

@@ -627,6 +627,18 @@ class _ViewportBrickMixin:
                 return report.nodes
         return getattr(self, '_bvh_nodes_pending', None)
 
+    def sync_imported_mesh_visibility(self, assembly=None) -> bool:
+        """Fast in-place visibility/alpha sync for GPU-instanced OCC meshes (< 1 ms, 0 re-tessellation)."""
+        meshes = self.__dict__.get('_imported_meshes')
+        asm = assembly if assembly is not None else getattr(self, '_assembly', None)
+        if meshes is None or asm is None:
+            return False
+        sync_fn = getattr(meshes, 'sync_visibility_from_assembly', None)
+        if callable(sync_fn):
+            return bool(sync_fn(asm))
+        from kenforma.ui.gl._instanced_mesh_drawer import sync_visibility_from_assembly
+        return bool(sync_visibility_from_assembly(meshes, asm))
+
     def sync_product_hide(self) -> bool:
         """Rebuild the TLAS over instances the eye button still paints.
 
@@ -658,6 +670,7 @@ class _ViewportBrickMixin:
         n_parts)`` is cached here so the tier stamp and the pick
         mask do not walk again.
         """
+        occ_changed = self.sync_imported_mesh_visibility()
         source = KenformaGLViewport._hide_source_nodes(self)
         vis = KenformaGLViewport._visibility_stamp(self)
         tlas = getattr(self, '_tlas_generation', 0)
@@ -666,7 +679,7 @@ class _ViewportBrickMixin:
         gate = (vis, tlas, mode)
         if (gate == getattr(self, '_hidden_sync_gen', None)
                 and source is getattr(self, '_hidden_source', None)):
-            return False
+            return occ_changed
         from kenforma.gpu.live_tlas import build_visible_tlas
         cache = getattr(self, '_hide_cache', None)
         if cache is not None and vis == getattr(self, '_hidden_vis_stamp', None):
@@ -682,7 +695,7 @@ class _ViewportBrickMixin:
         self._hidden_sync_gen = gate
         if (source is getattr(self, '_hidden_source', None)
                 and key == getattr(self, '_hidden_tlas_key', None)):
-            return False
+            return occ_changed
         self._hidden_source = source
         self._hidden_tlas_key = key
         had = getattr(self, '_hidden_tlas_nodes', None)
@@ -693,7 +706,7 @@ class _ViewportBrickMixin:
                 self._node_texture_builds = (
                     getattr(self, '_node_texture_builds', 0) + 1)
                 return True
-            return False
+            return occ_changed
         # Prefer the cached bool mask: ``np.asarray`` of a 1M Python
         # tuple was ~20 ms after the dirty-index walk had already
         # finished. ``mask`` is True where hidden, so invert it.
@@ -707,7 +720,7 @@ class _ViewportBrickMixin:
                 self._node_texture_builds = (
                     getattr(self, '_node_texture_builds', 0) + 1)
                 return True
-            return False
+            return occ_changed
         self._hidden_tlas_nodes = report.nodes
         self._bvh_uploaded = None
         self._node_texture_builds = (

@@ -29,11 +29,13 @@ layout(location = 5) in vec4 aModelRow3;
 layout(location = 6) in vec3 aInstanceAlbedo;
 layout(location = 7) in vec4 aInstancePickColor;
 layout(location = 8) in float aInstanceId;
+layout(location = 9) in float aInstanceAlpha;
 out vec3 vNormal;
 out vec3 vPos;
 out vec3 vAlbedo;
 out vec4 vPickColor;
 out float vInstanceId;
+out float vAlpha;
 void main() {
     vec4 p = vec4(aPos, 1.0);
     vec3 wPos = vec3(dot(aModelRow0, p), dot(aModelRow1, p), dot(aModelRow2, p));
@@ -43,6 +45,7 @@ void main() {
     vAlbedo = aInstanceAlbedo;
     vPickColor = aInstancePickColor;
     vInstanceId = aInstanceId;
+    vAlpha = aInstanceAlpha;
     gl_Position = uMVP * vec4(wPos, 1.0);
 }
 """
@@ -54,6 +57,7 @@ in vec3 vPos;
 in vec3 vAlbedo;
 in vec4 vPickColor;
 in float vInstanceId;
+in float vAlpha;
 uniform vec3 uCamPos;
 uniform vec3 uAlbedo;
 uniform int uUseOverrideAlbedo;
@@ -69,7 +73,7 @@ void main() {
     if (uClipEnabled != 0 && dot(vPos, uClipPlane.xyz) - uClipPlane.w > 0.0) { discard; }
     if (uPickPerInstance != 0) { FragColor = vPickColor; return; }
     vec3 baseCol = (uUseOverrideAlbedo != 0) ? uAlbedo : vAlbedo;
-    if (uFlatColor != 0) { FragColor = vec4(baseCol, 1.0); return; }
+    if (uFlatColor != 0) { FragColor = vec4(baseCol, vAlpha); return; }
     if (uSelectedInstance >= 0 && int(vInstanceId + 0.5) == uSelectedInstance) {
         baseCol = mix(baseCol, uSelectTint, 0.55);
     }
@@ -80,7 +84,7 @@ void main() {
         float crease = smoothstep(0.18, 0.45, length(fwidth(n)));
         lit *= (1.0 - 0.55 * crease);
     }
-    FragColor = vec4(lit, 1.0);
+    FragColor = vec4(lit, vAlpha);
 }
 """
 
@@ -108,33 +112,89 @@ def encode_instance_pick_rgba(
 
 
 def tag_meshes_with_instance_indices(meshes: Any, assembly: Any) -> int:
-    """Attach 0-based ``instance_index`` on each mesh matching an assembly leaf."""
+    """Attach 0-based ``instance_index``, ``instance_name``, ``hidden``, and ``alpha``."""
     if meshes is None or assembly is None:
         return 0
-    from kenforma.ui.gl._occ_assembly_parallel import iter_visible_assembly_leaves
+    from kenforma.ui.gl._occ_assembly_parallel import (
+        iter_all_assembly_leaves_with_visibility,
+    )
 
-    name_to_idx: dict[str, int] = {}
-    for idx, (qual_name, inst) in enumerate(iter_visible_assembly_leaves(assembly)):
+    name_to_info: dict[str, tuple[int, str, bool, float]] = {}
+    for idx, (qual_name, inst, eff_hidden, eff_alpha) in enumerate(
+        iter_all_assembly_leaves_with_visibility(assembly)
+    ):
         raw = str(getattr(inst, 'name', '') or '')
-        if qual_name and qual_name not in name_to_idx:
-            name_to_idx[qual_name] = idx
-        if raw and raw not in name_to_idx:
-            name_to_idx[raw] = idx
+        info = (idx, qual_name or raw, eff_hidden, eff_alpha)
+        if qual_name and qual_name not in name_to_info:
+            name_to_info[qual_name] = info
+        if raw and raw not in name_to_info:
+            name_to_info[raw] = info
 
     tagged = 0
     for mesh in getattr(meshes, 'meshes', ()) or ():
+        iname = str(getattr(mesh, 'instance_name', '') or '')
         fname = str(getattr(mesh, 'feature_name', '') or '')
-        prefix = fname.rsplit('.', 1)[0] if '.' in fname else fname
-        idx = name_to_idx.get(prefix, name_to_idx.get(prefix.rsplit('.', 1)[-1], -1))
-        mesh.instance_index = idx
-        if idx >= 0:
+        prefix = iname or (fname.rsplit('.', 1)[0] if '.' in fname else fname)
+        info = name_to_info.get(prefix, name_to_info.get(prefix.rsplit('.', 1)[-1]))
+        if info is not None:
+            mesh.instance_index = info[0]
+            mesh.instance_name = info[1]
+            mesh.hidden = info[2]
+            mesh.alpha = info[3]
             tagged += 1
+        else:
+            mesh.instance_index = -1
     return tagged
+
+
+def sync_visibility_from_assembly(meshes: Any, assembly: Any) -> bool:
+    """Sync per-mesh ``hidden`` and ``alpha`` from ``assembly`` in O(N) without re-tessellating.
+
+    Bumps ``meshes.visibility_version`` when any instance changed state so
+    ``InstancedMeshDrawer`` / ``ImportedMeshDrawer`` rebuild only their lightweight
+    instance attribute buffers on the next paint.
+    """
+    if meshes is None or assembly is None:
+        return False
+    from kenforma.ui.gl._occ_assembly_parallel import (
+        iter_all_assembly_leaves_with_visibility,
+    )
+
+    state_by_name: dict[str, tuple[bool, float]] = {}
+    for qual_name, inst, eff_hidden, eff_alpha in iter_all_assembly_leaves_with_visibility(
+        assembly
+    ):
+        raw = str(getattr(inst, 'name', '') or '')
+        state = (bool(eff_hidden), float(eff_alpha))
+        if qual_name:
+            state_by_name[qual_name] = state
+        if raw and raw not in state_by_name:
+            state_by_name[raw] = state
+
+    changed = False
+    for mesh in getattr(meshes, 'meshes', ()) or ():
+        iname = str(getattr(mesh, 'instance_name', '') or '')
+        fname = str(getattr(mesh, 'feature_name', '') or '')
+        prefix = iname or (fname.rsplit('.', 1)[0] if '.' in fname else fname)
+        state = state_by_name.get(prefix, state_by_name.get(prefix.rsplit('.', 1)[-1]))
+        if state is None:
+            continue
+        new_hidden, new_alpha = state
+        old_hidden = bool(getattr(mesh, 'hidden', False))
+        old_alpha = float(getattr(mesh, 'alpha', 1.0))
+        if old_hidden != new_hidden or abs(old_alpha - new_alpha) > 1e-6:
+            mesh.hidden = new_hidden
+            mesh.alpha = new_alpha
+            changed = True
+
+    if changed:
+        meshes.visibility_version = int(getattr(meshes, 'visibility_version', 0)) + 1
+    return changed
 
 
 @dataclass
 class InstancedMeshGroup:
-    """One prototype geometry paired with K per-instance transforms and albedos."""
+    """One prototype geometry paired with K per-instance transforms, albedos, and alphas."""
 
     prototype_key: str
     positions: np.ndarray   # (M*3, 3) float32 local prototype vertices
@@ -143,6 +203,8 @@ class InstancedMeshGroup:
     albedos: np.ndarray     # (K, 3) float32 per-instance RGB albedos
     pick_colors: np.ndarray | None = None   # (K, 4) float32 per-instance RGBA pick IDs
     instance_ids: np.ndarray | None = None  # (K,) float32 per-instance 0-based indices
+    alphas: np.ndarray | None = None        # (K,) float32 per-instance alpha in (0, 1]
+    is_transparent: bool = False
 
     @property
     def n_instances(self) -> int: return int(self.transforms.shape[0])
@@ -194,12 +256,22 @@ def build_instanced_groups(
     meshes: Any,
     default_albedo: tuple[float, float, float] = (0.7, 0.72, 0.75),
 ) -> tuple[list[InstancedMeshGroup], list[Any]]:
-    """Collapse repeated prototypes into ``InstancedMeshGroup`` batches."""
-    buckets: OrderedDict[str, tuple[Any, list[np.ndarray], list[tuple[float, float, float]], list[int]]] = OrderedDict()
+    """Collapse visible repeated prototypes into opaque/transparent ``InstancedMeshGroup`` batches."""
+    buckets: OrderedDict[
+        tuple[str, bool],
+        tuple[Any, list[np.ndarray], list[tuple[float, float, float]], list[int], list[float]],
+    ] = OrderedDict()
     ungrouped: list[Any] = []
     mesh_list = list(meshes)
     total_instances = max(1, len(mesh_list))
     for mesh in mesh_list:
+        if bool(getattr(mesh, 'hidden', False)):
+            continue
+        alpha = float(getattr(mesh, 'alpha', 1.0))
+        if alpha <= 1e-4:
+            continue
+        alpha = min(1.0, alpha)
+        is_trans = alpha < 0.999
         pkey = getattr(mesh, 'prototype_key', None)
         ppos, pnrm = getattr(mesh, 'prototype_positions', None), getattr(mesh, 'prototype_normals', None)
         xform = getattr(mesh, 'instance_transform', None)
@@ -212,15 +284,17 @@ def build_instanced_groups(
         rgb = getattr(mesh, 'albedo', None) or default_albedo
         rgb_t = (float(rgb[0]), float(rgb[1]), float(rgb[2]))
         inst_id = int(getattr(mesh, 'instance_index', -1))
-        if pkey not in buckets:
-            buckets[pkey] = (mesh, [mat], [rgb_t], [inst_id])
+        bkey = (str(pkey), is_trans)
+        if bkey not in buckets:
+            buckets[bkey] = (mesh, [mat], [rgb_t], [inst_id], [alpha])
         else:
-            buckets[pkey][1].append(mat)
-            buckets[pkey][2].append(rgb_t)
-            buckets[pkey][3].append(inst_id)
+            buckets[bkey][1].append(mat)
+            buckets[bkey][2].append(rgb_t)
+            buckets[bkey][3].append(inst_id)
+            buckets[bkey][4].append(alpha)
 
     groups: list[InstancedMeshGroup] = []
-    for pkey, (proto_mesh, mats, rgbs, inst_ids) in buckets.items():
+    for (pkey, is_trans), (proto_mesh, mats, rgbs, inst_ids, alphas) in buckets.items():
         unpacked = _unpack_prototype(proto_mesh)
         if unpacked is None:
             continue
@@ -238,12 +312,15 @@ def build_instanced_groups(
             np.ascontiguousarray(np.asarray(inst_ids, dtype=np.float32))
             if has_ids else None
         )
+        alpha_arr = np.ascontiguousarray(np.asarray(alphas, dtype=np.float32))
         groups.append(InstancedMeshGroup(
             prototype_key=pkey, positions=unpacked[0], normals=unpacked[1],
             transforms=np.ascontiguousarray(np.stack(mats, axis=0), dtype=np.float32),
             albedos=np.ascontiguousarray(np.asarray(rgbs, dtype=np.float32).reshape(-1, 3)),
             pick_colors=pick_cols,
             instance_ids=id_arr,
+            alphas=alpha_arr,
+            is_transparent=is_trans,
         ))
     return groups, ungrouped
 
@@ -351,10 +428,22 @@ class InstancedMeshDrawer:
                 gl.glEnableVertexAttribArray(8)
                 vap(8, 1, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
                 gl.glVertexAttribDivisor(8, 1)
+            alpha_arr = (
+                grp.alphas
+                if grp.alphas is not None
+                else np.ones(grp.n_instances, dtype=np.float32)
+            )
+            a_vbo = int(gl.glGenBuffers(1))
+            gl.glBindBuffer(gl.GL_ARRAY_BUFFER, a_vbo)
+            gl.glBufferData(gl.GL_ARRAY_BUFFER, alpha_arr.nbytes, alpha_arr, gl.GL_STATIC_DRAW)
+            gl.glEnableVertexAttribArray(9)
+            vap(9, 1, gl.GL_FLOAT, gl.GL_FALSE, 0, ctypes.c_void_p(0))
+            gl.glVertexAttribDivisor(9, 1)
             gl.glBindVertexArray(0)
             self._gpu_batches.append({
                 'vao': vao, 'n_vertices': grp.n_vertices,
                 'n_instances': grp.n_instances, 'total_triangles': grp.total_triangles,
+                'is_transparent': bool(grp.is_transparent),
             })
         self.upload_count += 1
 
@@ -367,17 +456,22 @@ class InstancedMeshDrawer:
         select_tint: tuple[float, float, float] = (0.20, 0.55, 1.0),
         show_edges: bool = True,
     ) -> tuple[int, list[Any]] | None:
-        """Draw instanced groups and return ``(triangles_drawn, ungrouped_meshes)`` or ``None``."""
+        """Draw instanced groups (opaque pass then transparent pass) and return ``(tris, ungrouped)``."""
         if not supports_instancing(gl) or (self._program is None and not self._build_program(gl)):
             return None
-        key = (id(meshes), getattr(meshes, 'n_triangles', 0))
+        key = (
+            id(meshes),
+            getattr(meshes, 'n_triangles', 0),
+            int(getattr(meshes, 'visibility_version', 0)),
+        )
         if key != self._upload_key:
             groups, ungrouped = build_instanced_groups(meshes, default_albedo=albedo)
-            if not groups:
-                return None
-            self._upload_groups(gl, groups)
+            self._upload_groups(gl, groups) if groups else setattr(self, '_gpu_batches', [])
             self._ungrouped = ungrouped
             self._upload_key = key
+
+        if not self._gpu_batches:
+            return 0, self._ungrouped
 
         eye = camera.position()
         locs = self._uniform_locs
@@ -403,10 +497,51 @@ class InstancedMeshDrawer:
         if ploc != -1:
             p = clip_plane or (0.0, 0.0, 1.0, 0.0)
             gl.glUniform4f(ploc, float(p[0]), float(p[1]), float(p[2]), float(p[3]))
+
         total_tris = 0
-        for batch in self._gpu_batches:
+        opaque_batches = (
+            self._gpu_batches
+            if pick_per_instance
+            else [b for b in self._gpu_batches if not b.get('is_transparent', False)]
+        )
+        trans_batches = (
+            []
+            if pick_per_instance
+            else [b for b in self._gpu_batches if b.get('is_transparent', False)]
+        )
+
+        # Pass 1: opaque instances (or all visible instances during pick pass)
+        blend_cap = getattr(gl, 'GL_BLEND', 0x0BE2)
+        if callable(getattr(gl, 'glDisable', None)):
+            gl.glDisable(blend_cap)
+        if callable(getattr(gl, 'glDepthMask', None)):
+            gl.glDepthMask(getattr(gl, 'GL_TRUE', 1))
+        for batch in opaque_batches:
             gl.glBindVertexArray(batch['vao'])
             gl.glDrawArraysInstanced(gl.GL_TRIANGLES, 0, batch['n_vertices'], batch['n_instances'])
             total_tris += batch['total_triangles']
+
+        # Pass 2: transparent instances with alpha blending and depth writes off
+        if trans_batches:
+            try:
+                if callable(getattr(gl, 'glEnable', None)):
+                    gl.glEnable(blend_cap)
+                if callable(getattr(gl, 'glBlendFunc', None)):
+                    gl.glBlendFunc(
+                        getattr(gl, 'GL_SRC_ALPHA', 0x0302),
+                        getattr(gl, 'GL_ONE_MINUS_SRC_ALPHA', 0x0303),
+                    )
+                if callable(getattr(gl, 'glDepthMask', None)):
+                    gl.glDepthMask(getattr(gl, 'GL_FALSE', 0))
+                for batch in trans_batches:
+                    gl.glBindVertexArray(batch['vao'])
+                    gl.glDrawArraysInstanced(gl.GL_TRIANGLES, 0, batch['n_vertices'], batch['n_instances'])
+                    total_tris += batch['total_triangles']
+            finally:
+                if callable(getattr(gl, 'glDepthMask', None)):
+                    gl.glDepthMask(getattr(gl, 'GL_TRUE', 1))
+                if callable(getattr(gl, 'glDisable', None)):
+                    gl.glDisable(blend_cap)
+
         gl.glBindVertexArray(0)
         return total_tris, self._ungrouped

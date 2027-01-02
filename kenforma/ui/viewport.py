@@ -7994,6 +7994,11 @@ class KenformaViewport(QWidget):
         if gl is None or assembly is None:
             return
         try:
+            sync_occ = getattr(gl, 'sync_imported_mesh_visibility', None)
+            if getattr(gl, '_assembly_occ_mesh_routed', False) and callable(sync_occ):
+                sync_occ(assembly)
+                gl.update()
+                return
             gl.load_assembly(
                 assembly,
                 keep_camera=bool(self.document_camera_fitted),
