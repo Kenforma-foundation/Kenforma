@@ -77,12 +77,24 @@ _CIRCLE = (
 )
 
 
-def _move_rows():
-    from kenforma.ui.sketch_transform_tool import (
-        TIP_SKETCH_COPY, TIP_SKETCH_MOVE, TIP_SKETCH_ROTATE,
-        TIP_SKETCH_SCALE, TIP_SKETCH_STRETCH,
-    )
+TIP_SKETCH_MOVE = (
+    'Move the selected entities. Pick a base point, then a destination '
+    'or a typed value.')
+TIP_SKETCH_COPY = (
+    'Copy the selected entities. Pick a base point, then a destination '
+    'or a typed value.')
+TIP_SKETCH_ROTATE = (
+    'Rotate the selected entities. Pick a centre, then a reference, '
+    'then a target, or type an angle.')
+TIP_SKETCH_SCALE = (
+    'Scale the selected entities. Pick a base point, then a reference, '
+    'then a target, or type a factor.')
+TIP_SKETCH_STRETCH = (
+    'Stretch the selected entities. Drag or click a selection box, '
+    'then a base point, then a destination.')
 
+
+def _move_rows():
     return (
         ('move', 'Move Entities', 'sketch_move', TIP_SKETCH_MOVE, False),
         ('copy', 'Copy Entities', 'sketch_copy', TIP_SKETCH_COPY, False),

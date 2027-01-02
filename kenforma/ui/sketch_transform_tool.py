@@ -14,15 +14,6 @@ from __future__ import annotations
 import ast
 import math
 
-from kenforma.sketch import Sketch, SketchCircle, SketchLine
-from kenforma.sketch._entities_geom import SketchArc, SketchPoint
-from kenforma.sketch.transform import (
-    SketchTransformError,
-    move_entities,
-    rotate_entities,
-    scale_entities,
-    stretch_entities,
-)
 from kenforma.ui.picking import Refusal
 from kenforma.ui.sketch_constraint import (
     OverlayCircle,
@@ -48,7 +39,6 @@ from kenforma.ui.sketch_emit import (
     reserved_sketch_names,
 )
 from kenforma.ui.dimension_drag import format_magnitude
-from kenforma.units import execute_kenforma_source, meter, radian
 
 KIND_MOVE = 'move'
 KIND_COPY = 'copy'
@@ -84,21 +74,13 @@ HINT_NOT_PLANAR = (
     'named planar face, then transform.')
 MSG_NO_PART = 'This file has no Part to transform in.'
 MSG_NO_SKETCH = 'This plane has no sketch to transform in.'
-TIP_SKETCH_MOVE = (
-    'Move the selected entities. Pick a base point, then a destination '
-    'or a typed value.')
-TIP_SKETCH_COPY = (
-    'Copy the selected entities. Pick a base point, then a destination '
-    'or a typed value.')
-TIP_SKETCH_ROTATE = (
-    'Rotate the selected entities. Pick a centre, then a reference, '
-    'then a target, or type an angle.')
-TIP_SKETCH_SCALE = (
-    'Scale the selected entities. Pick a base point, then a reference, '
-    'then a target, or type a factor.')
-TIP_SKETCH_STRETCH = (
-    'Stretch the selected entities. Drag or click a selection box, '
-    'then a base point, then a destination.')
+from kenforma.ui.sketch_flyouts import (
+    TIP_SKETCH_COPY,
+    TIP_SKETCH_MOVE,
+    TIP_SKETCH_ROTATE,
+    TIP_SKETCH_SCALE,
+    TIP_SKETCH_STRETCH,
+)
 TIP_SKETCH_MOVE_EMPTY = 'Select sketch entities first.'
 HINTS_MOVE = (
     'Move Entities: click the base point.',
@@ -507,6 +489,7 @@ def _live_apply(source, placed, entities, plan):
     target = _sitting_function(tree, part, placed) if part else None
     if target is None:
         return None
+    from kenforma.units import execute_kenforma_source
     ns = execute_kenforma_source(source)
     fn = ns.get(getattr(target, 'name', ''))
     if not callable(fn):
@@ -519,6 +502,14 @@ def _live_apply(source, placed, entities, plan):
 
 
 def _call_kernel(sketch, handles, plan, sketch_for_center=None):
+    from kenforma.sketch.transform import (
+        SketchTransformError,
+        move_entities,
+        rotate_entities,
+        scale_entities,
+        stretch_entities,
+    )
+    from kenforma.units import meter, radian
     kind = plan['kind']
     host = sketch_for_center if sketch_for_center is not None else sketch
     try:
@@ -606,6 +597,7 @@ def _point_at(sketch, uv):
 
 
 def _throwaway(entities):
+    from kenforma.sketch import Sketch
     sketch, cache, handles = Sketch(name='transform_preview'), {}, []
     missing = Refusal(
         'Those entities have no position this can transform yet.',
@@ -619,6 +611,7 @@ def _throwaway(entities):
 
 
 def _pt(sketch, cache, uv):
+    from kenforma.units import meter
     key = (round(float(uv[0]), 12), round(float(uv[1]), 12))
     if key not in cache:
         cache[key] = sketch.point(key[0] * meter, key[1] * meter)
@@ -626,6 +619,7 @@ def _pt(sketch, cache, uv):
 
 
 def _one(sketch, cache, entity, missing):
+    from kenforma.units import meter, radian
     if isinstance(entity, OverlayPoint):
         return missing if entity.uv is None else _pt(sketch, cache, entity.uv)
     if isinstance(entity, OverlayLine):
@@ -651,6 +645,8 @@ def _one(sketch, cache, entity, missing):
 
 
 def _entity_polyline(entity):
+    from kenforma.sketch import SketchCircle, SketchLine
+    from kenforma.sketch._entities_geom import SketchArc, SketchPoint
     if isinstance(entity, SketchLine):
         return (
             (float(entity.start.x), float(entity.start.y)),
