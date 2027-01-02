@@ -185,42 +185,58 @@ def audit_assembly_clearances(
     n_con = 0
     n_clr = 0
 
-    for i in range(len(names)):
-        na = names[i]
+    pair_names = [
+        (names[i], names[j])
+        for i in range(len(names))
+        for j in range(i + 1, len(names))
+    ]
+    batched_dists: list[dict[str, Any]] | None = None
+    if occ_shapes is not None and len(pair_names) >= 2:
+        from kenforma._native.occ_bridge import occ_min_distance_batch
+        batched_dists = occ_min_distance_batch(
+            [(occ_shapes[na], occ_shapes[nb]) for na, nb in pair_names]
+        )
+
+    for pair_idx, (na, nb) in enumerate(pair_names):
         lo_a, hi_a = parsed[na]
-        for j in range(i + 1, len(names)):
-            nb = names[j]
-            lo_b, hi_b = parsed[nb]
-            aabb_dist, aabb_ov = _aabb_pair_metrics(lo_a, hi_a, lo_b, hi_b)
+        lo_b, hi_b = parsed[nb]
+        aabb_dist, aabb_ov = _aabb_pair_metrics(lo_a, hi_a, lo_b, hi_b)
 
-            if occ_shapes is not None:
+        if occ_shapes is not None:
+            if batched_dists is not None and batched_dists[pair_idx].get('ok'):
+                dist = max(0.0, float(batched_dists[pair_idx]['distance']))
+                if dist <= tol:
+                    dist, ov_vol = _refine_pair_occ(occ_shapes[na], occ_shapes[nb], tol)
+                else:
+                    ov_vol = 0.0
+            else:
                 dist, ov_vol = _refine_pair_occ(occ_shapes[na], occ_shapes[nb], tol)
-            else:
-                dist, ov_vol = aabb_dist, aabb_ov
+        else:
+            dist, ov_vol = aabb_dist, aabb_ov
 
-            if ov_vol > 1e-6:
-                status = 'interference'
-                dist_out = 0.0
-                n_int += 1
-            elif dist <= tol:
-                status = 'contact'
-                dist_out = 0.0 if dist <= tol else dist
-                ov_vol = 0.0
-                n_con += 1
-            else:
-                status = 'clearance'
-                dist_out = dist
-                ov_vol = 0.0
-                n_clr += 1
+        if ov_vol > 1e-6:
+            status = 'interference'
+            dist_out = 0.0
+            n_int += 1
+        elif dist <= tol:
+            status = 'contact'
+            dist_out = 0.0 if dist <= tol else dist
+            ov_vol = 0.0
+            n_con += 1
+        else:
+            status = 'clearance'
+            dist_out = dist
+            ov_vol = 0.0
+            n_clr += 1
 
-            meets = (status != 'interference') and (dist_out + 1e-9 >= min_req)
-            entries.append(PairAuditEntry(
-                pair=(na, nb),
-                status=status,
-                min_distance_mm=dist_out,
-                overlap_volume_mm3=ov_vol,
-                meets_clearance=meets,
-            ))
+        meets = (status != 'interference') and (dist_out + 1e-9 >= min_req)
+        entries.append(PairAuditEntry(
+            pair=(na, nb),
+            status=status,
+            min_distance_mm=dist_out,
+            overlap_volume_mm3=ov_vol,
+            meets_clearance=meets,
+        ))
 
     min_clr = min((e.min_distance_mm for e in entries), default=math.inf)
     passed = all(e.meets_clearance for e in entries)

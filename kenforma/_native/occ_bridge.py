@@ -410,3 +410,9 @@ def read_step_bbox_and_faces_native(
     lo = (float(bbox_buf[0]), float(bbox_buf[1]), float(bbox_buf[2]))
     hi = (float(bbox_buf[3]), float(bbox_buf[4]), float(bbox_buf[5]))
     return (lo, hi), int(n_faces.value)
+
+
+from kenforma._native.occ_batch import (  # noqa: E402
+    occ_mass_props_batch,
+    occ_min_distance_batch,
+)
