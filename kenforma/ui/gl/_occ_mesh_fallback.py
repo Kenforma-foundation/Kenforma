@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
 import math
+import os
 import threading
 from typing import Any, Sequence
 
@@ -84,12 +85,12 @@ class ViewportOccMesh:
 
 
 _VIEWPORT_MESH_CACHE: OrderedDict[tuple[str, float], ViewportOccMesh] = OrderedDict()
+_CONTENT_KEY_MEMO: dict[tuple[int, int, str], str] = {}
 _CACHE_LOCK = threading.Lock()
 
 
 def clear_viewport_occ_cache() -> None:
-    with _CACHE_LOCK:
-        _VIEWPORT_MESH_CACHE.clear()
+    with _CACHE_LOCK: _VIEWPORT_MESH_CACHE.clear(); _CONTENT_KEY_MEMO.clear()
 
 
 def viewport_occ_cache_size() -> int:
@@ -98,17 +99,28 @@ def viewport_occ_cache_size() -> int:
 
 
 def _content_key_for_part(part: Any) -> str:
+    feats = getattr(part, '_features', None)
+    nf = len(feats) if feats is not None else -1
+    ps = str(getattr(part, '_kenforma_pose', None))
+    st = getattr(part, '_cached_viewport_content_key', None)
+    if isinstance(st, tuple) and len(st) == 3 and st[0] == nf and st[1] == ps:
+        return str(st[2])
+    mkey = (id(feats), nf, ps) if feats is not None else None
+    if mkey is not None and mkey in _CONTENT_KEY_MEMO:
+        return _CONTENT_KEY_MEMO[mkey]
     try:
         from kenforma.assembly._part_eval_cache import part_content_key
-        return str(part_content_key(part))
+        ck = str(part_content_key(part))
     except Exception:
-        return f'{getattr(part, "name", "part")}:{id(part)}'
+        ck = f'{getattr(part, "name", "part")}:{id(part)}'
+    if mkey is not None:
+        if len(_CONTENT_KEY_MEMO) > 2048: _CONTENT_KEY_MEMO.clear()
+        _CONTENT_KEY_MEMO[mkey] = ck
+    return ck
 
 
 def _compute_tri_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
-    v0 = verts[tris[:, 0]]
-    v1 = verts[tris[:, 1]]
-    v2 = verts[tris[:, 2]]
+    v0, v1, v2 = verts[tris[:, 0]], verts[tris[:, 1]], verts[tris[:, 2]]
     cross = np.cross(v1 - v0, v2 - v0)
     norms = np.linalg.norm(cross, axis=1, keepdims=True)
     safe = np.where(norms > 1e-12, norms, 1.0)
@@ -118,7 +130,6 @@ def _compute_tri_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
 def _part_albedo_rgb(part: Any) -> tuple[float, float, float] | None:
     try:
         from kenforma.ui.gl.shaders import _part_material
-
         rgb = _part_material(part)[0]
         return (float(rgb[0]), float(rgb[1]), float(rgb[2]))
     except Exception:
@@ -127,8 +138,7 @@ def _part_albedo_rgb(part: Any) -> tuple[float, float, float] | None:
 
 def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
     """Pure-Python Sub-D mesh fallback when OCC is absent."""
-    features = list(getattr(part, 'features', ()) or ())
-    for feat in reversed(features):
+    for feat in reversed(list(getattr(part, 'features', ()) or ())):
         if getattr(feat, 'kind', None) != 'subd_hull':
             continue
         sr = (getattr(feat, 'params', None) or {}).get('subd_result')
@@ -136,29 +146,18 @@ def _subd_fallback_mesh(part: Any, key: str) -> ViewportOccMesh | None:
             continue
         try:
             from kenforma.gpu._silhouette_interior_edges import subd_result_to_triangles_mm
-
             tri = subd_result_to_triangles_mm(sr)
         except Exception:
             tri = None
-        if tri is None:
+        if tri is None or tri[0].size == 0 or tri[1].size == 0:
             continue
-        v_mm, f_idx = tri
-        if v_mm.size == 0 or f_idx.size == 0:
-            continue
-        verts_m = (np.asarray(v_mm, dtype=np.float32) * _MM_TO_M).reshape(-1, 3)
-        tris = np.asarray(f_idx, dtype=np.int32).reshape(-1, 3)
-        normals = _compute_tri_normals(verts_m, tris)
-        bmin = tuple(float(x) for x in np.min(verts_m, axis=0))
-        bmax = tuple(float(x) for x in np.max(verts_m, axis=0))
+        verts_m = (np.asarray(tri[0], dtype=np.float32) * _MM_TO_M).reshape(-1, 3)
+        tris = np.asarray(tri[1], dtype=np.int32).reshape(-1, 3)
         return ViewportOccMesh(
-            part_name=str(getattr(part, 'name', 'Part')),
-            content_key=key,
-            vertices_m=verts_m,
-            indices=tris,
-            normals=normals,
-            bbox_si=(bmin, bmax),
-            source='subd',
-            albedo=_part_albedo_rgb(part),
+            part_name=str(getattr(part, 'name', 'Part')), content_key=key,
+            vertices_m=verts_m, indices=tris, normals=_compute_tri_normals(verts_m, tris),
+            bbox_si=(tuple(float(x) for x in np.min(verts_m, axis=0)), tuple(float(x) for x in np.max(verts_m, axis=0))),
+            source='subd', albedo=_part_albedo_rgb(part),
         )
     return None
 
@@ -174,10 +173,13 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
             _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
             return cached
     pname, palb = str(getattr(part, 'name', 'Part')), _part_albedo_rgb(part)
-    disk_mesh = load_viewport_occ_mesh(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb) or load_viewport_mesh_from_disk(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb)
+    use_kfmesh = (not os.environ.get('KENFORMA_VIEWPORT_CACHE_DIR') or bool(os.environ.get('KENFORMA_MESH_CACHE_DIR'))) and (os.environ.get('KENFORMA_DISABLE_VIEWPORT_CACHE', '').strip().lower() not in ('1', 'true', 'yes', 'on'))
+    disk_mesh = load_viewport_occ_mesh(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb) if use_kfmesh else None
+    if disk_mesh is None:
+        disk_mesh = load_viewport_mesh_from_disk(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb)
+        if disk_mesh is not None and use_kfmesh: save_tessellation_mesh(disk_mesh, defl)
     if disk_mesh is not None:
-        with _CACHE_LOCK:
-            _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
+        with _CACHE_LOCK: _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
         return disk_mesh
 
     mesh: ViewportOccMesh | None = None
@@ -200,14 +202,13 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
                 vertices_m=verts_m, indices=tris, normals=normals,
                 bbox_si=(bmin, bmax), source='occ', albedo=_part_albedo_rgb(part),
             )
-    if mesh is None:
-        mesh = _subd_fallback_mesh(part, key)
+    if mesh is None: mesh = _subd_fallback_mesh(part, key)
     if mesh is not None:
-        save_tessellation_mesh(mesh, defl); save_viewport_mesh_to_disk(mesh, defl)
+        if use_kfmesh: save_tessellation_mesh(mesh, defl)
+        save_viewport_mesh_to_disk(mesh, defl)
         with _CACHE_LOCK:
             _VIEWPORT_MESH_CACHE[cache_key] = mesh
-            while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
-                _VIEWPORT_MESH_CACHE.popitem(last=False)
+            while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES: _VIEWPORT_MESH_CACHE.popitem(last=False)
     return mesh
 
 

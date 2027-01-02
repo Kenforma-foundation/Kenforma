@@ -612,6 +612,18 @@ def _isolated_project_imports(project_dir: Path):
 
 
 def _run_child_assembly(parent: 'Assembly', path: Path):
+    from kenforma.assembly._assembly_disk_cache import (
+        load_assembly_snapshot,
+        save_assembly_snapshot,
+    )
+
+    cached = load_assembly_snapshot(path)
+    if cached is not None:
+        child, cached_warnings = cached
+        if cached_warnings:
+            parent._warnings.append(f"{path.name}: {cached_warnings[0]}")
+        return child
+
     from kenforma.runner import KenformaRunner
 
     runner = KenformaRunner(solve_assembly=True)
@@ -637,6 +649,7 @@ def _run_child_assembly(parent: 'Assembly', path: Path):
             f"assembly file, got {what}."
         )
     warnings = tuple(result.warnings or ())
+    save_assembly_snapshot(path, child, warnings=warnings)
     if warnings:
         parent._warnings.append(f"{path.name}: {warnings[0]}")
     return child

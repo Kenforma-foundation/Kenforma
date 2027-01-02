@@ -93,7 +93,19 @@ def _get_or_create_hmac_key(*, create: bool) -> Optional[bytes]:
 
 def sha256_file(path: Path) -> Optional[str]:
     try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        resolved = path.resolve()
+        st = resolved.stat()
+    except OSError:
+        return None
+    if st.st_size > 65536:
+        try:
+            from kenforma.geometry.step_import import hash_step_file
+            raw = hash_step_file(resolved)
+            return raw.split(':', 1)[1] if ':' in raw else raw
+        except OSError:
+            return None
+    try:
+        return hashlib.sha256(resolved.read_bytes()).hexdigest()
     except OSError:
         return None
 
@@ -170,7 +182,7 @@ def _strip_and_pickle(payload: dict[str, Any], part: Any) -> bytes:
                 d[attr] = None
 
     _clear(part, _PART_TRANSIENT_ATTRS)
-    for reg_attr in ('_face_registry', '_registration_registry'):
+    for reg_attr in ('_face_registry', '_registration_registry', '_face_registry_store', '_registration_registry_store'):
         reg = part.__dict__.get(reg_attr) if hasattr(part, '__dict__') else None
         if reg is not None:
             _clear(reg, _REG_TRANSIENT_ATTRS)

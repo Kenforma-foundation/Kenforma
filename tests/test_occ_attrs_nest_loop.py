@@ -455,16 +455,30 @@ def maker(family):
     return {'other': Extrusion, 'cone': Cone, 'cylinder': Cylinder}[family]
 
 
+def _exec_occ_attrs_alias(name: str):
+    spec = importlib.util.spec_from_file_location(name, OCC_ATTRS_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    canon = 'kenforma.drawing.binding.occ_attrs'
+    had_canon = canon in sys.modules
+    prev_canon = sys.modules.get(canon)
+    sys.modules[name] = mod
+    sys.modules[canon] = mod
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        if had_canon:
+            sys.modules[canon] = prev_canon
+        else:
+            sys.modules.pop(canon, None)
+    return mod
+
+
 def load_occ_attrs():
     install_fake_occ()
     name = 'occ_attrs_nest_loop_under_test'
     if name in sys.modules:
         return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, OCC_ATTRS_PATH)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    return _exec_occ_attrs_alias(name)
 
 
 def _freeze_all(val):
@@ -1397,11 +1411,7 @@ def _load_occ_attrs_module():
     name = 'occ_attrs_nest_loop_under_test'
     if name in sys.modules:
         return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, OCC_ATTRS_PATH)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    return _exec_occ_attrs_alias(name)
 
 
 class _real_pythonocc_modules:
