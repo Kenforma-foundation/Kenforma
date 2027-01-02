@@ -148,6 +148,73 @@ def is_flexible(instance) -> bool:
     return bool(getattr(instance, 'flexible', False))
 
 
+def find_assembly_instance(assembly, name: str):
+    """Find a top-level or nested leaf/subassembly matching ``name`` (bare or qualified)."""
+    if not name or assembly is None:
+        return None
+    bare_fallback = None
+    leaf_tail = name.rsplit('.', 1)[-1] if '.' in name else name
+
+    def _walk(asm, prefix: str):
+        nonlocal bare_fallback
+        for inst in getattr(asm, 'instances', ()) or ():
+            raw = str(getattr(inst, 'name', '') or '')
+            qual = (
+                f'{prefix}.{raw}'
+                if (prefix and raw and not raw.startswith(f'{prefix}.'))
+                else raw
+            )
+            if raw == name or qual == name:
+                return inst
+            if bare_fallback is None and raw == leaf_tail:
+                bare_fallback = inst
+        for sub in getattr(asm, 'subassemblies', ()) or ():
+            sname = str(getattr(sub, 'name', '') or '')
+            squal = (
+                f'{prefix}.{sname}'
+                if (prefix and sname and not sname.startswith(f'{prefix}.'))
+                else sname
+            )
+            if sname == name or squal == name:
+                return sub
+            child = getattr(sub, 'assembly', None)
+            if child is not None:
+                found = _walk(child, squal)
+                if found is not None:
+                    return found
+        return None
+
+    exact = _walk(assembly, '')
+    return exact if exact is not None else bare_fallback
+
+
+def collect_isolate_targets(assembly, keep) -> list:
+    """Return the sibling/leaf collection that ``ACTION_ISOLATE`` hides around ``keep``."""
+    if assembly is None:
+        return []
+    top_insts = list(getattr(assembly, 'instances', ()) or ())
+    top_subs = list(getattr(assembly, 'subassemblies', ()) or ())
+    top_all = top_insts + top_subs
+    if any(item is keep for item in top_all):
+        return top_all
+
+    leaves: list = []
+
+    def _walk_leaves(asm) -> None:
+        for inst in getattr(asm, 'instances', ()) or ():
+            if inst is not None and not bool(getattr(inst, 'suppressed', False)):
+                leaves.append(inst)
+        for sub in getattr(asm, 'subassemblies', ()) or ():
+            if bool(getattr(sub, 'suppressed', False)):
+                continue
+            child = getattr(sub, 'assembly', None)
+            if child is not None:
+                _walk_leaves(child)
+
+    _walk_leaves(assembly)
+    return leaves if leaves else top_all
+
+
 def is_hidden(instance) -> bool:
     """True when the viewport would not paint this instance as a hide.
 

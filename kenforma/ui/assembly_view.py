@@ -765,7 +765,8 @@ class AssemblyView(QWidget if _QT_AVAILABLE else object):
             self.status_message.emit(hide_message(inst))
             return
         if key == ACTION_ISOLATE:
-            instances = getattr(self._assembly, 'instances', ()) or ()
+            from kenforma.ui.assembly_actions import collect_isolate_targets
+            instances = collect_isolate_targets(self._assembly, inst)
             self.visibility_session.isolate(inst, instances)
             self._refresh_all_instance_rows()
             self.visibility_changed.emit()
@@ -790,16 +791,25 @@ class AssemblyView(QWidget if _QT_AVAILABLE else object):
             self.open_instance_requested.emit(path)
 
     def _refresh_instance_row(self, inst) -> None:
-        """Redraw the tree so a transparency change is visible in it.
+        """Redraw the tree so a transparency or hide change is visible in it.
 
-        The instance's own row is rebuilt rather than the whole tree, so
-        the user's selection and scroll position survive the toggle.
+        Walks top-level and nested child rows; safely no-ops if ``inst`` has
+        no row in the tree (e.g. a nested subassembly leaf toggled from the 3D
+        viewport).
         """
-        for i in range(self._tree.topLevelItemCount()):
-            item = self._tree.topLevelItem(i)
+        stack = [
+            self._tree.topLevelItem(i)
+            for i in range(self._tree.topLevelItemCount())
+        ]
+        while stack:
+            item = stack.pop()
+            if item is None:
+                continue
             if item.data(0, Qt.ItemDataRole.UserRole) is inst:
                 self._decorate_instance_item(item, inst)
                 return
+            for c in range(item.childCount()):
+                stack.append(item.child(c))
 
     def _refresh_all_instance_rows(self) -> None:
         """Repaint every instance row after isolate / exit-isolate."""

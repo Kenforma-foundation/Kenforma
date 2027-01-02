@@ -3139,18 +3139,9 @@ class KenformaMainWindow(
             self._statusbar.show_message(f'Selected: {name}')
 
     def _selected_instance(self):
-        """The PartInstance the last click selected, or None."""
+        """The PartInstance or SubAssembly the last click selected, or None."""
         name = getattr(self, '_selected_instance_name', '')
-        assembly = getattr(self._mate_result, 'assembly', None)
-        if not name or assembly is None:
-            return None
-        for inst in getattr(assembly, 'instances', ()):
-            if getattr(inst, 'name', None) == name:
-                return inst
-        for sub in getattr(assembly, 'subassemblies', ()) or ():
-            if getattr(sub, 'name', None) == name:
-                return sub
-        return None
+        return self._instance_named(name) if name else None
 
     def _viewport_ring_entries(self) -> list:
         """The six directions the ring offers — always the same six.
@@ -4222,9 +4213,9 @@ class KenformaMainWindow(
             self._apply_instance_action(key, self._move_instance(target))
         elif key in (ACTION_FLEXIBLE, cm.KEY_FLEXIBLE):
             self._apply_instance_action(key, self._move_instance(target))
-        elif key in (
-                ACTION_TOGGLE_TRANSPARENCY, ACTION_OPEN,
-                ACTION_EXIT_ISOLATE):
+        elif key in (ACTION_TOGGLE_TRANSPARENCY, ACTION_OPEN):
+            self._apply_instance_action(key, self._move_instance(target))
+        elif key == ACTION_EXIT_ISOLATE:
             self._apply_instance_action(key, self._selected_instance())
 
     @staticmethod
@@ -5093,19 +5084,14 @@ class KenformaMainWindow(
         self._statusbar.show_message(new_part_empty_status(inst_name, slot))
 
     def _instance_named(self, name: str):
-        """The ``PartInstance`` called ``name`` in the current run, or None."""
+        """The ``PartInstance`` or ``SubAssembly`` called ``name`` (top-level or nested), or None."""
         assembly = getattr(getattr(self, '_mate_result', None), 'assembly', None)
         if assembly is None:
             assembly = getattr(self._viewport, '_assembly', None)
         if not name or assembly is None:
             return None
-        for inst in getattr(assembly, 'instances', ()) or ():
-            if getattr(inst, 'name', None) == name:
-                return inst
-        for sub in getattr(assembly, 'subassemblies', ()) or ():
-            if getattr(sub, 'name', None) == name:
-                return sub
-        return None
+        from kenforma.ui.assembly_actions import find_assembly_instance
+        return find_assembly_instance(assembly, name)
 
     def _start_insert_chain(self, names, *, mate_after: bool) -> None:
         self._insert_chain = list(names)
@@ -5176,6 +5162,11 @@ class KenformaMainWindow(
             view = self._assembly_view()
             if view is not None:
                 view.trigger_action(key, instance)
+            elif key == ACTION_HIDE and instance is not None:
+                from kenforma.ui.assembly_actions import hide_message, toggle_hide
+                toggle_hide(instance)
+                self._viewport._on_instance_visibility()
+                self._statusbar.show_message(hide_message(instance))
             return
         if instance is None:
             return
