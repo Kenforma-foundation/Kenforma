@@ -373,9 +373,119 @@ def hash_step_bytes(data: bytes) -> str:
     return source_file_hash(data)
 
 
+_STEP_HASH_MEM: dict[tuple[str, int, int], str] = {}
+_STEP_HASH_LOCK = None
+
+
+def _step_hash_lock():
+    global _STEP_HASH_LOCK
+    if _STEP_HASH_LOCK is None:
+        import threading
+        _STEP_HASH_LOCK = threading.Lock()
+    return _STEP_HASH_LOCK
+
+
+def _step_meta_cache_dir() -> Path:
+    import os
+    override = os.environ.get('KENFORMA_STEP_META_CACHE_DIR', '').strip()
+    if override:
+        return Path(override)
+    xdg = os.environ.get('XDG_CACHE_HOME', '').strip()
+    base = Path(xdg) if xdg else (Path.home() / '.cache')
+    return base / 'kenforma' / 'step_meta'
+
+
+def clear_step_hash_cache() -> None:
+    """Clear the in-process stat-keyed STEP file hash cache (for tests)."""
+    with _step_hash_lock():
+        _STEP_HASH_MEM.clear()
+
+
+_STAT_HASH_MIN_BYTES = 65536
+
+
+def _sample_fingerprint(path: Path, size: int) -> str:
+    """Fast 12 KB head+mid+tail SHA-256 fingerprint for large STEP files."""
+    import hashlib
+    h = hashlib.sha256()
+    with path.open('rb') as fh:
+        h.update(fh.read(4096))
+        mid = max(0, (size // 2) - 2048)
+        fh.seek(mid)
+        h.update(fh.read(4096))
+        fh.seek(max(0, size - 4096))
+        h.update(fh.read(4096))
+    return h.hexdigest()
+
+
 def hash_step_file(path) -> str:
-    """Content hash of the file at ``path``."""
-    return hash_step_bytes(Path(path).read_bytes())
+    """Content hash of the file at ``path``, stat-cached for large STEP files."""
+    import hashlib
+    import json
+    import os
+    import uuid
+
+    p = Path(path)
+    try:
+        resolved = p.resolve()
+        st = resolved.stat()
+    except OSError:
+        return hash_step_bytes(p.read_bytes())
+
+    size = int(st.st_size)
+    if size <= _STAT_HASH_MIN_BYTES:
+        return hash_step_bytes(resolved.read_bytes())
+
+    try:
+        sample = _sample_fingerprint(resolved, size)
+    except OSError:
+        return hash_step_bytes(resolved.read_bytes())
+
+    stat_key = (str(resolved), int(st.st_mtime_ns), size, sample)
+    with _step_hash_lock():
+        hit = _STEP_HASH_MEM.get(stat_key)
+        if hit is not None:
+            return hit
+
+    meta_dir = _step_meta_cache_dir()
+    meta_name = hashlib.sha256(str(resolved).encode('utf-8')).hexdigest() + '.json'
+    meta_path = meta_dir / meta_name
+    if meta_path.is_file():
+        try:
+            rec = json.loads(meta_path.read_text(encoding='utf-8'))
+            if (
+                isinstance(rec, dict)
+                and rec.get('mtime_ns') == stat_key[1]
+                and rec.get('size') == stat_key[2]
+                and rec.get('sample') == sample
+                and isinstance(rec.get('sha256'), str)
+                and rec['sha256'].startswith('sha256:')
+                and len(rec['sha256']) == 71
+            ):
+                digest = rec['sha256']
+                with _step_hash_lock():
+                    _STEP_HASH_MEM[stat_key] = digest
+                return digest
+        except (OSError, ValueError, TypeError):
+            pass
+
+    digest = hash_step_bytes(resolved.read_bytes())
+    with _step_hash_lock():
+        _STEP_HASH_MEM[stat_key] = digest
+    try:
+        meta_dir.mkdir(parents=True, exist_ok=True)
+        tmp = meta_dir / f'{meta_name}.{os.getpid()}.{uuid.uuid4().hex}.tmp'
+        tmp.write_text(
+            json.dumps({
+                'path': str(resolved), 'mtime_ns': stat_key[1],
+                'size': stat_key[2], 'sample': sample, 'sha256': digest,
+            }),
+            encoding='utf-8',
+        )
+        os.replace(tmp, meta_path)
+    except OSError:
+        pass
+    return digest
 
 
 def resolve_step_path(path, part=None) -> Path:
