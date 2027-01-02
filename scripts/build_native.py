@@ -21,6 +21,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Sequence
 
@@ -214,7 +215,7 @@ def _compile_cpp_shared(
     cc, family = detected
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def _build_cmd(use_omp: bool) -> list[str]:
+    def _build_cmd(use_omp: bool, obj_dir: str | None = None) -> list[str]:
         if family == 'msvc':
             cmd = [cc, '/std:c++20', '/O2', '/EHsc', '/LD', '/DNOMINMAX']
             if use_omp:
@@ -223,6 +224,8 @@ def _compile_cpp_shared(
                 cmd.append(f'/I{inc}')
             for macro in defines:
                 cmd.append(f'/D{macro}')
+            if obj_dir is not None:
+                cmd.append(f'/Fo:{obj_dir}{os.sep}')
             cmd.extend([str(s) for s in sources])
             cmd.append(f'/Fe:{out_path}')
             return cmd
@@ -237,19 +240,21 @@ def _compile_cpp_shared(
         cmd.extend(['-o', str(out_path)])
         return cmd
 
-    proc = subprocess.run(_build_cmd(openmp), capture_output=True, text=True, check=False)
-    if proc.returncode != 0 and openmp:
-        proc2 = subprocess.run(_build_cmd(False), capture_output=True, text=True, check=False)
-        if proc2.returncode == 0 and out_path.is_file():
-            return out_path
-        raise RuntimeError(
-            f'Native build of {label} failed with OpenMP:\n{_combine_process_output(proc)}\n'
-            f'Fallback without OpenMP also failed:\n{_combine_process_output(proc2)}'
-        )
-    if proc.returncode != 0 or not out_path.is_file():
-        raise RuntimeError(
-            f'Native build of {label} failed ({proc.returncode}):\n{_combine_process_output(proc)}'
-        )
+    with tempfile.TemporaryDirectory(prefix='kf_msvc_') as obj_dir:
+        msvc_obj = obj_dir if family == 'msvc' else None
+        proc = subprocess.run(_build_cmd(openmp, msvc_obj), capture_output=True, text=True, check=False)
+        if proc.returncode != 0 and openmp:
+            proc2 = subprocess.run(_build_cmd(False, msvc_obj), capture_output=True, text=True, check=False)
+            if proc2.returncode == 0 and out_path.is_file():
+                return out_path
+            raise RuntimeError(
+                f'Native build of {label} failed with OpenMP:\n{_combine_process_output(proc)}\n'
+                f'Fallback without OpenMP also failed:\n{_combine_process_output(proc2)}'
+            )
+        if proc.returncode != 0 or not out_path.is_file():
+            raise RuntimeError(
+                f'Native build of {label} failed ({proc.returncode}):\n{_combine_process_output(proc)}'
+            )
     return out_path
 
 

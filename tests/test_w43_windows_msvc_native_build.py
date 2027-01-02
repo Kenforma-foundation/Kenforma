@@ -65,6 +65,7 @@ def test_occ_bridge_win32_msvc_flags_and_transitive_libs(
     assert '/DNOMINMAX' in cmd
     assert '/bigobj' in cmd
     assert '/openmp' in cmd
+    assert any(arg.startswith('/Fo:') and arg.endswith(os.sep) for arg in cmd), f'Missing /Fo: temp dir flag: {cmd}'
     assert '/DKENFORMA_OCC_HAS_STEP=1' in cmd
     assert '/link' in cmd
     link_tail = cmd[cmd.index('/link') + 1 :]
@@ -192,6 +193,56 @@ def test_vswhere_and_vcvars64_env_activation(
     assert os.environ['INCLUDE'] == r'C:\VS2022\VC\Tools\MSVC\include'
     assert os.environ['LIB'] == r'C:\VS2022\VC\Tools\MSVC\lib\x64'
     assert any(c[0] == 'cmd.exe' and f'call "{vcvars}"' in c[-1] for c in calls)
+
+
+def test_build_native_msvc_uses_temp_fo(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    src = tmp_path / 'dummy.cpp'
+    src.write_text('int main() { return 0; }\n', encoding='utf-8')
+    out_dll = tmp_path / 'dummy.dll'
+    captured: list[list[str]] = []
+
+    def _fake_ok(cmd, **_kwargs):
+        captured.append(list(cmd))
+        out_dll.write_bytes(b'MZ')
+        return subprocess.CompletedProcess(cmd, 0, stdout='', stderr='')
+
+    monkeypatch.setattr(build_native, 'detect_cxx_compiler', lambda _explicit=None: (r'C:\VC\cl.exe', 'msvc'))
+    monkeypatch.setattr(build_native.subprocess, 'run', _fake_ok)
+
+    built = build_native._compile_cpp_shared(src, out_dll, openmp=True)
+    assert built == out_dll
+    assert captured and any(arg.startswith('/Fo:') and arg.endswith(os.sep) for arg in captured[0])
+
+
+def test_gitignore_covers_msvc_intermediates() -> None:
+    if not (REPO_ROOT / '.git').exists():
+        pytest.skip('Not a git checkout')
+    sample_intermediates = [
+        'bvh_broadphase.obj',
+        'assembly_mate_kernel.obj',
+        'occ_tessellate_bridge.dll',
+        'sample.exp',
+        'sample.lib',
+        'sample.pdb',
+        'sample.ilk',
+        'sample.idb',
+        'kenforma/_native/sample.ilk',
+        'kenforma/_native/sample.idb',
+    ]
+    proc = subprocess.run(
+        ['git', 'check-ignore', '--no-index', *sample_intermediates],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    ignored = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+    for item in sample_intermediates:
+        assert item in ignored, f'{item!r} is not ignored by .gitignore'
 
 
 def test_occ_cpp_openmp_loops_use_msvc_openmp2_signed_int() -> None:

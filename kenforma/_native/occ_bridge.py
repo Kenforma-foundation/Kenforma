@@ -12,6 +12,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 import numpy as np
@@ -219,11 +220,13 @@ def build_occ_native(
         step_lib = 'TKDESTEP.lib' if (lib_dir / 'TKDESTEP.lib').exists() else ('TKSTEP.lib' if (lib_dir / 'TKSTEP.lib').exists() else None)
         step_defs = ['/DKENFORMA_OCC_HAS_STEP=1'] if (has_step_hdr and step_lib) else []
         extra_libs = [step_lib] if (has_step_hdr and step_lib) else []
-        cmd = [
-            cxx, '/std:c++20', '/O2', '/openmp', '/LD', '/EHsc', '/DNOMINMAX', '/bigobj',
-            *step_defs, f'/I{inc_dir}', str(_CPP_SRC), f'/Fe:{out_path}',
-            '/link', f'/LIBPATH:{lib_dir}', *base_libs, *extra_libs,
-        ]
+        with tempfile.TemporaryDirectory(prefix='kf_msvc_') as obj_dir:
+            cmd = [
+                cxx, '/std:c++20', '/O2', '/openmp', '/LD', '/EHsc', '/DNOMINMAX', '/bigobj',
+                f'/Fo:{obj_dir}{os.sep}', *step_defs, f'/I{inc_dir}', str(_CPP_SRC), f'/Fe:{out_path}',
+                '/link', f'/LIBPATH:{lib_dir}', *base_libs, *extra_libs,
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     else:
         cxx = compiler or shutil.which('g++') or shutil.which('clang++')
         if not cxx:
@@ -238,8 +241,7 @@ def build_occ_native(
             '-lTKBRep', '-lTKMesh', '-lTKTopAlgo', '-lTKGeomBase', '-lTKG3d', '-lTKHLR', '-lTKMath', '-lTKernel', *extra_libs,
             '-o', str(out_path),
         ]
-
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         diag = '\n'.join(part.strip() for part in (proc.stdout, proc.stderr) if part and part.strip())
         raise RuntimeError(f'Failed to compile {_CPP_SRC.name} (rc={proc.returncode}):\n{diag}')
