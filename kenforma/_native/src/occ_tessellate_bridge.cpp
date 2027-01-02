@@ -7,11 +7,13 @@
 #include <Bnd_Box.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepGProp.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRep_Tool.hxx>
 #include <GProp_GProps.hxx>
 #include <Poly_Triangulation.hxx>
+#include <Standard_Failure.hxx>
 #include <TopAbs_Orientation.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopExp_Explorer.hxx>
@@ -20,6 +22,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
+#include <gp_Mat.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
 #ifdef KENFORMA_OCC_HAS_STEP
@@ -30,6 +33,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <exception>
 #include <vector>
 
 #if defined(_WIN32)
@@ -385,6 +389,145 @@ KF_OCC_API int32_t kf_occ_read_step_bbox_and_faces(
 #else
     return -10;
 #endif
+}
+
+KF_OCC_API int32_t kf_occ_mass_props_batch(
+    int32_t n_shapes,
+    const uintptr_t* shape_ptrs,
+    double* out_volume,
+    double* out_area,
+    double* out_cog,
+    double* out_inertia,
+    int32_t* out_status
+) {
+    if (n_shapes < 0) {
+        return -1;
+    }
+    if (n_shapes == 0) {
+        return 0;
+    }
+    if (!shape_ptrs || !out_volume || !out_area || !out_cog || !out_inertia || !out_status) {
+        return -2;
+    }
+
+    #pragma omp parallel for schedule(dynamic)
+    for (int i = 0; i < n_shapes; ++i) {
+        out_volume[i] = 0.0;
+        out_area[i] = 0.0;
+        out_cog[3 * i + 0] = 0.0;
+        out_cog[3 * i + 1] = 0.0;
+        out_cog[3 * i + 2] = 0.0;
+        for (int k = 0; k < 9; ++k) {
+            out_inertia[9 * i + k] = 0.0;
+        }
+        out_status[i] = -1;
+
+        const uintptr_t raw = shape_ptrs[i];
+        if (raw == 0) {
+            out_status[i] = -1;
+            continue;
+        }
+        try {
+            const TopoDS_Shape* shape = reinterpret_cast<const TopoDS_Shape*>(raw);
+            if (!shape || shape->IsNull()) {
+                out_status[i] = -1;
+                continue;
+            }
+            GProp_GProps vprops;
+            BRepGProp::VolumeProperties(*shape, vprops);
+            GProp_GProps sprops;
+            BRepGProp::SurfaceProperties(*shape, sprops);
+
+            out_volume[i] = static_cast<double>(vprops.Mass());
+            out_area[i] = static_cast<double>(sprops.Mass());
+            const gp_Pnt cog = vprops.CentreOfMass();
+            out_cog[3 * i + 0] = static_cast<double>(cog.X());
+            out_cog[3 * i + 1] = static_cast<double>(cog.Y());
+            out_cog[3 * i + 2] = static_cast<double>(cog.Z());
+            const gp_Mat mat = vprops.MatrixOfInertia();
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 3; ++c) {
+                    out_inertia[9 * i + r * 3 + c] = static_cast<double>(mat.Value(r + 1, c + 1));
+                }
+            }
+            out_status[i] = 0;
+        } catch (const Standard_Failure&) {
+            out_status[i] = -2;
+        } catch (const std::exception&) {
+            out_status[i] = -3;
+        } catch (...) {
+            out_status[i] = -4;
+        }
+    }
+    return 0;
+}
+
+KF_OCC_API int32_t kf_occ_min_distance_batch(
+    int32_t n_pairs,
+    const uintptr_t* shape_a_ptrs,
+    const uintptr_t* shape_b_ptrs,
+    double* out_dist,
+    double* out_pt_a,
+    double* out_pt_b,
+    int32_t* out_status
+) {
+    if (n_pairs < 0) {
+        return -1;
+    }
+    if (n_pairs == 0) {
+        return 0;
+    }
+    if (!shape_a_ptrs || !shape_b_ptrs || !out_dist || !out_pt_a || !out_pt_b || !out_status) {
+        return -2;
+    }
+
+    #pragma omp parallel for schedule(dynamic)
+    for (int i = 0; i < n_pairs; ++i) {
+        out_dist[i] = 0.0;
+        for (int k = 0; k < 3; ++k) {
+            out_pt_a[3 * i + k] = 0.0;
+            out_pt_b[3 * i + k] = 0.0;
+        }
+        out_status[i] = -1;
+
+        const uintptr_t raw_a = shape_a_ptrs[i];
+        const uintptr_t raw_b = shape_b_ptrs[i];
+        if (raw_a == 0 || raw_b == 0) {
+            out_status[i] = -1;
+            continue;
+        }
+        try {
+            const TopoDS_Shape* shape_a = reinterpret_cast<const TopoDS_Shape*>(raw_a);
+            const TopoDS_Shape* shape_b = reinterpret_cast<const TopoDS_Shape*>(raw_b);
+            if (!shape_a || !shape_b || shape_a->IsNull() || shape_b->IsNull()) {
+                out_status[i] = -1;
+                continue;
+            }
+            BRepExtrema_DistShapeShape ext(*shape_a, *shape_b);
+            ext.Perform();
+            if (!ext.IsDone() || ext.NbSolution() < 1) {
+                out_status[i] = -5;
+                continue;
+            }
+            out_dist[i] = static_cast<double>(ext.Value());
+            const gp_Pnt pa = ext.PointOnShape1(1);
+            const gp_Pnt pb = ext.PointOnShape2(1);
+            out_pt_a[3 * i + 0] = static_cast<double>(pa.X());
+            out_pt_a[3 * i + 1] = static_cast<double>(pa.Y());
+            out_pt_a[3 * i + 2] = static_cast<double>(pa.Z());
+            out_pt_b[3 * i + 0] = static_cast<double>(pb.X());
+            out_pt_b[3 * i + 1] = static_cast<double>(pb.Y());
+            out_pt_b[3 * i + 2] = static_cast<double>(pb.Z());
+            out_status[i] = 0;
+        } catch (const Standard_Failure&) {
+            out_status[i] = -2;
+        } catch (const std::exception&) {
+            out_status[i] = -3;
+        } catch (...) {
+            out_status[i] = -4;
+        }
+    }
+    return 0;
 }
 
 KF_OCC_API void kf_occ_free_buffer(void* ptr) {
