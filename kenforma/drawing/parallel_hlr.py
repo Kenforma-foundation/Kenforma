@@ -193,3 +193,80 @@ def project_views_parallel(
 
     total_edges = sum(len(r.edges) for r in ordered)
     return ParallelHlrBatchResult(ordered, total_edges, workers)
+
+
+def project_occ_views_parallel(
+    shape: object,
+    views: Sequence[ProjectionViewSpec],
+    *,
+    deflection: float = 0.05,
+    include_hidden: bool = True,
+    cancel_event: Optional[threading.Event] = None,
+    lib_path: object = None,
+) -> ParallelHlrBatchResult:
+    """Project an OCCT ``TopoDS_Shape`` across multiple views using native C++20/OpenMP HLR.
+
+    Automatically dispatches to ``kenforma._native.occ_hlr.occ_hlr_project_views``
+    (C++20/OpenMP ``HLRBRep_Algo``) with 100% PythonOCC fallback when native is
+    disabled or unavailable. Zero eager OCC imports at module load.
+    """
+    if not views:
+        return ParallelHlrBatchResult((), 0, 1)
+    if cancel_event is not None and cancel_event.is_set():
+        raise HlrCancelledError("Parallel OCC HLR batch cancelled before start")
+
+    from kenforma._native.occ_hlr import occ_hlr_project_views
+
+    raw_views = occ_hlr_project_views(
+        shape,
+        views,
+        deflection=deflection,
+        include_hidden=include_hidden,
+        lib_path=lib_path,  # type: ignore[arg-type]
+    )
+    if cancel_event is not None and cancel_event.is_set():
+        raise HlrCancelledError("Parallel OCC HLR batch cancelled after projection")
+
+    ordered: List[DraftViewResult] = []
+    for spec, raw in zip(views, raw_views):
+        edges: List[ProjectedEdge2D] = []
+        sil_cnt = 0
+        crease_cnt = 0
+        bnd_cnt = 0
+        for pl in raw.get("polylines", ()):
+            cat = str(pl.get("category", "visible_sharp"))
+            vis = bool(pl.get("visible", True))
+            if not vis and not include_hidden:
+                continue
+            if "outline" in cat:
+                kind = "silhouette"
+            elif "smooth" in cat:
+                kind = "boundary"
+            else:
+                kind = "crease"
+            pts = pl.get("points", ())
+            for k in range(len(pts) - 1):
+                x1, y1 = float(pts[k][0]), float(pts[k][1])
+                x2, y2 = float(pts[k + 1][0]), float(pts[k + 1][1])
+                if math.hypot(x2 - x1, y2 - y1) <= 1e-9:
+                    continue
+                edges.append(ProjectedEdge2D(x1, y1, x2, y2, kind, vis))
+                if kind == "silhouette":
+                    sil_cnt += 1
+                elif kind == "boundary":
+                    bnd_cnt += 1
+                else:
+                    crease_cnt += 1
+        bbox_raw = raw.get("bbox_2d", (0.0, 0.0, 0.0, 0.0))
+        bbox = (
+            float(bbox_raw[0]),
+            float(bbox_raw[1]),
+            float(bbox_raw[2]),
+            float(bbox_raw[3]),
+        )
+        ordered.append(
+            DraftViewResult(spec.name, tuple(edges), sil_cnt, crease_cnt, bnd_cnt, bbox)
+        )
+
+    total_edges = sum(len(r.edges) for r in ordered)
+    return ParallelHlrBatchResult(tuple(ordered), total_edges, max(1, len(views)))

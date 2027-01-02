@@ -5,13 +5,20 @@
 // single GIL-free OpenMP parallel pass into flat contiguous C buffers.
 
 #include <Bnd_Box.hxx>
+#include <BRepAdaptor_Curve.hxx>
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <BRepGProp.hxx>
+#include <BRepLib.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRep_Tool.hxx>
+#include <GCPnts_QuasiUniformDeflection.hxx>
 #include <GProp_GProps.hxx>
+#include <GeomAbs_CurveType.hxx>
+#include <HLRAlgo_Projector.hxx>
+#include <HLRBRep_Algo.hxx>
+#include <HLRBRep_HLRToShape.hxx>
 #include <Poly_Triangulation.hxx>
 #include <Standard_Failure.hxx>
 #include <TopAbs_Orientation.hxx>
@@ -20,8 +27,11 @@
 #include <TopLoc_Location.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 #include <TopoDS.hxx>
+#include <TopoDS_Edge.hxx>
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
+#include <gp_Ax2.hxx>
+#include <gp_Dir.hxx>
 #include <gp_Mat.hxx>
 #include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
@@ -33,6 +43,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <vector>
 
@@ -528,6 +539,287 @@ KF_OCC_API int32_t kf_occ_min_distance_batch(
         }
     }
     return 0;
+}
+
+struct KfOccHlrResult {
+    int32_t n_views;
+    int32_t total_polylines;
+    int32_t total_points;
+    int32_t* view_poly_offsets;
+    int32_t* poly_point_offsets;
+    int32_t* poly_categories;
+    double* points_xy;
+    int32_t* view_status;
+};
+
+}  // extern "C"
+
+namespace {
+
+struct HlrViewBuffer {
+    std::vector<int32_t> poly_counts;
+    std::vector<int32_t> poly_cats;
+    std::vector<double> points_xy;
+    int32_t status = -1;
+};
+
+void discretize_hlr_compound(
+    const TopoDS_Shape& comp,
+    int32_t category,
+    double deflection,
+    HlrViewBuffer& out
+) {
+    if (comp.IsNull()) {
+        return;
+    }
+    for (TopExp_Explorer exp(comp, TopAbs_EDGE); exp.More(); exp.Next()) {
+        try {
+            TopoDS_Edge edge = TopoDS::Edge(exp.Current());
+            if (edge.IsNull()) {
+                continue;
+            }
+            BRepLib::BuildCurve3d(edge);
+            BRepAdaptor_Curve adaptor(edge);
+            const double first = adaptor.FirstParameter();
+            const double last = adaptor.LastParameter();
+            if (!std::isfinite(first) || !std::isfinite(last) || last <= first + 1e-12) {
+                continue;
+            }
+
+            std::vector<double> pts;
+            if (adaptor.GetType() == GeomAbs_Line) {
+                const gp_Pnt p0 = adaptor.Value(first);
+                const gp_Pnt p1 = adaptor.Value(last);
+                pts.reserve(4);
+                pts.push_back(static_cast<double>(p0.X()));
+                pts.push_back(static_cast<double>(p0.Y()));
+                pts.push_back(static_cast<double>(p1.X()));
+                pts.push_back(static_cast<double>(p1.Y()));
+            } else {
+                GCPnts_QuasiUniformDeflection def(adaptor, deflection);
+                if (def.IsDone() && def.NbPoints() >= 2) {
+                    const int np = def.NbPoints();
+                    pts.reserve(static_cast<size_t>(np) * 2);
+                    for (int k = 1; k <= np; ++k) {
+                        const gp_Pnt p = adaptor.Value(def.Parameter(k));
+                        pts.push_back(static_cast<double>(p.X()));
+                        pts.push_back(static_cast<double>(p.Y()));
+                    }
+                } else {
+                    const int np = 16;
+                    pts.reserve(static_cast<size_t>(np) * 2);
+                    for (int k = 0; k < np; ++k) {
+                        const double u = first + (last - first) * (static_cast<double>(k) / static_cast<double>(np - 1));
+                        const gp_Pnt p = adaptor.Value(u);
+                        pts.push_back(static_cast<double>(p.X()));
+                        pts.push_back(static_cast<double>(p.Y()));
+                    }
+                }
+            }
+
+            const int32_t n_pts = static_cast<int32_t>(pts.size() / 2);
+            if (n_pts >= 2) {
+                out.poly_counts.push_back(n_pts);
+                out.poly_cats.push_back(category);
+                out.points_xy.insert(out.points_xy.end(), pts.begin(), pts.end());
+            }
+        } catch (...) {
+            // Skip degenerate projected edge without aborting the view.
+        }
+    }
+}
+
+}  // namespace
+
+extern "C" {
+
+KF_OCC_API int32_t kf_occ_hlr_project_views(
+    uintptr_t shape_ptr,
+    int32_t n_views,
+    const double* origins,
+    const double* dirs,
+    const double* xdirs,
+    double deflection,
+    int32_t include_hidden,
+    KfOccHlrResult** out_result
+) {
+    if (!out_result) {
+        return -2;
+    }
+    *out_result = nullptr;
+    if (n_views < 0) {
+        return -1;
+    }
+    if (n_views > 0 && (!origins || !dirs || !xdirs)) {
+        return -2;
+    }
+    if (shape_ptr == 0) {
+        return -1;
+    }
+    const TopoDS_Shape* shape = reinterpret_cast<const TopoDS_Shape*>(shape_ptr);
+    if (!shape || shape->IsNull()) {
+        return -1;
+    }
+    const double clamped_def = (std::isfinite(deflection) && deflection > 1e-4) ? deflection : 0.05;
+
+    std::vector<HlrViewBuffer> views(static_cast<size_t>(n_views));
+
+    #pragma omp parallel for schedule(dynamic)
+    for (int v = 0; v < n_views; ++v) {
+        HlrViewBuffer& buf = views[static_cast<size_t>(v)];
+        buf.status = -1;
+        try {
+            const double ox = origins[3 * v + 0];
+            const double oy = origins[3 * v + 1];
+            const double oz = origins[3 * v + 2];
+            const double dx = dirs[3 * v + 0];
+            const double dy = dirs[3 * v + 1];
+            const double dz = dirs[3 * v + 2];
+            const double dnorm = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (!std::isfinite(dnorm) || dnorm <= 1e-12) {
+                buf.status = -5;
+                continue;
+            }
+            const double ndx = dx / dnorm;
+            const double ndy = dy / dnorm;
+            const double ndz = dz / dnorm;
+
+            double xx = xdirs[3 * v + 0];
+            double xy = xdirs[3 * v + 1];
+            double xz = xdirs[3 * v + 2];
+            // Project xdir orthogonal to dir; fallback if degenerate or collinear
+            const double dot_xd = xx * ndx + xy * ndy + xz * ndz;
+            xx -= dot_xd * ndx;
+            xy -= dot_xd * ndy;
+            xz -= dot_xd * ndz;
+            double xnorm = std::sqrt(xx * xx + xy * xy + xz * xz);
+            if (!std::isfinite(xnorm) || xnorm <= 1e-9) {
+                if (std::fabs(ndz) < 0.9) {
+                    xx = -ndy;
+                    xy = ndx;
+                    xz = 0.0;
+                } else {
+                    xx = 1.0;
+                    xy = 0.0;
+                    xz = 0.0;
+                }
+                const double dot2 = xx * ndx + xy * ndy + xz * ndz;
+                xx -= dot2 * ndx;
+                xy -= dot2 * ndy;
+                xz -= dot2 * ndz;
+                xnorm = std::sqrt(xx * xx + xy * xy + xz * xz);
+            }
+            if (!std::isfinite(xnorm) || xnorm <= 1e-12) {
+                buf.status = -5;
+                continue;
+            }
+
+            gp_Ax2 ax2(
+                gp_Pnt(ox, oy, oz),
+                gp_Dir(ndx, ndy, ndz),
+                gp_Dir(xx / xnorm, xy / xnorm, xz / xnorm)
+            );
+            HLRAlgo_Projector projector(ax2);
+            Handle(HLRBRep_Algo) algo = new HLRBRep_Algo();
+            algo->Add(*shape);
+            algo->Projector(projector);
+            algo->Update();
+            algo->Hide();
+
+            HLRBRep_HLRToShape hlr_shapes(algo);
+            discretize_hlr_compound(hlr_shapes.VCompound(), 0, clamped_def, buf);
+            discretize_hlr_compound(hlr_shapes.OutLineVCompound(), 1, clamped_def, buf);
+            discretize_hlr_compound(hlr_shapes.Rg1LineVCompound(), 2, clamped_def, buf);
+            if (include_hidden != 0) {
+                discretize_hlr_compound(hlr_shapes.HCompound(), 3, clamped_def, buf);
+                discretize_hlr_compound(hlr_shapes.OutLineHCompound(), 4, clamped_def, buf);
+                discretize_hlr_compound(hlr_shapes.Rg1LineHCompound(), 5, clamped_def, buf);
+            }
+            buf.status = 0;
+        } catch (const Standard_Failure&) {
+            buf.status = -2;
+        } catch (const std::exception&) {
+            buf.status = -3;
+        } catch (...) {
+            buf.status = -4;
+        }
+    }
+
+    int32_t total_polys = 0;
+    int32_t total_pts = 0;
+    for (int v = 0; v < n_views; ++v) {
+        const HlrViewBuffer& buf = views[static_cast<size_t>(v)];
+        total_polys += static_cast<int32_t>(buf.poly_counts.size());
+        total_pts += static_cast<int32_t>(buf.points_xy.size() / 2);
+    }
+
+    KfOccHlrResult* res = static_cast<KfOccHlrResult*>(std::calloc(1, sizeof(KfOccHlrResult)));
+    if (!res) {
+        return -3;
+    }
+    res->n_views = n_views;
+    res->total_polylines = total_polys;
+    res->total_points = total_pts;
+
+    res->view_poly_offsets = static_cast<int32_t*>(std::malloc(sizeof(int32_t) * static_cast<size_t>(n_views + 1)));
+    res->poly_point_offsets = static_cast<int32_t*>(std::malloc(sizeof(int32_t) * static_cast<size_t>(total_polys + 1)));
+    res->poly_categories = total_polys > 0 ? static_cast<int32_t*>(std::malloc(sizeof(int32_t) * static_cast<size_t>(total_polys))) : nullptr;
+    res->points_xy = total_pts > 0 ? static_cast<double*>(std::malloc(sizeof(double) * static_cast<size_t>(total_pts) * 2)) : nullptr;
+    res->view_status = n_views > 0 ? static_cast<int32_t*>(std::malloc(sizeof(int32_t) * static_cast<size_t>(n_views))) : nullptr;
+
+    if (!res->view_poly_offsets || !res->poly_point_offsets ||
+        (total_polys > 0 && !res->poly_categories) ||
+        (total_pts > 0 && !res->points_xy) ||
+        (n_views > 0 && !res->view_status)) {
+        std::free(res->view_poly_offsets);
+        std::free(res->poly_point_offsets);
+        std::free(res->poly_categories);
+        std::free(res->points_xy);
+        std::free(res->view_status);
+        std::free(res);
+        return -3;
+    }
+
+    int32_t poly_cursor = 0;
+    int32_t pt_cursor = 0;
+    res->view_poly_offsets[0] = 0;
+    res->poly_point_offsets[0] = 0;
+
+    for (int v = 0; v < n_views; ++v) {
+        const HlrViewBuffer& buf = views[static_cast<size_t>(v)];
+        res->view_status[v] = buf.status;
+        const size_t n_p = buf.poly_counts.size();
+        for (size_t p = 0; p < n_p; ++p) {
+            res->poly_categories[poly_cursor] = buf.poly_cats[p];
+            pt_cursor += buf.poly_counts[p];
+            poly_cursor += 1;
+            res->poly_point_offsets[poly_cursor] = pt_cursor;
+        }
+        if (!buf.points_xy.empty()) {
+            const size_t dst_pt = static_cast<size_t>(pt_cursor) - (buf.points_xy.size() / 2);
+            std::memcpy(
+                res->points_xy + dst_pt * 2,
+                buf.points_xy.data(),
+                buf.points_xy.size() * sizeof(double)
+            );
+        }
+        res->view_poly_offsets[v + 1] = poly_cursor;
+    }
+
+    *out_result = res;
+    return 0;
+}
+
+KF_OCC_API void kf_occ_hlr_free(KfOccHlrResult* result) {
+    if (!result) {
+        return;
+    }
+    std::free(result->view_poly_offsets);
+    std::free(result->poly_point_offsets);
+    std::free(result->poly_categories);
+    std::free(result->points_xy);
+    std::free(result->view_status);
+    std::free(result);
 }
 
 KF_OCC_API void kf_occ_free_buffer(void* ptr) {

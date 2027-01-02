@@ -191,7 +191,7 @@ def _discover_occt_dirs(prefix: str | Path | None = None) -> tuple[Path, Path]:
 _WIN32_OCCT_LIBS: tuple[str, ...] = (
     'TKBRep.lib', 'TKMesh.lib', 'TKTopAlgo.lib', 'TKGeomAlgo.lib',
     'TKGeomBase.lib', 'TKG3d.lib', 'TKG2d.lib', 'TKMath.lib',
-    'TKernel.lib', 'TKXSBase.lib',
+    'TKernel.lib', 'TKXSBase.lib', 'TKHLR.lib',
 )
 
 
@@ -235,7 +235,7 @@ def build_occ_native(
             cxx, '-std=c++20', '-O3', '-fopenmp', '-shared', '-fPIC', *step_defs,
             f'-I{inc_dir}', str(_CPP_SRC),
             f'-L{lib_dir}', f'-Wl,-rpath,{lib_dir}',
-            '-lTKBRep', '-lTKMesh', '-lTKTopAlgo', '-lTKMath', '-lTKernel', *extra_libs,
+            '-lTKBRep', '-lTKMesh', '-lTKTopAlgo', '-lTKGeomBase', '-lTKG3d', '-lTKHLR', '-lTKMath', '-lTKernel', *extra_libs,
             '-o', str(out_path),
         ]
 
@@ -416,3 +416,4 @@ from kenforma._native.occ_batch import (  # noqa: E402
     occ_mass_props_batch,
     occ_min_distance_batch,
 )
+from kenforma._native.occ_hlr import occ_hlr_project_views  # noqa: E402
