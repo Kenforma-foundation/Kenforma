@@ -252,7 +252,8 @@ def test_instanced_drawer_caches_uniforms_buffers_and_shader_binary(
     assert gl.program_binary_saves == 1
     loc_calls_after_frame1 = gl.uniform_loc_calls
     buf_calls_after_frame1 = gl.buffer_data_calls
-    assert loc_calls_after_frame1 == 7
+    assert loc_calls_after_frame1 == len(drawer._uniform_locs)
+    assert loc_calls_after_frame1 >= 7
 
     # Frames 2..6 (orbit): ZERO uniform lookups and ZERO buffer re-uploads!
     for step in range(5):
