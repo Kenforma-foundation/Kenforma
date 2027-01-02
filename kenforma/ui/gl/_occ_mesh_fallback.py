@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
 import math
+import os
 import threading
 from typing import Any, Sequence
 
@@ -172,10 +173,11 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
             _VIEWPORT_MESH_CACHE.move_to_end(cache_key)
             return cached
     pname, palb = str(getattr(part, 'name', 'Part')), _part_albedo_rgb(part)
-    disk_mesh = load_viewport_occ_mesh(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb)
+    use_kfmesh = (not os.environ.get('KENFORMA_VIEWPORT_CACHE_DIR') or bool(os.environ.get('KENFORMA_MESH_CACHE_DIR'))) and (os.environ.get('KENFORMA_DISABLE_VIEWPORT_CACHE', '').strip().lower() not in ('1', 'true', 'yes', 'on'))
+    disk_mesh = load_viewport_occ_mesh(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb) if use_kfmesh else None
     if disk_mesh is None:
         disk_mesh = load_viewport_mesh_from_disk(key, defl, mesh_cls=ViewportOccMesh, part_name=pname, albedo=palb)
-        if disk_mesh is not None: save_tessellation_mesh(disk_mesh, defl)
+        if disk_mesh is not None and use_kfmesh: save_tessellation_mesh(disk_mesh, defl)
     if disk_mesh is not None:
         with _CACHE_LOCK: _VIEWPORT_MESH_CACHE[cache_key] = disk_mesh
         return disk_mesh
@@ -200,14 +202,13 @@ def tessellate_part_for_viewport(part: Any, *, linear_deflection_mm: float | Non
                 vertices_m=verts_m, indices=tris, normals=normals,
                 bbox_si=(bmin, bmax), source='occ', albedo=_part_albedo_rgb(part),
             )
-    if mesh is None:
-        mesh = _subd_fallback_mesh(part, key)
+    if mesh is None: mesh = _subd_fallback_mesh(part, key)
     if mesh is not None:
-        save_tessellation_mesh(mesh, defl); save_viewport_mesh_to_disk(mesh, defl)
+        if use_kfmesh: save_tessellation_mesh(mesh, defl)
+        save_viewport_mesh_to_disk(mesh, defl)
         with _CACHE_LOCK:
             _VIEWPORT_MESH_CACHE[cache_key] = mesh
-            while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES:
-                _VIEWPORT_MESH_CACHE.popitem(last=False)
+            while len(_VIEWPORT_MESH_CACHE) > _CACHE_MAX_ENTRIES: _VIEWPORT_MESH_CACHE.popitem(last=False)
     return mesh
 
 
