@@ -61,4 +61,13 @@ kenforma/_native/*.lib
 kenforma/_native/*.exp
 kenforma/_native/*.pdb
 kenforma/_native/*.obj
+kenforma/_native/*.ilk
+kenforma/_native/*.idb
 kenforma/_native/build/
+/*.obj
+/*.exp
+/*.lib
+/*.pdb
+/*.ilk
+/*.idb
+/occ_tessellate_bridge.dll
