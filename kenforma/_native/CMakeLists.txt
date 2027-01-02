@@ -21,6 +21,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/assembly_mate_kernel.cpp")
     list(APPEND KF_NATIVE_SOURCES src/assembly_mate_kernel.cpp)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/mesh_raycast.cpp")
+    list(APPEND KF_NATIVE_SOURCES src/mesh_raycast.cpp)
+endif()
+
 add_library(kenforma_native SHARED ${KF_NATIVE_SOURCES})
 
 if(MSVC)

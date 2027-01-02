@@ -179,8 +179,42 @@ def build_mesh_pick_index(meshes: Sequence[Any]) -> MeshPickIndex:
     return MeshPickIndex(mins=mins_out, maxs=maxs_out, meshes=mesh_list)
 
 
+def pick_instanced_mesh_triangle(
+    ray_origin: np.ndarray,
+    ray_dir: np.ndarray,
+    vertices: np.ndarray,
+    indices: np.ndarray,
+    instance_transforms: np.ndarray,
+    *,
+    bvh: Any | None = None,
+    t_min: float = 0.0,
+    t_max: float = float('inf'),
+) -> Any:
+    """Pick the closest triangle & nearest vertex across ``M`` instances of a mesh.
+
+    Accepts ``instance_transforms`` as ``(M, 4, 4)`` world-space rigid/affine
+    transforms (computes inverse transforms internally) and delegates to the
+    C++20/OpenMP flat SAH Triangle-BVH (with exact NumPy fallback).
+    Pass a pre-built ``TriangleBVH`` via ``bvh=`` to amortize build cost across
+    mouse moves.
+    """
+    from kenforma._native.raycast_bridge import TriangleBVH
+
+    mats = np.asarray(instance_transforms, dtype=np.float64).reshape(-1, 4, 4)
+    if mats.shape[0] == 0:
+        return TriangleBVH(np.empty((0, 3), dtype=np.float64), np.empty((0, 3), dtype=np.int32)).raycast_instances(
+            ray_origin, ray_dir, mats, t_min=t_min, t_max=t_max,
+        )
+    inv_mats = np.linalg.inv(mats)
+    if bvh is not None:
+        return bvh.raycast_instances(ray_origin, ray_dir, inv_mats, t_min=t_min, t_max=t_max)
+    with TriangleBVH(vertices, indices) as local_bvh:
+        return local_bvh.raycast_instances(ray_origin, ray_dir, inv_mats, t_min=t_min, t_max=t_max)
+
+
 __all__ = [
     'MeshPickIndex',
     'build_mesh_pick_index',
+    'pick_instanced_mesh_triangle',
     'ray_aabb_slab_screen',
 ]
