@@ -657,8 +657,9 @@ _BACKENDS = {
     # docs/decisions.md (2026-09-29, #2903).
     'numpy':  'numpy-analytic',
     'sparse': 'sparse-lm',
-    'osqp':   'sparse-osqp',
-    'se3':    'se3-lm',
+    'osqp':       'sparse-osqp',
+    'se3':        'se3-lm',
+    'native_se3': 'native-se3',
 }
 
 # Mate count at which ``backend='auto'`` (the default, including the
@@ -2267,6 +2268,70 @@ def solve_assembly(
     x_candidates = _start_candidates(x_cold, cached, flip=x_flip)
     r_in = _residuals(x_cold)
     rms_in = math.sqrt(float(np.dot(r_in, r_in)) / n_constraints)
+
+    # ── Native C++20/Eigen/OpenMP SE(3) fast path (zero JAX compile) ──────────
+    if requested_backend in ('auto', 'se3', 'native_se3') and should_cancel is None:
+        from kenforma._native.mate_solver_bridge import (
+            can_solve_mates_native,
+            is_mate_solver_native_available,
+            solve_assembly_mates_native,
+        )
+        if is_mate_solver_native_available() and can_solve_mates_native(mates):
+            t_nat = time.perf_counter()
+            for label, x0 in x_candidates:
+                init_T = (
+                    all_transforms if label == 'cold'
+                    else _transforms_at_pose(x0, free_insts, all_transforms)
+                )
+                nat = solve_assembly_mates_native(
+                    free_insts, all_transforms, mates,
+                    initial_transforms=init_T,
+                    tol=tol, max_iter=max_iter,
+                )
+                if nat is None:
+                    break
+                x_nat = np.concatenate([
+                    _pack_transform(nat.transforms[inst.name])
+                    for inst in free_insts
+                ])
+                r_nat = _residuals(x_nat)
+                rms_nat = math.sqrt(float(np.dot(r_nat, r_nat)) / n_constraints)
+                if rms_nat < tol * 100:
+                    for inst in free_insts:
+                        inst.transform = nat.transforms[inst.name]
+                        inst._pose_solved = True
+                    _GLOBAL_CACHE.set(assembly, x_nat)
+                    mate_residuals = {
+                        (mc.name or f'mate_{idx}'): mc.residual()
+                        for idx, mc in enumerate(mates)
+                    }
+                    iterate_s = time.perf_counter() - t_nat
+                    solve_ms = (time.perf_counter() - t_start) * 1000.0
+                    _remember_solve_split(
+                        backend='native_se3',
+                        gradient_backend='native-se3',
+                        compile_s=0.0,
+                        iterate_s=iterate_s,
+                        graph=graph,
+                    )
+                    return _stamp(MateSolveResult(
+                        converged        = True,
+                        residual         = rms_nat,
+                        n_iter           = nat.n_iter,
+                        solve_time_ms    = solve_ms,
+                        residuals        = mate_residuals,
+                        n_free_instances = len(free_insts),
+                        n_constraints    = n_constraints,
+                        warm_start       = (label == 'warm'),
+                        start            = label,
+                        gradient_backend = 'native-se3',
+                        message          = _with_fallback_note('Converged via native C++20 SE(3) LM'),
+                        cancelled        = False,
+                    ))
+            if requested_backend == 'native_se3':
+                backend = 'se3'
+    elif requested_backend == 'native_se3':
+        backend = 'se3'
 
     # ── Build the gradient (JAX, analytic NumPy, or finite differences) ──
     # 'dense' reports 'scipy' until a JAX gradient actually compiles, which

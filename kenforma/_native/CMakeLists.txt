@@ -17,10 +17,14 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/sketch_lm_kernel.cpp")
     list(APPEND KF_NATIVE_SOURCES src/sketch_lm_kernel.cpp)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/assembly_mate_kernel.cpp")
+    list(APPEND KF_NATIVE_SOURCES src/assembly_mate_kernel.cpp)
+endif()
+
 add_library(kenforma_native SHARED ${KF_NATIVE_SOURCES})
 
 if(MSVC)
-    target_compile_options(kenforma_native PRIVATE /O2 /W3)
+    target_compile_options(kenforma_native PRIVATE /O2 /W3 /DNOMINMAX)
 else()
     target_compile_options(kenforma_native PRIVATE -O3 -Wall -Wextra -fPIC)
 endif()
