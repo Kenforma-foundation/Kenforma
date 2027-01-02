@@ -369,9 +369,10 @@ class ImportedMeshDrawer:
         gl.glUniform3f(locs['uCamPos'], float(eye[0]), float(eye[1]), float(eye[2]))
         albedo_loc = locs['uAlbedo']
         alpha_loc = locs.get('uAlpha', -1)
+        u1f = getattr(gl, 'glUniform1f', None)
         gl.glUniform3f(albedo_loc, float(albedo[0]), float(albedo[1]), float(albedo[2]))
-        if alpha_loc != -1:
-            gl.glUniform1f(alpha_loc, 1.0)
+        if alpha_loc != -1 and callable(u1f):
+            u1f(alpha_loc, 1.0)
         if locs['uFlatColor'] != -1:
             gl.glUniform1i(locs['uFlatColor'], 1 if flat_color else 0)
         if locs['uClipEnabled'] != -1:
@@ -396,8 +397,8 @@ class ImportedMeshDrawer:
                 trans_ranges = [r for r in self._ranges_cache[1] if r[3] < 0.999]
                 for start, count, rgb, alpha in opaque_ranges:
                     gl.glUniform3f(albedo_loc, rgb[0], rgb[1], rgb[2])
-                    if alpha_loc != -1:
-                        gl.glUniform1f(alpha_loc, alpha)
+                    if alpha_loc != -1 and callable(u1f):
+                        u1f(alpha_loc, alpha)
                     gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
                 if trans_ranges:
                     blend_cap = getattr(gl, 'GL_BLEND', 0x0BE2)
@@ -413,8 +414,8 @@ class ImportedMeshDrawer:
                             gl.glDepthMask(getattr(gl, 'GL_FALSE', 0))
                         for start, count, rgb, alpha in trans_ranges:
                             gl.glUniform3f(albedo_loc, rgb[0], rgb[1], rgb[2])
-                            if alpha_loc != -1:
-                                gl.glUniform1f(alpha_loc, alpha)
+                            if alpha_loc != -1 and callable(u1f):
+                                u1f(alpha_loc, alpha)
                             gl.glDrawArrays(gl.GL_TRIANGLES, start, count)
                     finally:
                         if callable(getattr(gl, 'glDepthMask', None)):

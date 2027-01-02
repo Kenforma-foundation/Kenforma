@@ -297,7 +297,7 @@ def test_imported_mesh_drawer_zero_per_frame_uniform_lookups() -> None:
     assert tris1 == 1
     loc_after_1 = gl.uniform_loc_calls
     buf_after_1 = gl.buffer_data_calls
-    assert loc_after_1 == 6
+    assert loc_after_1 == 7
 
     for k in range(5):
         tris = drawer.draw(gl, meshes, _FakeCamera((float(k), 0.0, 5.0)), 800, 600, mvp=mvp)

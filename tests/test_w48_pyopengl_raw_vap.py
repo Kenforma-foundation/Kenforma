@@ -87,8 +87,8 @@ def test_instanced_upload_and_buffer_attrib_pass_c_void_p_offsets() -> None:
     drawer = InstancedMeshDrawer()
     drawer._upload_groups(gl, [grp])
 
-    # 7 attributes: loc 0 (pos), 1 (nrm), 2..5 (mat4 rows 0..3 @ stride 64), 6 (albedo).
-    assert len(vap_calls) == 7
+    # 8 attributes: loc 0 (pos), 1 (nrm), 2..5 (mat4 rows 0..3 @ stride 64), 6 (albedo), 9 (alpha).
+    assert len(vap_calls) == 8
     for loc, _size, _stride, ptr in vap_calls:
         assert isinstance(ptr, ctypes.c_void_p), f'loc={loc} expected c_void_p, got {type(ptr)}'
     mat_offsets = [(loc, stride, ptr.value) for loc, _sz, stride, ptr in vap_calls if 2 <= loc <= 5]

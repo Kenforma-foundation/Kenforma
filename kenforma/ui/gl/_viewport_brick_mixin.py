@@ -670,7 +670,8 @@ class _ViewportBrickMixin:
         n_parts)`` is cached here so the tier stamp and the pick
         mask do not walk again.
         """
-        occ_changed = self.sync_imported_mesh_visibility()
+        sync_occ = getattr(self, 'sync_imported_mesh_visibility', None)
+        occ_changed = bool(sync_occ()) if callable(sync_occ) else False
         source = KenformaGLViewport._hide_source_nodes(self)
         vis = KenformaGLViewport._visibility_stamp(self)
         tlas = getattr(self, '_tlas_generation', 0)
