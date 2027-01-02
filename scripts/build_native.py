@@ -27,6 +27,7 @@ from typing import Sequence
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = REPO_ROOT / 'kenforma' / '_native'
 BVH_SOURCE = NATIVE_DIR / 'src' / 'bvh_broadphase.cpp'
+MATE_SOLVER_SOURCE = NATIVE_DIR / 'src' / 'assembly_mate_kernel.cpp'
 SOLVER_SOURCE = NATIVE_DIR / 'src' / 'sketch_lm_kernel.cpp'
 VALID_TARGETS: tuple[str, ...] = ('core', 'solver', 'occ')
 
@@ -192,7 +193,7 @@ def detect_eigen_include() -> Path | None:
 
 
 def _compile_cpp_shared(
-    source: Path,
+    source: Path | Sequence[Path],
     out_path: Path,
     *,
     compiler: str | None = None,
@@ -203,22 +204,26 @@ def _compile_cpp_shared(
     detected = detect_cxx_compiler(compiler)
     if detected is None:
         raise RuntimeError('No C++20 compiler found on PATH (tried CXX, g++, clang++, cl.exe).')
-    if not source.is_file():
-        raise FileNotFoundError(f'Missing native source: {source}')
+    sources = [source] if isinstance(source, Path) else [Path(s) for s in source]
+    for src_item in sources:
+        if not src_item.is_file():
+            raise FileNotFoundError(f'Missing native source: {src_item}')
+    label = '+'.join(s.name for s in sources)
 
     cc, family = detected
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _build_cmd(use_omp: bool) -> list[str]:
         if family == 'msvc':
-            cmd = [cc, '/std:c++20', '/O2', '/EHsc', '/LD']
+            cmd = [cc, '/std:c++20', '/O2', '/EHsc', '/LD', '/DNOMINMAX']
             if use_omp:
                 cmd.append('/openmp')
             for inc in include_dirs:
                 cmd.append(f'/I{inc}')
             for macro in defines:
                 cmd.append(f'/D{macro}')
-            cmd.extend([str(source), f'/Fe:{out_path}'])
+            cmd.extend([str(s) for s in sources])
+            cmd.append(f'/Fe:{out_path}')
             return cmd
         cmd = [cc, '-std=c++20', '-O3', '-shared', '-fPIC']
         if use_omp:
@@ -227,7 +232,8 @@ def _compile_cpp_shared(
             cmd.append(f'-I{inc}')
         for macro in defines:
             cmd.append(f'-D{macro}')
-        cmd.extend([str(source), '-o', str(out_path)])
+        cmd.extend([str(s) for s in sources])
+        cmd.extend(['-o', str(out_path)])
         return cmd
 
     proc = subprocess.run(_build_cmd(openmp), capture_output=True, text=True, check=False)
@@ -236,12 +242,12 @@ def _compile_cpp_shared(
         if proc2.returncode == 0 and out_path.is_file():
             return out_path
         raise RuntimeError(
-            f'Native build of {source.name} failed with OpenMP:\n{_combine_process_output(proc)}\n'
+            f'Native build of {label} failed with OpenMP:\n{_combine_process_output(proc)}\n'
             f'Fallback without OpenMP also failed:\n{_combine_process_output(proc2)}'
         )
     if proc.returncode != 0 or not out_path.is_file():
         raise RuntimeError(
-            f'Native build of {source.name} failed ({proc.returncode}):\n{_combine_process_output(proc)}'
+            f'Native build of {label} failed ({proc.returncode}):\n{_combine_process_output(proc)}'
         )
     return out_path
 
@@ -251,14 +257,23 @@ def build_native_library(
     *,
     compiler: str | None = None,
     openmp: bool = True,
+    eigen_include: Path | None = None,
 ) -> Path:
-    """Compile ``bvh_broadphase.cpp`` into ``out_dir`` and return the library path."""
+    """Compile ``bvh_broadphase.cpp`` + ``assembly_mate_kernel.cpp`` into ``out_dir``."""
     target_dir = Path(out_dir) if out_dir is not None else NATIVE_DIR
+    sources: list[Path] = [BVH_SOURCE]
+    if MATE_SOLVER_SOURCE.is_file():
+        sources.append(MATE_SOLVER_SOURCE)
+    eig = eigen_include if eigen_include is not None else detect_eigen_include()
+    inc_dirs = (eig,) if eig is not None else ()
+    defines = ('KENFORMA_USE_EIGEN=1',) if eig is not None else ()
     return _compile_cpp_shared(
-        BVH_SOURCE,
+        sources,
         target_dir / native_library_filename(),
         compiler=compiler,
         openmp=openmp,
+        include_dirs=inc_dirs,
+        defines=defines,
     )
 
 
@@ -345,9 +360,31 @@ def main(argv: list[str] | None = None) -> int:
         action='store_true',
         help='Fail instead of skipping if OCCT headers are unavailable for target=occ.',
     )
+    parser.add_argument(
+        '--core-only',
+        action='store_true',
+        help="Alias for '--targets core'.",
+    )
+    parser.add_argument(
+        '--solver-only',
+        action='store_true',
+        help="Alias for '--targets solver'.",
+    )
+    parser.add_argument(
+        '--occ-only',
+        action='store_true',
+        help="Alias for '--targets occ'.",
+    )
     args = parser.parse_args(argv)
 
-    selected = parse_targets(args.targets)
+    if args.core_only:
+        selected: tuple[str, ...] = ('core',)
+    elif args.solver_only:
+        selected = ('solver',)
+    elif args.occ_only:
+        selected = ('occ',)
+    else:
+        selected = parse_targets(args.targets)
     results = build_all(
         selected,
         out_dir=args.out_dir,
