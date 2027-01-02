@@ -315,6 +315,7 @@ def _instance_world_xform(inst: Any) -> np.ndarray:
 
 
 from kenforma.ui.gl._occ_assembly_parallel import (
+    iter_all_assembly_leaves_with_visibility as _iter_all_leaves_vis,
     iter_visible_assembly_leaves as _iter_visible_assembly_leaves,
 )
 
@@ -377,54 +378,42 @@ def collect_assembly_occ_fallback(
     from kenforma.ui.gl._occ_assembly_parallel import tessellate_unique_parts_parallel
 
     work_items: list[tuple[str, Any, Any, str, float]] = []
+    vis_by_inst: dict[str, tuple[bool, float]] = {}
     direct_ids = {id(i) for i in (getattr(assembly, 'instances', ()) or ())}
     nested_probe_cache: dict[str, list[tuple[str, str, str]]] = {}
-
-    leaves = list(_iter_visible_assembly_leaves(assembly))
-    for idx, (qual_name, inst) in enumerate(leaves):
+    leaves = list(_iter_all_leaves_vis(assembly))
+    for idx, (qual_name, inst, eff_hidden, eff_alpha) in enumerate(leaves):
         part = inst.part
         raw_name = str(getattr(inst, 'name', None) or f'instance{idx}')
         inst_name = qual_name or raw_name
+        vis_by_inst[inst_name] = (eff_hidden, eff_alpha)
         inst_rows = list(by_prefix.get(inst_name, ()))
-        if raw_name != inst_name:
-            inst_rows.extend(by_prefix.get(raw_name, ()))
-        feat_names = {
-            str(getattr(f, 'name', ''))
-            for f in (getattr(part, 'features', ()) or ())
-            if getattr(f, 'name', None)
-        }
+        if raw_name != inst_name: inst_rows.extend(by_prefix.get(raw_name, ()))
+        feat_names = {str(getattr(f, 'name', '')) for f in (getattr(part, 'features', ()) or ()) if getattr(f, 'name', None)}
         candidate_rows = inst_rows + [r for r in unqualified if str(r[0]) in feat_names]
         ck = _content_key_for_part(part)
         if not candidate_rows and id(inst) not in direct_ids:
             if ck not in nested_probe_cache:
                 try:
                     from kenforma.ui.gl.compiler import GlslSdfCompiler
-                    probe = GlslSdfCompiler(occ_fallback=False)
-                    probe.compile(part)
+                    probe = GlslSdfCompiler(occ_fallback=False); probe.compile(part)
                     nested_probe_cache[ck] = list(probe.last_undrawn)
-                except Exception:
-                    nested_probe_cache[ck] = []
+                except Exception: nested_probe_cache[ck] = []
             candidate_rows = nested_probe_cache[ck]
-        if not (has_occ_resolvable_undrawn(part, candidate_rows)
-                or any(r[1] == 'loft' for r in candidate_rows)
+        if not (has_occ_resolvable_undrawn(part, candidate_rows) or any(r[1] == 'loft' for r in candidate_rows)
                 or (len(leaves) > 1 and should_route_complex_leaf_to_occ(inst, part))):
             continue
         defl = adaptive_viewport_deflection_mm(part) if linear_deflection_mm is None else float(linear_deflection_mm)
         work_items.append((inst_name, inst, part, ck, defl))
-
-    occ_by_key = tessellate_unique_parts_parallel(
-        work_items, tessellate_fn=tessellate_part_for_viewport
-    )
+    occ_by_key = tessellate_unique_parts_parallel(work_items, tessellate_fn=tessellate_part_for_viewport)
     meshes = []
     for inst_name, inst, _part, ck, defl in work_items:
         occ_mesh = occ_by_key.get((ck, round(defl, 4)))
-        if occ_mesh is None or occ_mesh.n_triangles == 0:
-            continue
-        xform = _instance_world_xform(inst)
-        safe_part = occ_mesh.part_name.replace('.', '_')
-        meshes.append(transform_occ_mesh(occ_mesh, xform, feature_name=f'{inst_name}.{safe_part}'))
-
-    if not meshes:
-        return ImportedMeshSet(), undrawn_list
+        if occ_mesh is None or occ_mesh.n_triangles == 0: continue
+        tmesh = transform_occ_mesh(occ_mesh, _instance_world_xform(inst), feature_name=f'{inst_name}.{occ_mesh.part_name.replace(".", "_")}')
+        tmesh.instance_name = inst_name
+        tmesh.hidden, tmesh.alpha = vis_by_inst.get(inst_name, (False, 1.0))
+        meshes.append(tmesh)
+    if not meshes: return ImportedMeshSet(), undrawn_list
     mesh_set = ImportedMeshSet(meshes=meshes)
     return mesh_set, filter_resolved_assembly_undrawn(undrawn_list, mesh_set, assembly=assembly)

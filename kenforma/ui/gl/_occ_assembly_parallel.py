@@ -15,18 +15,45 @@ from kenforma.ui.gl._viewport_mesh_disk_cache import (
 )
 
 
-def iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
-    """Yield ``(qualified_name, instance)`` for every active visible leaf in ``assembly``."""
+def _instance_hidden(obj: Any) -> bool:
+    if getattr(obj, 'visible', True) is False:
+        return True
+    return bool(getattr(obj, 'hidden', False))
+
+
+def _instance_alpha(obj: Any) -> float:
+    try:
+        val = float(getattr(obj, 'transparency', 1.0))
+    except (TypeError, ValueError):
+        return 1.0
+    if val < 0.0:
+        return 0.0
+    if val > 1.0:
+        return 1.0
+    return val
+
+
+def iter_all_assembly_leaves_with_visibility(
+    assembly: Any,
+    _prefix: str = '',
+    _parent_hidden: bool = False,
+    _parent_alpha: float = 1.0,
+):
+    """Yield ``(qualified_name, instance, hidden, alpha)`` for every non-suppressed leaf.
+
+    Propagates ancestor subassembly ``hidden`` / ``visible`` and ``transparency``
+    flags down to all descendant leaves.
+    """
     for inst in getattr(assembly, 'instances', ()) or ():
         if inst is None or getattr(inst, 'part', None) is None:
             continue
         if bool(getattr(inst, 'suppressed', False)):
             continue
-        if bool(getattr(inst, 'hidden', False)) or getattr(inst, 'visible', True) is False:
-            continue
         raw = str(getattr(inst, 'name', '') or '')
         qual = f'{_prefix}.{raw}' if (_prefix and raw and not raw.startswith(f'{_prefix}.')) else (raw or _prefix)
-        yield qual, inst
+        eff_hidden = _parent_hidden or _instance_hidden(inst)
+        eff_alpha = min(_parent_alpha, _instance_alpha(inst))
+        yield qual, inst, eff_hidden, eff_alpha
     for nested in getattr(assembly, 'subassemblies', ()) or ():
         if bool(getattr(nested, 'suppressed', False)):
             continue
@@ -35,7 +62,18 @@ def iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
             continue
         sname = str(getattr(nested, 'name', '') or '')
         nxt = f'{_prefix}.{sname}' if (_prefix and sname and not sname.startswith(f'{_prefix}.')) else (sname or _prefix)
-        yield from iter_visible_assembly_leaves(child, nxt)
+        sub_hidden = _parent_hidden or _instance_hidden(nested)
+        sub_alpha = min(_parent_alpha, _instance_alpha(nested))
+        yield from iter_all_assembly_leaves_with_visibility(
+            child, nxt, sub_hidden, sub_alpha,
+        )
+
+
+def iter_visible_assembly_leaves(assembly: Any, _prefix: str = ''):
+    """Yield ``(qualified_name, instance)`` for every active visible leaf in ``assembly``."""
+    for qual, inst, hidden, _alpha in iter_all_assembly_leaves_with_visibility(assembly, _prefix):
+        if not hidden:
+            yield qual, inst
 
 
 def predict_assembly_occ_instances(assembly: Any) -> frozenset[str]:
