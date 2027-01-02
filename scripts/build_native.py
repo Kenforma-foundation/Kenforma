@@ -28,6 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 NATIVE_DIR = REPO_ROOT / 'kenforma' / '_native'
 BVH_SOURCE = NATIVE_DIR / 'src' / 'bvh_broadphase.cpp'
 MATE_SOLVER_SOURCE = NATIVE_DIR / 'src' / 'assembly_mate_kernel.cpp'
+RAYCAST_SOURCE = NATIVE_DIR / 'src' / 'mesh_raycast.cpp'
 SOLVER_SOURCE = NATIVE_DIR / 'src' / 'sketch_lm_kernel.cpp'
 VALID_TARGETS: tuple[str, ...] = ('core', 'solver', 'occ')
 
@@ -259,11 +260,13 @@ def build_native_library(
     openmp: bool = True,
     eigen_include: Path | None = None,
 ) -> Path:
-    """Compile ``bvh_broadphase.cpp`` + ``assembly_mate_kernel.cpp`` into ``out_dir``."""
+    """Compile core C++20/OpenMP sources into ``kenforma_native`` in ``out_dir``."""
     target_dir = Path(out_dir) if out_dir is not None else NATIVE_DIR
     sources: list[Path] = [BVH_SOURCE]
     if MATE_SOLVER_SOURCE.is_file():
         sources.append(MATE_SOLVER_SOURCE)
+    if RAYCAST_SOURCE.is_file():
+        sources.append(RAYCAST_SOURCE)
     eig = eigen_include if eigen_include is not None else detect_eigen_include()
     inc_dirs = (eig,) if eig is not None else ()
     defines = ('KENFORMA_USE_EIGEN=1',) if eig is not None else ()
